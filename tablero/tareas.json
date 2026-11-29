@@ -181,7 +181,7 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Sitio web",
-"tarea": "Rediseño del sitio: borrador en iteración (8 rondas: logo del manual, fotos, servicios/planes/áreas, carrusel, panel tecnológico); falta aprobación final de textos y diseño",
+"tarea": "Rediseño del sitio: borrador en iteración (9 rondas: logo, fotos, servicios/planes/áreas, carrusel, panel tecnológico, celular y pie); falta aprobación final",
 "estado": "en_curso",
 "responsable": "Claude",
 "fecha": ""
@@ -236,10 +236,10 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Legal",
-"tarea": "Aprobar textos legales: responsable, dirección, casillas, doble confirmación y política v2.0 resueltos; faltan criterio de WhatsApp (Ley 2300) y plazos de conservación",
-"estado": "en_curso",
+"tarea": "Aprobar textos legales (política v2.1, casillas, aviso de privacidad): aprobados por el equipo jurídico",
+"estado": "hecho",
 "responsable": "Tú",
-"fecha": ""
+"fecha": "2026-11-29"
 },
 {
 "id": "T23",
@@ -449,5 +449,16 @@
 "estado": "hecho",
 "responsable": "Tú",
 "fecha": "2026-11-29"
+},
+{
+"id": "T42",
+"sprint": "Sprint 1",
+"nombre_sprint": "Sitio web seguro",
+"fechas_sprint": "7 – 18 dic 2026",
+"area": "Legal",
+"tarea": "Pasar a Claude los textos legales finales aprobados (exportar el documento o pegarlos) para publicar el formulario",
+"estado": "usuario",
+"responsable": "Tú",
+"fecha": ""
 }
 ]

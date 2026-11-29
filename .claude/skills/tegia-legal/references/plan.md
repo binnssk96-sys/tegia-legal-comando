@@ -24,8 +24,8 @@ Estados: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 depende del usuario
 - ✅ Skill actualizada en claude.ai (23 nov).
 
 ## Sprint 1 — Sitio web seguro (7 – 18 dic 2026) 🔄 adelantado desde el 23 nov
-- 🔄 Rediseño: borrador `sitio/borrador/v2.html` en iteración (8 rondas); falta aprobación final.
-- 🔄 Textos legales: casi todo resuelto; faltan criterio WhatsApp y plazos de conservación.
+- 🔄 Rediseño: borrador `sitio/borrador/v2.html` en iteración (9 rondas, la última el 29 nov: foto, celular y pie); falta aprobación final.
+- ✅ Textos legales aprobados por el equipo jurídico (29 nov); 👤 falta traer al repo la versión final del documento.
 - ✅ Reconfigurar "Enviar como" de mariaramirez@ en Gmail (SMTP Hostinger) — 29 nov.
 - Terminar el rediseño (partir del artefacto https://claude.ai/artifact/9HkGQ9Dqy342r9FWsn868E), en español.
 - Formularios seguros: anti-bot, validación servidor, cifrado, casilla de autorización, registro de consentimiento.

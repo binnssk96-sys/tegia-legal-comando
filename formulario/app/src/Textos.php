@@ -21,7 +21,11 @@ final class Textos
         ],
     ];
 
+    /** Opción del menú para el diagnóstico general: revisa varias áreas, no una. */
+    public const DIAGNOSTICO = 'Diagnóstico jurídico general';
+
     public const AREAS = [
+        self::DIAGNOSTICO,
         'Laboral y seguridad social',
         'Corporativo',
         'Comercial y contratos',

@@ -26,16 +26,18 @@ final class Correo
     public function acuse(array $d): bool
     {
         $nombre = self::primerNombre($d['nombre']);
+        [$introTexto, $introHtml] = self::introAcuse($d['area']);
         $texto = "Hola {$nombre}:\n\n"
-            . "Recibimos tu solicitud de diagnóstico jurídico sobre {$d['area']}. Un abogado de nuestro equipo la revisará y te responderá en menos de 24 horas.\n\n"
-            . "Si quieres agregar algo, responde a este correo o escríbenos por WhatsApp al {$this->cfg['telefono']}.\n\n"
-            . "Lo que nos cuentes está protegido por el secreto profesional.\n\n"
+            . "{$introTexto} Un abogado de nuestro equipo la revisará y te responderá en menos de 24 horas.\n\n"
+            . "Si quieres agregar algo, responde a este correo o escríbenos por WhatsApp: {$this->cfg['whatsapp']}\n\n"
+            . "Tu información está protegida por la ley de Habeas Data.\n\n"
             . "Equipo Tegia Legal\n\n" . $this->pieTexto('Recibes este correo porque enviaste una solicitud en tegialegal.com. No es un correo comercial.');
         $html = $this->html(
             '<p>Hola ' . self::e($nombre) . ':</p>'
-            . '<p>Recibimos tu solicitud de diagnóstico jurídico sobre <strong>' . self::e($d['area']) . '</strong>. Un abogado de nuestro equipo la revisará y te responderá en menos de 24 horas.</p>'
-            . '<p>Si quieres agregar algo, responde a este correo o escríbenos por WhatsApp al ' . self::e($this->cfg['telefono']) . '.</p>'
-            . '<p>Lo que nos cuentes está protegido por el secreto profesional.</p>'
+            . '<p>' . $introHtml . ' Un abogado de nuestro equipo la revisará y te responderá en menos de 24 horas.</p>'
+            . '<p>Si quieres agregar algo, responde a este correo o escríbenos por WhatsApp:</p>'
+            . '<p><a href="' . self::e($this->cfg['whatsapp']) . '" style="display:inline-block;background:#2a5c44;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">Escríbenos por WhatsApp</a></p>'
+            . '<p>Tu información está protegida por la ley de Habeas Data.</p>'
             . '<p>Equipo Tegia Legal</p>',
             'Recibes este correo porque enviaste una solicitud en tegialegal.com. No es un correo comercial.'
         );
@@ -82,14 +84,14 @@ final class Correo
         $nombre = self::primerNombre($d['nombre']);
         $enlace = $this->cfg['url_confirmar'] . '?t=' . rawurlencode($d['token']);
         $texto = "Hola {$nombre}:\n\n"
-            . "Marcaste la casilla para recibir por correo contenidos jurídicos, invitaciones y novedades de Tegia Legal. Para confirmar que este correo es tuyo, abre este enlace:\n\n{$enlace}\n\n"
-            . "Si no fuiste tú o cambiaste de opinión, ignora este mensaje: no te enviaremos correos comerciales. Tu consulta se atiende igual.\n\n"
+            . "Marcaste la casilla para recibir por correo, contenidos jurídicos, invitaciones y novedades de Tegia Legal. Para confirmar que este correo es tuyo, abre este enlace:\n\n{$enlace}\n\n"
+            . "Si no fuiste tú o cambiaste de opinión, ignora este mensaje: no te enviaremos correos comerciales. Ten en cuenta que tu consulta sí se atenderá.\n\n"
             . "El enlace vence en 30 días.\n\n" . $this->pieTexto('Recibes este correo porque marcaste la casilla de correos en tegialegal.com.');
         $html = $this->html(
             '<p>Hola ' . self::e($nombre) . ':</p>'
-            . '<p>Marcaste la casilla para recibir por correo contenidos jurídicos, invitaciones y novedades de Tegia Legal. Para confirmar que este correo es tuyo, usa este botón:</p>'
+            . '<p>Marcaste la casilla para recibir por correo, contenidos jurídicos, invitaciones y novedades de Tegia Legal. Para confirmar que este correo es tuyo, usa este botón:</p>'
             . '<p><a href="' . self::e($enlace) . '" style="display:inline-block;background:#2a5c44;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">Confirmar mi suscripción</a></p>'
-            . '<p>Si no fuiste tú o cambiaste de opinión, ignora este mensaje: no te enviaremos correos comerciales. Tu consulta se atiende igual.</p>'
+            . '<p>Si no fuiste tú o cambiaste de opinión, ignora este mensaje: no te enviaremos correos comerciales. Ten en cuenta que tu consulta sí se atenderá.</p>'
             . '<p style="font-size:12px;color:#919191">El enlace vence en 30 días.</p>',
             'Recibes este correo porque marcaste la casilla de correos en tegialegal.com.'
         );
@@ -151,6 +153,23 @@ final class Correo
             . '<p style="font-size:12px;color:#919191">Tegia Legal · ' . self::e($this->cfg['remitente']) . ' · ' . self::e($this->cfg['telefono']) . '<br>'
             . 'Responsable del tratamiento: María Camila Ramírez Gómez. <a href="' . self::e($this->cfg['url_politica']) . '" style="color:#2a5c44">Política de tratamiento de datos</a><br>'
             . self::e($motivo) . '</p></div></body></html>';
+    }
+
+    /**
+     * Primera frase del acuse. El diagnóstico revisa varias áreas, así que no nombra ninguna;
+     * una consulta sí dice el tema elegido en el menú.
+     * @return array{0:string,1:string} [texto plano, HTML]
+     */
+    public static function introAcuse(string $area): array
+    {
+        if ($area === Textos::DIAGNOSTICO) {
+            return ['Recibimos tu solicitud de diagnóstico jurídico.', 'Recibimos tu solicitud de diagnóstico jurídico.'];
+        }
+        if ($area === 'Otro') {
+            return ['Recibimos tu consulta.', 'Recibimos tu consulta.'];
+        }
+        $tema = str_starts_with($area, 'Plan ') ? 'el ' . $area : $area;
+        return ["Recibimos tu consulta sobre {$tema}.", 'Recibimos tu consulta sobre <strong>' . self::e($tema) . '</strong>.'];
     }
 
     private static function primerNombre(string $nombre): string

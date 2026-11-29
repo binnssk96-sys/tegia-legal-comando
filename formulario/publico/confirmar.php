@@ -31,8 +31,8 @@ try {
 }
 
 $mensajes = [
-    'pedir'         => ['Confirma tu suscripción', 'Haz clic en el botón para confirmar que quieres recibir por correo contenidos jurídicos, invitaciones y novedades de Tegia Legal.'],
-    'confirmada'    => ['¡Listo, quedaste suscrito!', 'Te escribiremos solo por correo y nunca más de una vez por semana. Cada correo trae un enlace para darte de baja.'],
+    'pedir'         => ['Confirma tu suscripción', 'Haz clic en el botón para confirmar que quieres recibir por correo, contenidos jurídicos, invitaciones y novedades de Tegia Legal.'],
+    'confirmada'    => ['¡Listo, quedaste suscrito!', 'Te escribiremos solo por correo. Cada correo trae un enlace para darte de baja.'],
     'ya_confirmada' => ['Ya estabas suscrito', 'Tu suscripción ya estaba confirmada. No tienes que hacer nada más.'],
     'vencida'       => ['El enlace venció', 'Este enlace ya no es válido. Si quieres recibir nuestros correos, vuelve a marcar la casilla en el formulario de tegialegal.com.'],
     'invalida'      => ['Enlace no válido', 'No encontramos esta suscripción. Revisa que el enlace esté completo o escríbenos a info@tegialegal.com.'],

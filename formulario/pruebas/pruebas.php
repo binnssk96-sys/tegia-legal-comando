@@ -111,6 +111,10 @@ $conf = porCategoria($env, 'formulario-confirmacion');
 ok($acuse && $acuse['personalizations'][0]['to'][0]['email'] === 'ana@ejemplo.com' && $acuse['from']['email'] === 'info@tegialegal.com', 'acuse al visitante desde info@');
 ok($acuse && !str_contains(cuerpoTexto($acuse), 'despidieron'), 'el acuse NO incluye el relato');
 ok($acuse && str_contains(cuerpoTexto($acuse), 'menos de 24 horas') && !str_contains(cuerpoTexto($acuse), 'hábiles'), 'el acuse promete menos de 24 horas, sin "hábiles"');
+ok($acuse && str_contains(cuerpoTexto($acuse), 'Recibimos tu consulta sobre Laboral y seguridad social.'), 'consulta: el acuse nombra el área elegida');
+ok($acuse && str_contains(cuerpoTexto($acuse), 'ley de Habeas Data') && !str_contains(cuerpoTexto($acuse), 'secreto profesional'), 'el acuse menciona Habeas Data');
+ok($acuse && str_contains($acuse['content'][1]['value'], 'href="https://wa.me/573046830354"') && str_contains($acuse['content'][1]['value'], 'Escríbenos por WhatsApp</a>') && !str_contains($acuse['content'][1]['value'], '304 683 0354.</p>'), 'el acuse trae botón de WhatsApp en lugar del número');
+ok($conf && str_contains(cuerpoTexto($conf), 'recibir por correo, contenidos') && str_contains(cuerpoTexto($conf), 'Ten en cuenta que tu consulta sí se atenderá.'), 'confirmación con los textos nuevos');
 ok($aviso && $aviso['personalizations'][0]['to'][0]['email'] === 'info@tegialegal.com' && $aviso['reply_to']['email'] === 'ana@ejemplo.com', 'aviso a info@ con respuesta directa al visitante');
 ok($aviso && str_contains(cuerpoTexto($aviso), 'despidieron') && str_contains($aviso['subject'], 'Laboral'), 'el aviso incluye relato y área');
 ok($conf && preg_match('~confirmar\.php\?t=([A-Za-z0-9_-]{43})~', cuerpoTexto($conf), $m) === 1, 'la confirmación trae el enlace con token');
@@ -133,6 +137,15 @@ $f2->procesar(post(), servidor());
 preg_match('~t=([A-Za-z0-9_-]{43})~', cuerpoTexto(porCategoria($env2, 'formulario-confirmacion')), $m2);
 $reloj2['t'] = new DateTimeImmutable('2026-12-26 15:00:00', new DateTimeZone('UTC'));
 ok($f2->confirmar($m2[1], []) === 'vencida', 'después de 30 días: vencida');
+
+echo "Diagnóstico general y otras opciones\n";
+[$f, $db, $env] = montar();
+$f->procesar(post(['area' => Textos::DIAGNOSTICO]), servidor());
+$t = cuerpoTexto(porCategoria($env, 'formulario-acuse'));
+ok(str_contains($t, 'Recibimos tu solicitud de diagnóstico jurídico.') && !str_contains($t, ' sobre '), 'diagnóstico: el acuse no nombra área');
+ok(Correo::introAcuse('Plan Esencial')[0] === 'Recibimos tu consulta sobre el Plan Esencial.', 'plan: dice "sobre el Plan …"');
+ok(Correo::introAcuse('Otro')[0] === 'Recibimos tu consulta.', 'Otro: sin tema');
+ok(in_array(Textos::DIAGNOSTICO, Textos::AREAS, true) && Textos::AREAS[0] === Textos::DIAGNOSTICO, 'el diagnóstico es la primera opción del menú');
 
 echo "Sin casillas opcionales\n";
 [$f, $db, $env] = montar();

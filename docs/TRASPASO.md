@@ -62,12 +62,12 @@ Lo que **no cambia** con el traspaso: la cuenta de SendGrid, Hostinger (sitio, D
 **Del lado de Claude**
 1. Seguir iterando el diseño y los textos del sitio hasta su aprobación.
 2. Construir el sitio en WordPress limpio con el diseño aprobado, el formulario seguro (casillas, anti-bot, registro de consentimiento, cifrado) y la conexión a SendGrid (acuse al visitante + aviso interno).
-3. Completar seguridad: CSP, WAF, MFA en Hostinger, copias de seguridad.
+3. Completar seguridad: CSP y WAF (MFA en Hostinger y copias de seguridad: hechos el 29/11/2026).
 4. Desde ~13 de diciembre: revisar reportes DMARC y decidir paso a `quarantine`.
 5. Sprints 2–5: base de datos de contactos/casos, flujos de seguimiento, warm-up, tableros de campañas, WhatsApp Business, CRM, agentes programados (ver `references/plan.md`).
 
 **Del lado del usuario**
-1. Reconfigurar "Enviar como" de `mariaramirez@tegialegal.com` en Gmail con `smtp.hostinger.com`, puerto 465 SSL (error 535 de autenticación).
+1. ~~Reconfigurar "Enviar como" de `mariaramirez@tegialegal.com` en Gmail~~ — hecho el 29/11/2026.
 2. ~~Aclarar el cupo con SendGrid~~ — resuelto el 24/11/2026: 50.000/mes.
 3. Confirmar en el sitio: ~~"respuesta en 24 horas hábiles"~~ (resuelto 25/11/2026: "en menos de 24 horas", sin "hábiles"), textos de planes ("cancela o cambia de plan"), servicios de criptoactivos y la Ley 2466 de 2025, horario de atención.
 4. Precios o "desde $…" de los planes mensuales (recomendado).

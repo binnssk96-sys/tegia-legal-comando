@@ -88,6 +88,8 @@ Hallazgo: `/?author=1` mostraba en el título el nombre público del administrad
 
 **Cómo deshacer:** subir `sitio/htaccess-antes-2026-11-24` como `public_html/.htaccess`.
 
+29/11/2026: el usuario activó la verificación en dos pasos de hPanel y revisó/generó la copia de seguridad del sitio.
+
 Otros datos de la revisión del 24/11: `wp-login.php` sigue sin CAPTCHA, límite de intentos ni verificación en dos pasos (resolver en el sitio nuevo o con MFA); el certificado es de Let's Encrypt (vence 25/01/2027, renovación automática); no hay registros CAA (opcional: `0 issue "letsencrypt.org"`).
 
 **Pendiente:**

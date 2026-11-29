@@ -2,7 +2,7 @@
 
 Sprints de 2 semanas. Cada sprint cierra con algo usable.
 Estados: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 depende del usuario
-Última actualización: 2026-11-24
+Última actualización: 2026-11-29
 
 ## Sprint 0 — Fundaciones (21 nov – 5 dic 2026) ✅ cerrado el 23 nov
 - ✅ SendGrid conectado por API (key en el entorno Default).
@@ -26,10 +26,11 @@ Estados: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 depende del usuario
 ## Sprint 1 — Sitio web seguro (7 – 18 dic 2026) 🔄 adelantado desde el 23 nov
 - 🔄 Rediseño: borrador `sitio/borrador/v2.html` en iteración (8 rondas); falta aprobación final.
 - 🔄 Textos legales: casi todo resuelto; faltan criterio WhatsApp y plazos de conservación.
-- 👤 Reconfigurar "Enviar como" de mariaramirez@ en Gmail (SMTP Hostinger).
+- ✅ Reconfigurar "Enviar como" de mariaramirez@ en Gmail (SMTP Hostinger) — 29 nov.
 - Terminar el rediseño (partir del artefacto https://claude.ai/artifact/9HkGQ9Dqy342r9FWsn868E), en español.
 - Formularios seguros: anti-bot, validación servidor, cifrado, casilla de autorización, registro de consentimiento.
-- Endurecimiento: HTTPS/HSTS, CSP, WAF, MFA, backups.
+- Endurecimiento: ✅ HTTPS/HSTS, ✅ MFA en hPanel (29 nov), ✅ copias de seguridad revisadas (29 nov), ✅ bloqueo de enumeración de usuarios (24 nov); faltan CSP completa y WAF en el sitio nuevo.
+- 🔄 Formulario seguro construido e instalado en modo de prueba (25 nov); textos de correos revisados por el usuario (29 nov); falta aprobación jurídica para publicarlo.
 - Conectar formulario → base de datos de contactos → correo de bienvenida/acuse por SendGrid.
 - Revisar reportes DMARC (desde ~13 dic) y decidir paso a `quarantine`.
 

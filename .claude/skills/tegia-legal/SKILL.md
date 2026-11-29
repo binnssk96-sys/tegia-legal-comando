@@ -104,6 +104,7 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
 - Copia de seguridad de `clave_cifrado`: está solo en `formulario-app/config.php`; el usuario debe guardar una copia (sin ella no se leen los relatos guardados).
 
 ## Correo personal en Gmail
+- **2026-11-29: resuelto por el usuario** ("Enviar como" reconfigurado con SMTP de Hostinger). También hechos por el usuario ese día: verificación en dos pasos en hPanel, revisión/generación de copia de seguridad del sitio y copia de `config.php` (clave de cifrado) guardada fuera del servidor.
 - `tegialegal@gmail.com` recibe el reenvío de mariaramirez@ y usaba "Enviar como" mariaramirez@tegialegal.com. Desde 2026 falla con `535 5.7.8 Authentication failed`. Solución: en Gmail → Cuentas → Enviar como → editar → SMTP `smtp.hostinger.com`, puerto 465 SSL, usuario `mariaramirez@tegialegal.com` y contraseña del buzón (o restablecerla en hPanel). No usar SendGrid para el correo personal.
 
 ## Arquitectura objetivo (centro de comandos)

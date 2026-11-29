@@ -203,7 +203,7 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Sitio web",
-"tarea": "Endurecer seguridad: cabeceras, XML-RPC y PHP ya aplicados; faltan WAF/MFA/backups y CSP completa en el sitio nuevo",
+"tarea": "Endurecer seguridad: cabeceras, XML-RPC, PHP, enumeración de usuarios, MFA en hPanel y copias de seguridad hechos; faltan WAF y CSP completa en el sitio nuevo",
 "estado": "en_curso",
 "responsable": "Claude",
 "fecha": ""
@@ -413,9 +413,9 @@
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Correo",
 "tarea": "Reconfigurar \"Enviar como\" mariaramirez@ en Gmail con el SMTP de Hostinger (error 535 de autenticación)",
-"estado": "usuario",
+"estado": "hecho",
 "responsable": "Tú",
-"fecha": ""
+"fecha": "2026-11-29"
 },
 {
 "id": "T39",
@@ -427,5 +427,27 @@
 "estado": "en_curso",
 "responsable": "Tú",
 "fecha": ""
+},
+{
+"id": "T40",
+"sprint": "Sprint 1",
+"nombre_sprint": "Sitio web seguro",
+"fechas_sprint": "7 – 18 dic 2026",
+"area": "Sitio web",
+"tarea": "Activar verificación en dos pasos en hPanel y revisar copias de seguridad",
+"estado": "hecho",
+"responsable": "Tú",
+"fecha": "2026-11-29"
+},
+{
+"id": "T41",
+"sprint": "Sprint 1",
+"nombre_sprint": "Sitio web seguro",
+"fechas_sprint": "7 – 18 dic 2026",
+"area": "Sitio web",
+"tarea": "Guardar copia de la clave de cifrado del formulario fuera del servidor",
+"estado": "hecho",
+"responsable": "Tú",
+"fecha": "2026-11-29"
 }
 ]

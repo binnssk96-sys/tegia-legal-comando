@@ -28,7 +28,8 @@ const ANCHO = 9360; // carta con márgenes de 1": 12240 - 2*1440
 
 const leer = (p) => fs.readFileSync(p);
 const LOGO = leer(path.join(RAIZ, 'sitio/marca/logo-tegia-2000.png'));      // 2000 x 307
-const CABALLO = leer(path.join(RAIZ, 'sitio/marca/icono-caballo-verde.png')); // 300 x 1034
+// Caballo del membrete original (recortado de su pie, tono salvia), a pedido del usuario.
+const CABALLO = leer(path.join(RAIZ, 'sitio/marca/caballo-membrete-salvia.png')); // 98 x 333
 const IMG_FIRMA = leer(FIRMA);                                                // 310 x 166
 // Barra verde de 1 px que se estira como filete vertical en el borde izquierdo de la página.
 const VERDE_PX = leer(path.join(RAIZ, 'sitio/marca/verde-marca-1px.png'));     // 1 x 1, #2A5C44
@@ -77,7 +78,7 @@ function pie() {
     txt({ text: 'Página ' }), txt({ children: [PageNumber.CURRENT], color: C.tinta, bold: true }),
     txt({ text: ' de ' }), txt({ children: [PageNumber.TOTAL_PAGES] })] });
   const caballo = new Paragraph({ alignment: AlignmentType.RIGHT, spacing: IMG,
-    children: [new ImageRun({ type: 'png', data: CABALLO, transformation: { width: 15, height: 52 } })] });
+    children: [new ImageRun({ type: 'png', data: CABALLO, transformation: { width: 15, height: 51 } })] });
   const linea = new Paragraph({ spacing: { before: 0, after: 100 },
     border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: C.linea, space: 1 } }, children: [] });
   const tabla = new Table({

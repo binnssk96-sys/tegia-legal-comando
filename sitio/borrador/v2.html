@@ -565,6 +565,11 @@ html{scroll-padding-top:90px}
 }
 @media(max-width:900px) and (prefers-reduced-motion:no-preference){.atab-next:not([hidden]) svg{animation:atabnudge 1.6s ease-in-out 3}}
 @keyframes atabnudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+/* v12: el hombre de la izquierda se ve; la tarjeta tapa siempre el rostro de la mujer (posición calculada en JS) */
+.hx .hero-bg::after{background:linear-gradient(90deg,rgba(11,13,12,.25) 0%,rgba(11,13,12,.42) 10%,rgba(11,13,12,.82) 20%,rgba(11,13,12,.86) 50%,rgba(11,13,12,.45) 72%,rgba(11,13,12,.5) 100%),linear-gradient(0deg,rgba(11,13,12,.55) 0%,rgba(11,13,12,0) 35%)}
+.hx h1{text-shadow:0 2px 24px rgba(0,0,0,.45)}
+@media(min-width:1101px){.hx-card.ubicada{right:auto!important;bottom:auto!important}}
+@media(max-width:1100px){.hx .hero-bg img{object-position:0% 25%}}
 /* casillas: opcionales agrupadas */
 .chk-opc{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px dashed #dfe6e2;border-radius:10px}
 .chk-opc-t{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gray)}
@@ -958,6 +963,33 @@ document.querySelectorAll('[data-area]').forEach(a=>a.addEventListener('click',(
   document.querySelectorAll('[data-atab]').forEach(a=>a.addEventListener('click',()=>{
     const b=document.getElementById(a.dataset.atab); if(b) b.click();
   }));
+})();
+
+// v12: la tarjeta "¿Por qué Tegia Legal?" se ubica sobre el rostro de la mujer de la foto en cualquier pantalla de escritorio,
+// y el texto empieza después del rostro del hombre de la izquierda para que siempre se vea
+(function(){
+  const fondo=document.querySelector('.hx .hero-bg'), card=document.querySelector('.hx-card'), img=fondo&&fondo.querySelector('img');
+  if(!card||!img) return;
+  const ROSTRO={x:.844, arriba:.15}; // centro horizontal del rostro y altura del nacimiento del pelo, como fracción de la foto
+  const HOMBRE_DERECHA=.19;           // borde derecho del rostro del hombre, como fracción del ancho de la foto
+  const copy=document.querySelector('.hx-copy'), wrap=document.querySelector('.hx-wrap');
+  function ubicar(){
+    copy.style.marginLeft=''; copy.style.maxWidth='';
+    if(innerWidth<=1100||!img.naturalWidth){card.classList.remove('ubicada');card.style.left=card.style.top='';return;}
+    const W=fondo.clientWidth,H=fondo.clientHeight,s=Math.max(W/img.naturalWidth,H/img.naturalHeight);
+    const dw=img.naturalWidth*s,dh=img.naturalHeight*s;
+    const pos=getComputedStyle(img).objectPosition.split(' ').map(v=>parseFloat(v)/100);
+    const ox=(W-dw)*(isNaN(pos[0])?.5:pos[0]), oy=(H-dh)*(isNaN(pos[1])?.5:pos[1]);
+    const cw=card.offsetWidth,ch=card.offsetHeight;
+    const left=Math.min(Math.max(ox+ROSTRO.x*dw-cw/2,W*.55),W-cw-16);
+    const top=Math.min(Math.max(oy+ROSTRO.arriba*dh,16),H-ch-16);
+    card.style.left=left+'px'; card.style.top=top+'px'; card.classList.add('ubicada');
+    const copyLeft=wrap.offsetLeft+copy.offsetLeft, hombre=ox+HOMBRE_DERECHA*dw+12;
+    const corrimiento=Math.max(0,hombre-copyLeft); copy.style.marginLeft=corrimiento+'px';
+    const disponible=left-32-(copyLeft+corrimiento); if(copy.offsetWidth>disponible) copy.style.maxWidth=disponible+'px';
+  }
+  if(img.complete) ubicar(); else img.addEventListener('load',ubicar);
+  addEventListener('resize',ubicar); addEventListener('load',ubicar);
 })();
 </script>
 </body>

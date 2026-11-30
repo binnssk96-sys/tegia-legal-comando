@@ -2,6 +2,8 @@
 
 **Versión 2.1 (borrador) · Vigente desde [fecha de aprobación]**
 
+> **SUPERADO (30/11/2026):** el texto final aprobado por el equipo jurídico está en `docs/politica-tratamiento-datos-aprobada.md` y no incluye estos cambios (ver sus observaciones).
+>
 > **Borrador 2.1 (24/11/2026), por reverificar** por el equipo jurídico antes de publicar. Cambios frente a la 2.0: (1) las comunicaciones comerciales van solo por correo; WhatsApp queda solo para atender consultas (numerales 5, 7 y 11); (2) la doble confirmación se aplica a toda autorización de correos comerciales, también la del formulario de diagnóstico (numerales 5 y 7); (3) la versión web no publica el número de cédula: queda solo en el PDF firmado (numerales 1 y 17 y firma).
 
 Esta política explica cómo María Camila Ramírez Gómez, a través de su marca Tegia Legal, recoge, usa, guarda y protege los datos personales, y cómo los titulares pueden ejercer sus derechos. Reemplaza la "Política general de manejo de información y datos personales — Tegia Legal Business Services".

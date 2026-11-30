@@ -4,8 +4,6 @@
 
 > Texto final aprobado por el equipo jurídico, tal como lo pegó el usuario el 30/11/2026. El número de cédula se omite en esta copia por regla del proyecto: está en el documento original firmado. Observaciones pendientes al final (no forman parte del texto).
 
-Esta política explica cómo María Camila Ramírez Gómez, a través de su marca Tegia Legal, recoge, usa, guarda y protege los datos personales, y cómo los titulares pueden ejercer sus derechos. Reemplaza la "Política general de manejo de información y datos personales — Tegia Legal Business Services".
-
 ## 1. Responsable del tratamiento
 
 | Dato | Detalle |
@@ -190,4 +188,5 @@ Envigado, 30 de noviembre de 2026
 1. **Encabezado:** decía "Versión 2.0 · Vigente desde el 23 de noviembre de 2026"; el usuario decidió que diga solo "Vigente desde el 30 de noviembre de 2026" (30/11/2026), sin número de versión, igual que el numeral 17 y la firma.
 2. **No incluye los cambios del borrador 2.1** que el usuario aprobó el 24/11: comercial solo por correo (el numeral 11 vuelve a tener "BAJA" por WhatsApp y "Canal: solo el que el titular autorizó"), doble confirmación también para la casilla del formulario de diagnóstico, y cédula solo en el PDF.
 3. **Se quitó** del numeral 7 el párrafo de la v2.0 sobre bases de terceros (Cámara de Comercio, RUES) que no cuentan como autorización.
+5. **30/11/2026:** por pedido del usuario se quitó el párrafo de introducción ("Esta política explica cómo… Reemplaza la 'Política general de manejo de información…'").
 4. Nuevo en el numeral 5: analítica = Hostinger analytics. En el numeral 14 se quitó la nota "[Plazos propuestos…]": plazos confirmados.

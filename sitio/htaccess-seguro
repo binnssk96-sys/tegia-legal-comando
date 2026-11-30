@@ -72,6 +72,13 @@ Options -Indexes
 </IfModule>
 # END Tegia Seguridad
 
+# BEGIN Tegia Redirecciones
+# La política vieja en PDF ahora lleva a la página de la política vigente (30/11/2026).
+<IfModule mod_alias.c>
+    Redirect 301 "/Politica de privacidad TEGIA LEGAL.pdf" "/politica-de-tratamiento-de-datos/"
+</IfModule>
+# END Tegia Redirecciones
+
 # BEGIN WordPress
 # The directives (lines) between "BEGIN WordPress" and "END WordPress" are
 # dynamically generated, and should only be modified via WordPress filters.

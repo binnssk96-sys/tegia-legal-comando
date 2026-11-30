@@ -192,10 +192,10 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Sitio web",
-"tarea": "Formulario seguro: construido (66 pruebas) e instalado en Hostinger en modo de prueba; falta aprobación de textos legales para publicarlo",
-"estado": "en_curso",
+"tarea": "Formulario seguro publicado en tegialegal.com/diagnostico (autorización, anti-bot, registro de consentimiento, cifrado)",
+"estado": "hecho",
 "responsable": "Claude",
-"fecha": ""
+"fecha": "2026-11-30"
 },
 {
 "id": "T19",
@@ -214,10 +214,10 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "SendGrid",
-"tarea": "Conectar formulario → base de datos → correos por SendGrid (acuse, aviso interno, doble confirmación): instalado en modo de prueba",
-"estado": "en_curso",
+"tarea": "Conectar formulario → base de datos → correos por SendGrid (acuse, aviso interno, doble confirmación)",
+"estado": "hecho",
 "responsable": "Claude",
-"fecha": ""
+"fecha": "2026-11-30"
 },
 {
 "id": "T21",
@@ -467,10 +467,10 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Legal",
-"tarea": "Publicar la página de la política en tegialegal.com/politica-de-tratamiento-de-datos (lista; falta reconectar Hostinger)",
-"estado": "en_curso",
+"tarea": "Publicar la página de la política en tegialegal.com/politica-de-tratamiento-de-datos (y redirigir el PDF viejo)",
+"estado": "hecho",
 "responsable": "Claude",
-"fecha": ""
+"fecha": "2026-11-30"
 },
 {
 "id": "T44",
@@ -478,7 +478,18 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Legal",
-"tarea": "Aprobar los textos cortos de las casillas y enviar el PDF firmado de la política",
+"tarea": "Firmar el PDF de la política y enviarlo para el botón de descarga (casillas ya aprobadas)",
+"estado": "usuario",
+"responsable": "Tú",
+"fecha": ""
+},
+{
+"id": "T45",
+"sprint": "Sprint 1",
+"nombre_sprint": "Sitio web seguro",
+"fechas_sprint": "7 – 18 dic 2026",
+"area": "Sitio web",
+"tarea": "En Elementor: quitar el WPForms del inicio, poner un botón a /diagnostico/ y desactivar WPForms",
 "estado": "usuario",
 "responsable": "Tú",
 "fecha": ""

@@ -1,6 +1,15 @@
 """Genera sitio/politica/index.html desde docs/politica-tratamiento-datos-aprobada.md.
-Versión web: sin número de cédula (solo va en el PDF firmado). Uso: python3 -I sitio/herramientas/generar-politica.py"""
-import base64, html, re, pathlib
+Versión web: sin número de cédula (solo va en el PDF firmado). Uso: python3 -I sitio/herramientas/generar-politica.py
+Versión para firmar (HTML de impresión, con cédula y espacio de firma; NO guardar en el repo):
+  python3 -I sitio/herramientas/generar-politica.py --pdf SALIDA.html --cedula "1.234.567"
+y luego imprimir SALIDA.html a PDF (sitio/herramientas/imprimir-pdf.js)."""
+import base64, html, re, pathlib, sys
+
+ARGS = sys.argv[1:]
+PDF = ARGS[ARGS.index("--pdf") + 1] if "--pdf" in ARGS else None
+CEDULA = ARGS[ARGS.index("--cedula") + 1] if "--cedula" in ARGS else None
+if PDF and not CEDULA:
+    sys.exit("--pdf necesita --cedula")
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 md = (RAIZ / "docs/politica-tratamiento-datos-aprobada.md").read_text(encoding="utf-8")
@@ -21,7 +30,7 @@ while i < len(lineas):
     l = lineas[i]
     if l.startswith("# "):
         titulo = l[2:].strip()
-    elif l.startswith("**Versión"):
+    elif l.startswith("**Versión") or l.startswith("**Vigente"):
         version = l.strip("*")
     elif l.startswith(">"):
         pass                                          # nota interna
@@ -35,7 +44,10 @@ while i < len(lineas):
             if not set("".join(celdas)) <= set("-: "):
                 filas.append(celdas)
             i += 1
-        filas = [f for f in filas if "[en el documento original]" not in " ".join(f)]   # sin cédula
+        if PDF:
+            filas = [[c.replace("[en el documento original]", CEDULA) for c in f] for f in filas]
+        else:
+            filas = [f for f in filas if "[en el documento original]" not in " ".join(f)]   # sin cédula
         actual["bloques"].append(("tabla", filas))
         continue
     elif re.match(r"^(- |\d+\. )", l):
@@ -68,7 +80,7 @@ indice = "".join(f'<li><a href="#{ancla(s["titulo"])}">{inline(s["titulo"])}</a>
 contenido = "".join(
     f'<section id="{ancla(s["titulo"])}" aria-labelledby="{ancla(s["titulo"])}-t"><h2 id="{ancla(s["titulo"])}-t">{inline(s["titulo"])}</h2>'
     + "".join(bloque(b) for b in s["bloques"]) + "</section>" for s in secciones)
-ver, _, vig = version.partition(" · ")
+etiquetas = version.split(" · ")
 
 pagina = f"""<!doctype html>
 <html lang="es">
@@ -152,7 +164,7 @@ td:first-child{{color:var(--tinta);font-weight:600;min-width:9em}}
 </div></header>
 <div class="cabeza"><div class="envoltura">
   <h1>{inline(titulo.replace(" — Tegia Legal", ""))}</h1>
-  <p class="vigencia"><span>{inline(ver)}</span><span>{inline(vig)}</span></p>
+  <p class="vigencia">{"".join(f"<span>{inline(e)}</span>" for e in etiquetas)}</p>
   {"".join(f"<p>{inline(p[1])}</p>" for p in intro)}
 </div></div>
 <main class="envoltura cuerpo">
@@ -182,5 +194,34 @@ td:first-child{{color:var(--tinta);font-weight:600;min-width:9em}}
 </body>
 </html>
 """
-(RAIZ / "sitio/politica/index.html").write_text(pagina, encoding="utf-8")
-print("secciones:", len(secciones), "| bytes:", len(pagina), "| cédula ausente:", "1.039" not in pagina and "C.C." not in pagina)
+if PDF:
+    firma = f"""<section class="firma"><p>En constancia se firma en Envigado, el 30 de noviembre de 2026.</p>
+<div class="linea-firma"></div><p><strong>María Camila Ramírez Gómez</strong><br>C.C. {html.escape(CEDULA)}<br>Responsable del tratamiento — Tegia Legal</p></section>"""
+    impresion = """<style>
+@page{size:letter;margin:20mm 18mm 20mm 18mm}
+html{scroll-padding-top:0}
+body{font-size:10.5pt;line-height:1.55}
+.barra,.indice,.pie,.derechos,script{display:none!important}
+.cabeza{background:none;color:#111312;padding:0 0 14px;border-bottom:2px solid #2a5c44;margin-bottom:18px}
+.cabeza .envoltura,.cuerpo{padding:0;max-width:none}
+.cabeza h1{color:#111312;font-size:20pt;max-width:none;margin:0 0 8px}
+.cabeza p{color:#3d4543;max-width:none}
+.vigencia span{background:#f5f8f6;color:#2a5c44;border:1px solid #dfe6e2}
+.logo-pdf{display:block!important;width:180px;margin:0 0 18px}
+.cuerpo{display:block;padding:0}
+.texto{max-width:none}
+.texto h2{font-size:12.5pt;margin:18px 0 6px;break-after:avoid}
+.texto section{break-inside:auto}
+.tabla{overflow:visible;break-inside:avoid}
+table{font-size:9.5pt}
+.firma{margin-top:36px;break-inside:avoid}
+.linea-firma{width:280px;border-bottom:1px solid #111312;height:64px;margin:8px 0 8px}
+</style>"""
+    logo_pdf = f'<img class="logo-pdf" style="display:none" src="data:image/svg+xml;base64,{logo}" alt="Tegia Legal">'
+    pdf_html = pagina.replace("</head>", impresion + "</head>").replace('<div class="cabeza"><div class="envoltura">', '<div class="cabeza"><div class="envoltura">' + logo_pdf)
+    pdf_html = pdf_html.replace("    <aside class=\"derechos\"", "    " + firma + "\n    <aside class=\"derechos\"")
+    pathlib.Path(PDF).write_text(pdf_html, encoding="utf-8")
+    print("HTML para PDF:", PDF, "| cédula incluida:", CEDULA in pdf_html, "| firma:", "linea-firma" in pdf_html)
+else:
+    (RAIZ / "sitio/politica/index.html").write_text(pagina, encoding="utf-8")
+    print("secciones:", len(secciones), "| bytes:", len(pagina), "| cédula ausente:", "1.039" not in pagina and "C.C." not in pagina)

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diagnóstico jurídico gratuito · Tegia Legal</title>
+<meta name="description" content="Cuéntanos tu caso y un abogado de Tegia Legal te responde en menos de 24 horas. Primer diagnóstico sin costo.">
+<link rel="canonical" href="https://www.tegialegal.com/diagnostico/">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Página del formulario: barra con logo, banda oscura, garantías a la izquierda y formulario a la derecha */
+:root{--tinta:#111312;--carbon:#3d4543;--verde:#2a5c44;--verde-o:#1e4433;--gris:#6f7673;--linea:#e5ece8;--suave:#f5f8f6;
+  --sans:'Montserrat',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--suave);color:var(--carbon);font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--verde)}
+.envoltura{max-width:1120px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.barra{background:#fff;border-bottom:1px solid var(--linea)}
+.barra .envoltura{display:flex;align-items:center;justify-content:space-between;gap:16px;height:68px}
+.barra img{width:200px;height:auto;display:block}
+.volver{font-size:13.5px;font-weight:600;text-decoration:none;color:var(--tinta);white-space:nowrap}
+.volver:hover{color:var(--verde)}
+.cabeza{background:var(--tinta);color:#fff;padding-block:48px 120px}
+.cabeza h1{margin:0 0 12px;font-size:clamp(26px,4vw,40px);line-height:1.15;letter-spacing:-.02em;text-wrap:balance;max-width:22ch}
+.cabeza p{margin:0;max-width:60ch;color:rgba(255,255,255,.78)}
+.cuerpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:48px;align-items:start;margin-top:-84px;padding-bottom:72px}
+.garantias{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:28px;margin-top:84px}
+.garantias h2{margin:0 0 16px;font-size:17px;color:var(--tinta)}
+.garantias ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.garantias li{display:flex;gap:12px;align-items:flex-start}
+.garantias svg{width:20px;height:20px;color:var(--verde);flex-shrink:0;margin-top:2px}
+.garantias .contacto{margin-top:22px;padding-top:18px;border-top:1px solid var(--linea);font-size:14px}
+.tarjeta{background:#fff;border-radius:18px;padding:30px;box-shadow:0 18px 44px rgba(17,19,18,.12);border:1px solid var(--linea)}
+.tarjeta h2{margin:0 0 4px;font-size:20px;color:var(--tinta)}
+.tarjeta .sub{margin:0 0 20px;font-size:13px;color:var(--gris)}
+.fld{margin-bottom:14px}
+label{font-size:12.5px;font-weight:600;color:var(--tinta);display:block;margin-bottom:6px}
+input[type=text],input[type=email],input[type=tel],select,textarea{width:100%;font:inherit;font-size:14px;padding:12px 14px;border:1.5px solid var(--linea);border-radius:10px;background:var(--suave);color:var(--carbon)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--verde);background:#fff}
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:#a1261b}
+textarea{resize:vertical;min-height:96px}
+.ayuda{font-size:11.5px;color:var(--gris);margin-top:6px;line-height:1.45}
+.casillas{display:flex;flex-direction:column;gap:10px;margin:4px 0 16px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;font-weight:500;color:var(--carbon);line-height:1.45;cursor:pointer;margin:0}
+.chk input{width:17px;height:17px;flex-shrink:0;margin:1px 0 0;accent-color:var(--verde)}
+.opcional{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px dashed #dfe6e2;border-radius:10px}
+.opcional-t{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gris)}
+.btn{width:100%;border:0;border-radius:11px;padding:14px 20px;font:600 15px var(--sans);background:var(--verde);color:#fff;cursor:pointer;transition:background .2s}
+.btn:hover{background:var(--verde-o)} .btn:disabled{opacity:.7;cursor:wait}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+.nota{font-size:11.5px;color:var(--gris);text-align:center;margin-top:12px}
+.pie{background:var(--tinta);color:rgba(255,255,255,.6);font-size:12.5px;padding-block:22px}
+.pie .envoltura{display:flex;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
+.pie a{color:rgba(255,255,255,.8)}
+@media (max-width:900px){
+  .cabeza{padding-block:36px 96px}
+  .cuerpo{grid-template-columns:1fr;gap:20px;margin-top:-72px}
+  .tarjeta{order:-1;padding:24px 20px}
+  .garantias{margin-top:0}
+}
+@media (max-width:620px){ .barra img{width:160px} }
+</style>
+</head>
+<body>
+<header class="barra"><div class="envoltura">
+  <a href="/" aria-label="Tegia Legal, ir al inicio"><img src="data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlRlZ2lhIExlZ2FsIEJ1c2luZXNzIFNlcnZpY2VzIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB4bWxuczppbmtzY2FwZT0iaHR0cDovL3d3dy5pbmtzY2FwZS5vcmcvbmFtZXNwYWNlcy9pbmtzY2FwZSIgdmVyc2lvbj0iMS4xIiB2aWV3Qm94PSIzMDguNDgxOTk0NjI4OTA2MjUgNTU2LjM3NjE1OTY2Nzk2ODggMTAwNS4xNzcwNjI5ODgyODEyIDE1My45MzM4Mzc4OTA2MjUiPgo8ZGVmcz4KPHBhdGggaWQ9ImZvbnRfMV8zMSIgZD0iTS43Nzk5OTg4IC43MDAxOTUzIC40Nzg5ODg2NiAuMTgxMDQ1NTMgLjE3NDk4NzggLjcwMDE5NTNILjExMzk5ODQxVjBILjE4NDk5NzU2Vi41NTcxNDQxOUwuNDU5OTkxNDYgLjA4OTAxOTc3OUguNDk0OTk1MTNMLjc2OTk4OSAuNTYwMTUwMTdWMEguODQwOTg4MThWLjcwMDE5NTNILjc3OTk5ODhaIi8+CjxwYXRoIGlkPSJmb250XzFfMSIgZD0iTS42MzY5OTM0IDBILjcxNDk5NjM2TC4zOTQ5ODkgLjcwMDE5NTNILjMyMTk5MDk4TC4wMDE5OTg5MDE0IDBILjA3ODk5NDc1TC4xNjI5OTQzOSAuMTg3MDU3NUguNTUyOTkzOEwuNjM2OTkzNCAwTS4xODk5ODcxOSAuMjQ3MDcwMzEgLjM1Nzk4NjQ2IC42MjMxODQyIC41MjYwMDEgLjI0NzA3MDMxSC4xODk5ODcxOVoiLz4KPHBhdGggaWQ9ImZvbnRfMV8zMiIgZD0iTS42MjU5OTE4IC43MDAxOTUzVi4xMzIwMzQzTC4xNzQ5ODc4IC43MDAxOTUzSC4xMTM5OTg0MVYwSC4xODc5ODgyOFYuNTY4MTYxTC42MzgwMDA1IDBILjY5ODk4OTg5Vi43MDAxOTUzSC42MjU5OTE4WiIvPgo8cGF0aCBpZD0iZm9udF8xXzM5IiBkPSJNLjM5NTk5NjEtLjAwNTg1OTM3NUMuNTc0OTk2OTctLjAwNTg1OTM3NSAuNjgyOTk4NjggLjA5ODEyOTI3IC42ODI5OTg2OCAuMjk5MTQ4NTdWLjcwMDE5NTNILjYxMDk5MjQ2Vi4zMDIxNTQ1NUMuNjEwOTkyNDYgLjEzNjEzODkyIC41MzI5ODk1IC4wNjAxMzQ4ODkgLjM5NTk5NjEgLjA2MDEzNDg4OSAuMjU5OTk0NSAuMDYwMTM0ODg5IC4xODE5OTE1OCAuMTM2MTM4OTIgLjE4MTk5MTU4IC4zMDIxNTQ1NVYuNzAwMTk1M0guMTA3OTg2NDVWLjI5OTE0ODU3Qy4xMDc5ODY0NSAuMDk4MTI5MjcgLjIxNjk5NTI0LS4wMDU4NTkzNzUgLjM5NTk5NjEtLjAwNTg1OTM3NVoiLz4KPHBhdGggaWQ9ImZvbnRfMV8zMCIgZD0iTS4xMTM5OTg0MSAwSC41Nzk5ODY2Vi4wNjM5OTUzNkguMTg3OTg4MjhWLjcwMDE5NTNILjExMzk5ODQxVjBaIi8+CjxwYXRoIGlkPSJmb250XzFfMiIgZD0iIi8+CjxwYXRoIGlkPSJmb250XzFfMjIiIGQ9Ik0uMTEzOTk4NDEgMEguMzk4OTg2ODNDLjYyMzAwMTEgMCAuNzczOTg2OCAuMTQ0MDI3NzEgLjc3Mzk4NjggLjM1MDA5NzY3IC43NzM5ODY4IC41NTYxNjc2IC42MjMwMDExIC43MDAxOTUzIC4zOTg5ODY4MyAuNzAwMTk1M0guMTEzOTk4NDFWME0uMTg3OTg4MjggLjA2Mzk5NTM2Vi42MzYxODQ3SC4zOTQ5ODlDLjU4MDk5MzY4IC42MzYxODQ3IC43MDA5ODg3OSAuNTE4MTQyNyAuNzAwOTg4NzkgLjM1MDA5NzY3IC43MDA5ODg3OSAuMTgyMDM3MzYgLjU4MDk5MzY4IC4wNjM5OTUzNiAuMzk0OTg5IC4wNjM5OTUzNkguMTg3OTg4MjhaIi8+CjxwYXRoIGlkPSJmb250XzFfMjMiIGQ9Ik0uMTg3OTg4MjggLjA2Mzk5NTM2Vi4zMjQyMTg3NkguNTQ5OTg3OFYuMzg3MjA3MDRILjE4Nzk4ODI4Vi42MzYxODQ3SC41OTM5OTQxN1YuNzAwMTk1M0guMTEzOTk4NDFWMEguNjA4OTkzNTZWLjA2Mzk5NTM2SC4xODc5ODgyOFoiLz4KPHBhdGggaWQ9ImZvbnRfMV8zNiIgZD0iTS42NzI5ODg5IDAgLjUwMTk5ODkgLjI0MDE0MjgyQy42MDM5ODg2NyAuMjczMTQ3NTkgLjY2MTk4NzMgLjM1MDE1ODcgLjY2MTk4NzMgLjQ2MDE3NDU3IC42NjE5ODczIC42MTAxODM3IC41NTQwMDA4OCAuNzAwMTk1MyAuMzc1OTkxODMgLjcwMDE5NTNILjExMzk5ODQxVjBILjE4Nzk4ODI4Vi4yMjIxNTI3MUguMzc1OTkxODNDLjM5NTk5NjEgLjIyMjE1MjcxIC40MTM5ODYyIC4yMjMxNDQ1MyAuNDMxOTkxNTkgLjIyNTE0MzQ0TC41OTE5OTUyNiAwSC42NzI5ODg5TS4zNzM5OTI5MyAuMjg1MTU2MjZILjE4Nzk4ODI4Vi42MzYxODQ3SC4zNzM5OTI5M0MuNTEzOTkyMyAuNjM2MTg0NyAuNTg3OTk3NDYgLjU3MjE3NDEgLjU4Nzk5NzQ2IC40NjAxNzQ1NyAuNTg3OTk3NDYgLjM1MDE1ODcgLjUxMzk5MjMgLjI4NTE1NjI2IC4zNzM5OTI5MyAuMjg1MTU2MjZaIi8+CjxwYXRoIGlkPSJmb250XzFfMjEiIGQ9Ik0uNDE3OTk5MjgtLjAwNTg1OTM3NUMuNTIwOTk2MS0uMDA1ODU5Mzc1IC42MTI5OTEzNiAuMDI5MTI5MDI5IC42NzQ5ODc4IC4wOTcwOTE2NzhMLjYyNzk5MDcgLjE0NDA0Mjk3Qy41NzA5OTkxNyAuMDg1MDk4MjcgLjUwMDk5MTggLjA2MDEzNDg4OSAuNDIwOTkgLjA2MDEzNDg4OSAuMjUxOTk4OSAuMDYwMTM0ODg5IC4xMjUgLjE4Mzk5MDQ4IC4xMjUgLjM0OTgwNzc1IC4xMjUgLjUxNTYwOTc3IC4yNTE5OTg5IC42NDAwNDUxOSAuNDIwOTkgLjY0MDA0NTE5IC41MDA5OTE4IC42NDAwNDUxOSAuNTcwOTk5MTcgLjYxNDY2OTggLjYyNzk5MDcgLjU1NjU2NDM2TC42NzQ5ODc4IC42MDM1MTU2Qy42MTI5OTEzNiAuNjcyMDQyODcgLjUyMDk5NjEgLjcwNjA1NDcgLjQxODk5MTEgLjcwNjA1NDcgLjIwNzk5MjU2IC43MDYwNTQ3IC4wNTE5ODY2OTYgLjU1NDU2NTQgLjA1MTk4NjY5NiAuMzQ5ODA3NzUgLjA1MTk4NjY5NiAuMTQ1MDM0NzkgLjIwNzk5MjU2LS4wMDU4NTkzNzUgLjQxNzk5OTI4LS4wMDU4NTkzNzVaIi8+CjxwYXRoIGlkPSJmb250XzJfMzIiIGQ9Ik0uMjI3OTk2ODMgMEguMzg5OTk5NFYuNTY4MTkxNUguNjEzOTk4NFYuNzAwMTk1M0guMDAzOTk3ODAyOVYuNTY4MTkxNUguMjI3OTk2ODNWMFoiLz4KPHBhdGggaWQ9ImZvbnRfMl8xNyIgZD0iTS4yNDM5ODgwNCAuMTI5OTg5NjNWLjI5MTk5MjJILjU2OTAwMDI3Vi40MTc5ODRILjI0Mzk4ODA0Vi41NzAxOTA0SC42MTE5OTk1Vi43MDAxOTUzSC4wODI5OTI1NVYwSC42MjVWLjEyOTk4OTYzSC4yNDM5ODgwNFoiLz4KPHBhdGggaWQ9ImZvbnRfMl8xOSIgZD0iTS41NTU5OTk3OCAuMTU2MjVDLjUxNDk5OTQgLjEzNDI2MjA5IC40NzM5OTkwMyAuMTI2MjY2NDggLjQyOTk5MjY5IC4xMjYyNjY0OCAuMjk1OTkgLjEyNjI2NjQ4IC4yMDI5ODc2NyAuMjE5MTkyNSAuMjAyOTg3NjcgLjM1MDA5NzY3IC4yMDI5ODc2NyAuNDgyOTg2NDYgLjI5NTk5IC41NzM5MTM2IC40MzE5OTE1OSAuNTczOTEzNiAuNTAyOTkwNyAuNTczOTEzNiAuNTYxOTk2NDggLjU0ODkzNDk2IC42MTI5OTEzNiAuNDk0OTc5ODdMLjcxNjk5NTI2IC41OTA4MjAzQy42NDg5ODY4IC42Njk5MDY2IC41NDY5OTcxIC43MTE5MTQwOSAuNDIzOTk1OTggLjcxMTkxNDA5IC4yMDA5ODg3NyAuNzExOTE0MDkgLjAzODk4NjIwNyAuNTYwOTEzMSAuMDM4OTg2MjA3IC4zNTAwOTc2NyAuMDM4OTg2MjA3IC4xMzkyNjY5NyAuMjAwOTg4NzctLjAxMTcxODc1IC40MjA5OS0uMDExNzE4NzUgLjUyMDk5NjEtLjAxMTcxODc1IC42MjY5OTg5IC4wMTkyNzE4NSAuNzAzOTk0NzggLjA3NzI3MDUxVi4zNjEwODM5OUguNTU1OTk5NzhWLjE1NjI1WiIvPgo8cGF0aCBpZD0iZm9udF8yXzIxIiBkPSJNLjA4Mjk5MjU1IDBILjI0NDk5NTEyVi43MDAxOTUzSC4wODI5OTI1NVYwWiIvPgo8cGF0aCBpZD0iZm9udF8yXzEiIGQ9Ik0uNjA1OTg3NTcgMEguNzc2MDAxTC40NjI5OTc0NSAuNzAwMTk1M0guMzAyOTkzNzhMLS4wMDkwMDI2ODYgMEguMTU2OTk3NjhMLjIxODk5NDE0IC4xNTAzOTA2M0guNTQzOTkxMUwuNjA1OTg3NTcgME0uMjcwOTk2MSAuMjczMzc2NDcgLjM4MTk4ODU0IC41NDEyNTk3OSAuNDkyOTk2MjMgLjI3MzM3NjQ3SC4yNzA5OTYxWiIvPgo8cGF0aCBpZD0iZm9udF8yXzIiIGQ9IiIvPgo8cGF0aCBpZD0iZm9udF8yXzI0IiBkPSJNLjA4Mjk5MjU1IDBILjU5NTk5MzA3Vi4xMzE5ODg1M0guMjQ0OTk1MTJWLjcwMDE5NTNILjA4Mjk5MjU1VjBaIi8+CjxjbGlwUGF0aCBpZD0iY2xpcF8zIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwxMDgwKSIgZD0iTTAgMTA4MEgxOTIwVjBIMFoiLz4KPC9jbGlwUGF0aD4KPHBhdGggaWQ9ImZvbnRfMl80MiIgZD0iTS4zOTI5OTAxIC43MDMxMjVDLjE5MTk4NjA5IC43MDMxMjUgLjAzODk4NjIwNyAuNTQ2OTM2MDYgLjAzODk4NjIwNyAuMzQ5NzAwOTQgLjAzODk4NjIwNyAuMTUyODkzMDcgLjE5MTk4NjA5LS4wMDI5Mjk2ODc2IC4zOTA5OTEyLS4wMDI5Mjk2ODc2IC41ODk5OTYzNi0uMDAyOTI5Njg3NiAuNzQ0OTk1MSAuMTUyODkzMDcgLjc0NDk5NTEgLjM1MTcxNTEgLjc0NDk5NTEgLjU1MDk0OTEgLjU5Mzk5NDE3IC43MDMxMjUgLjM5Mjk5MDEgLjcwMzEyNU0uMzkwOTkxMiAuMDYyMDU3NDk2Qy4yMjc5OTY4MyAuMDYyMDU3NDk2IC4xMDc5ODY0NSAuMTg3ODM1NyAuMTA3OTg2NDUgLjM0OTcwMDk0IC4xMDc5ODY0NSAuNTExOTMyNCAuMjI3OTk2ODMgLjYzODEyMjU4IC4zOTI5OTAxIC42MzgxMjI1OCAuNTU3OTk4NjggLjYzODEyMjU4IC42NzY5ODY3IC41MTQ5MzgzOCAuNjc2OTg2NyAuMzUxNzE1MSAuNjc2OTg2NyAuMTg4ODQyNzggLjU1NDAwMDg4IC4wNjIwNTc0OTYgLjM5MDk5MTIgLjA2MjA1NzQ5Nk0uNTc2OTk1ODcgLjQwNTgyMjc2Qy41NzY5OTU4NyAuNDg5OTQ0NDcgLjUxMzk5MjMgLjU0Mzk0NTMgLjQwNzk4OTUgLjU0Mzk0NTNILjIzODk5ODQyVi4xNTU4OTkwNUguMzQyOTg3MDdWLjI2NzcwMDJILjQwNzk4OTUgLjQxMTk4NzNMLjQ4NTAwMDYgLjE1NTg5OTA1SC41ODg5ODkyOEwuNTAzOTk3OCAuMjg1NjkwM0MuNTUwOTk0OSAuMzA3NjkzNDkgLjU3Njk5NTg3IC4zNDg3MDkxIC41NzY5OTU4NyAuNDA1ODIyNzZNLjM0MTk5NTI1IC4zNDU3MDMxM1YuNDY2OTM0MkguNDAwOTg1NzNDLjQ0Nzk5ODA2IC40NjY5MzQyIC40NzQ5OTA4NSAuNDQ0OTAwNSAuNDc0OTkwODUgLjQwNTgyMjc2IC40NzQ5OTA4NSAuMzY3NzM2ODMgLjQ0Nzk5ODA2IC4zNDU3MDMxMyAuNDAwOTg1NzMgLjM0NTcwMzEzSC4zNDE5OTUyNVoiLz4KPC9kZWZzPgo8Zz4KCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDEwODApIiBkPSJNNzk1LjI5NSAzNzUuMjExSDc4Ny42MTM5OFY0NDMuMTYySDc5NS4yOTVaTTc4Ni4wOTMgMzczLjY5SDc5Ni44MTdWNDQ0LjY4NDAzSDc4Ni4wOTNaIiBmaWxsPSIjNjk2NDYyIi8+CjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwXzMpIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsNzc4LjkwNDMsNjA4LjY1MjEpIiBkPSJNMCAwIDYuNDkxIDMuNDQ4IDYuNzIxIDMuMzA1QzcuODYyIDIuNTk5IDkuMTc0IDIuMjI2IDEwLjUxNyAyLjIyNiAxNC40ODUgMi4yMjYgMTcuNzE1IDUuNDU2IDE3LjcxNSA5LjQyNiAxNy43MTUgOS44OTYgMTcuMzMzIDEwLjI3OCAxNi44NjMgMTAuMjc4IDE2LjM5MiAxMC4yNzggMTYuMDEgOS44OTYgMTYuMDEgOS40MjYgMTYuMDEgNi4zOTYgMTMuNTQ2IDMuOTMxIDEwLjUxOCAzLjkzMSA5LjI1OCAzLjkzMSA4LjA3NyA0LjM0MyA3LjEwMiA1LjEyMiA2LjgzNCA1LjMzMyA2LjQ2OCA1LjM2NyA2LjE2OSA1LjIwOEwtLjI3MiAxLjc4NS00LjY2OCA1Ljc1NCAxMi45NCAyNC4xNjEgMTMuMjQyIDIzLjU3MUMxMy43ODUgMjIuNTA4IDE0LjA5OSAyMC44NjQgMTMuMzUxIDE5LjQzNSAxMy4yNDQgMTkuMjMzIDEzLjIyMiAxOS4wMDEgMTMuMjkxIDE4Ljc4NCAxMy4zNTggMTguNTY3IDEzLjUwNiAxOC4zODggMTMuNzA4IDE4LjI4MiAxMy43NzMgMTguMjQ4IDEzLjg1MSAxOC4yMjQgMTMuOTQ5IDE4LjIwNiAyMC40NTYgMTYuMDc4IDI1LjU3NSA5LjA2NyAyNS42NjQgMi4yMjYgMjUuNzM5LTMuNDU2IDIzLjM3Ny0xMC43ODcgMjIuMzU4LTEzLjY3NUwyMi4yNDctMTMuOTlIMS44NzVMMTAuMTUyLS45MTUgMTAuMTQtLjkwN0MxMC4yMS0uNzkgMTAuMjYxLS42NiAxMC4yNjEtLjUxNCAxMC4yNjEtLjA4MSA5LjkxIC4yNjkgOS40NzggLjI2OSA5LjIwOCAuMjY5IDguOTgxIC4xMjQgOC44NC0uMDg0TDguODI3LS4wNzYtLjUyMS0xNC44NDNDLS41MjEtMTUuMzEzLS4xMzktMTUuNjk1IC4zMzItMTUuNjk1SDIyLjgzOEMyMy4xODktMTUuNjk1IDIzLjUwOS0xNS40NzYgMjMuNjM0LTE1LjE0OSAyMy43OTEtMTQuNzQyIDI3LjQ2Ny01LjEyMiAyNy4zNjkgMi4yNDggMjcuMjc1IDkuNDUzIDIyLjMzMyAxNi42NzEgMTUuNjE5IDE5LjQxM0wxNS4yNDcgMTkuNTY1IDE1LjMzOCAxOS45NTZDMTUuOTE0IDIyLjQyMiAxNC44MDkgMjQuOTgxIDEzLjQwOSAyNi4wMzIgMTMuMDY1IDI2LjI5IDEyLjU4IDI2LjI1MiAxMi4yODEgMjUuOTM5TC02LjUwNiA2LjI5OUMtNi42NjYgNi4xMzQtNi43NTEgNS45MDgtNi43NDIgNS42ODEtNi43MzQgNS40NDktNi42MzIgNS4yMy02LjQ2MiA1LjA3OEwtLjk3MSAuMTJDLS43MTItLjExNS0uMzE3LS4xNjcgMCAwIiBmaWxsPSIjNjk2NDYyIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDgwMi4xNTE5LDYyOS40MjU1NikiIGQ9Ik0wIDBILTIyLjkxNUMtMjMuMzg2IDAtMjMuNzY5LS4zODItMjMuNzY5LS44NTMtMjMuNzY5LTEuMzIzLTIzLjM4Ni0xLjcwNS0yMi45MTUtMS43MDVIMEMuNDctMS43MDUgLjg1My0xLjMyMyAuODUzLS44NTMgLjg1My0uMzgyIC40NyAwIDAgMCIgZmlsbD0iIzY5NjQ2MiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwzMzYuNjI2LDU5NS42NTQ4KSIgZD0iTTAgMEgtMjQuMTQ0VjguNzUySDM0LjEwM1YwSDkuOTU5Vi02MS42NjdIMFoiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsNDU4LjkyNSw2NDguNTY5OCkiIGQ9Ik0wIDBWLTguNzUySC01MS4xMDRWNjEuNjY3SC0xLjQwOFY1Mi45MTVILTQxLjA0NFYzMS4yODZILTUuNzM0VjIyLjczNUgtNDEuMDQ0VjBaIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMTA4MCkiIGQ9Ik02MDQuODI2IDQ5My4wOTdINjE0Ljg4NlY0MjIuNjc3OTlINjA0LjgyNloiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsNzAzLjQ5NTYsNjMxLjY2OTIpIiBkPSJNMCAwLTE1LjE5IDM0LjUwNi0zMC4zODEgMFpNMy41MjEtOC4wNDhILTMzLjkwMkwtNDEuNjQ4LTI1LjY1M0gtNTIuMDFMLTIwLjEyIDQ0Ljc2N0gtMTAuMTZMMjEuODMtMjUuNjUzSDExLjI2N1oiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMzI2LjQ3LDcwMC42NjIxKSIgZD0iTTAgMEMwIDIuNDkyLTEuODMxIDMuNTg1LTUuMTk5IDMuNTg1SC0xMS45NThWLTMuNjEySC01LjE5OUMtMS44MzEtMy42MTIgMC0yLjUyIDAgME0tMTEuOTU4IDEyLjIwNVY1LjI1NEgtNS44NTVDLTIuNzg5IDUuMjU0LTEuMDEgNi40MjktMS4wMSA4LjcyOS0xLjAxIDExLjAyOS0yLjc4OSAxMi4yMDUtNS44NTUgMTIuMjA1Wk0yLjAyNi0uMTY1QzIuMDI2LTMuNDItLjM4Mi01LjI4MS01LjE3Mi01LjI4MUgtMTMuOTgzVjEzLjg3NEgtNS43MThDLTEuNDQ5IDEzLjg3NCAxLjAxMyAxMi4wNjcgMS4wMTMgOC45NDkgMS4wMTMgNi43NTktLjE2MiA1LjMwOS0xLjkxNCA0LjU5NiAuNTQ5IDQuMDUyIDIuMDI2IDIuNDM3IDIuMDI2LS4xNjUiIGZpbGw9IiM2OTY0NjIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMzcyLjQyOCw2OTcuNzYyOTYpIiBkPSJNMCAwVjEwLjk3NEgyLjAyM1YuMDgyQzIuMDIzLTQuNDU4IDQuMTU5LTYuNTM5IDcuODgxLTYuNTM5IDExLjYyOC02LjUzOSAxMy43NjQtNC40NTggMTMuNzY0IC4wODJWMTAuOTc0SDE1LjczNVYwQzE1LjczNS01LjUwMSAxMi43NzgtOC4zNDUgNy44ODEtOC4zNDUgMi45ODEtOC4zNDUgMC01LjUwMSAwIDAiIGZpbGw9IiM2OTY0NjIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsNDMxLjkwMjgsNzAzLjYxNTk5KSIgZD0iTTAgMCAuNzkzIDEuNTU5QzIuMTYgLjIxOSA0LjU5NS0uNzY4IDcuMTEzLS43NjggMTAuNjk4LS43NjggMTIuMjU5IC43MzYgMTIuMjU5IDIuNjI1IDEyLjI1OSA3Ljg3OSAuNDY0IDQuNjUgLjQ2NCAxMS43MzggLjQ2NCAxNC41NTUgMi42NTIgMTYuOTkyIDcuNTI0IDE2Ljk5MiA5LjY4NSAxNi45OTIgMTEuOTMgMTYuMzYxIDEzLjQ2MiAxNS4yOTZMMTIuNzc4IDEzLjY4MUMxMS4xMzcgMTQuNzQ3IDkuMjIxIDE1LjI2OCA3LjUyNCAxNS4yNjggNC4wMjEgMTUuMjY4IDIuNDYyIDEzLjcwOSAyLjQ2MiAxMS43OTMgMi40NjIgNi41MzkgMTQuMjU1IDkuNzEyIDE0LjI1NSAyLjczNCAxNC4yNTUtLjA4MiAxMi4wMTItMi40OTIgNy4xMTMtMi40OTIgNC4yNDEtMi40OTIgMS40MjItMS40NzcgMCAwIiBmaWxsPSIjNjk2NDYyIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMTA4MCkiIGQ9Ik00OTAuMDI5IDM5My4yMTFINDkyLjA1NVYzNzQuMDU2SDQ5MC4wMjlaIiBmaWxsPSIjNjk2NDYyIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDU1My43NTgzLDY4Ni43ODg2KSIgZD0iTTAgMFYtMTkuMTU1SC0xLjY2OUwtMTMuOTgzLTMuNjEyVi0xOS4xNTVILTE2LjAwOVYwSC0xNC4zMzhMLTEuOTk5LTE1LjU0MlYwWiIgZmlsbD0iIzY5NjQ2MiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSw2MTMuMDE1Niw3MDQuMTkyMTYpIiBkPSJNMCAwVi0xLjc1MUgtMTMuNTQ2VjE3LjQwNEgtLjQxMVYxNS42NTJILTExLjUyMVY4LjgzOUgtMS42MTRWNy4xMTVILTExLjUyMVYwWiIgZmlsbD0iIzY5NjQ2MiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSw2NTUuNDExNiw3MDMuNjE1OTkpIiBkPSJNMCAwIC43OTMgMS41NTlDMi4xNjEgLjIxOSA0LjU5Ni0uNzY4IDcuMTEzLS43NjggMTAuNjk4LS43NjggMTIuMjU5IC43MzYgMTIuMjU5IDIuNjI1IDEyLjI1OSA3Ljg3OSAuNDY0IDQuNjUgLjQ2NCAxMS43MzggLjQ2NCAxNC41NTUgMi42NTIgMTYuOTkyIDcuNTI0IDE2Ljk5MiA5LjY4NSAxNi45OTIgMTEuOTMgMTYuMzYxIDEzLjQ2MiAxNS4yOTZMMTIuNzc4IDEzLjY4MUMxMS4xMzcgMTQuNzQ3IDkuMjIxIDE1LjI2OCA3LjUyNCAxNS4yNjggNC4wMjEgMTUuMjY4IDIuNDYyIDEzLjcwOSAyLjQ2MiAxMS43OTMgMi40NjIgNi41MzkgMTQuMjU1IDkuNzEyIDE0LjI1NSAyLjczNCAxNC4yNTUtLjA4MiAxMi4wMTItMi40OTIgNy4xMTMtMi40OTIgNC4yNDEtMi40OTIgMS40MjItMS40NzcgMCAwIiBmaWxsPSIjNjk2NDYyIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDcxMS43MDYxLDcwMy42MTU5OSkiIGQ9Ik0wIDAgLjc5MyAxLjU1OUMyLjE2MSAuMjE5IDQuNTk2LS43NjggNy4xMTMtLjc2OCAxMC42OTgtLjc2OCAxMi4yNTkgLjczNiAxMi4yNTkgMi42MjUgMTIuMjU5IDcuODc5IC40NjQgNC42NSAuNDY0IDExLjczOCAuNDY0IDE0LjU1NSAyLjY1MiAxNi45OTIgNy41MjQgMTYuOTkyIDkuNjg1IDE2Ljk5MiAxMS45MyAxNi4zNjEgMTMuNDYyIDE1LjI5NkwxMi43NzggMTMuNjgxQzExLjEzNyAxNC43NDcgOS4yMjEgMTUuMjY4IDcuNTI0IDE1LjI2OCA0LjAyMSAxNS4yNjggMi40NjIgMTMuNzA5IDIuNDYyIDExLjc5MyAyLjQ2MiA2LjUzOSAxNC4yNTUgOS43MTIgMTQuMjU1IDIuNzM0IDE0LjI1NS0uMDgyIDEyLjAxMi0yLjQ5MiA3LjExMy0yLjQ5MiA0LjI0MS0yLjQ5MiAxLjQyMi0xLjQ3NyAwIDAiIGZpbGw9IiM2OTY0NjIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsODU2LjkxNjUsNzAzLjYwNjk2KSIgZD0iTTAgMCAuNzk2IDEuNTU5QzIuMTYzIC4yMTkgNC42LS43NjggNy4xMTUtLjc2OCAxMC43LS43NjggMTIuMjU5IC43MzYgMTIuMjU5IDIuNjI1IDEyLjI1OSA3Ljg3OSAuNDY2IDQuNjUgLjQ2NiAxMS43MzggLjQ2NiAxNC41NTUgMi42NTcgMTYuOTkyIDcuNTI3IDE2Ljk5MiA5LjY4OSAxNi45OTIgMTEuOTMgMTYuMzYxIDEzLjQ2NyAxNS4yOTZMMTIuNzgxIDEzLjY4MkMxMS4xMzkgMTQuNzQ3IDkuMjIzIDE1LjI2OCA3LjUyNyAxNS4yNjggNC4wMjQgMTUuMjY4IDIuNDY1IDEzLjcwOSAyLjQ2NSAxMS43OTMgMi40NjUgNi41MzkgMTQuMjU4IDkuNzEyIDE0LjI1OCAyLjczNSAxNC4yNTgtLjA4MiAxMi4wMTMtMi40OTIgNy4xMTUtMi40OTIgNC4yNDQtMi40OTIgMS40MjItMS40NzcgMCAwIiBmaWxsPSIjNjk2NDYyIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDkzMS44NzcsNzA0LjE4MzEpIiBkPSJNMCAwVi0xLjc1MUgtMTMuNTQ0VjE3LjQwNEgtLjQwN1YxNS42NTJILTExLjUxOVY4LjgzOUgtMS42MTRWNy4xMTVILTExLjUxOVYwWiIgZmlsbD0iIzY5NjQ2MiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSw5OTIuMzY5MSw2OTMuMzQ1NykiIGQ9Ik0wIDBDMCAzLjA2NC0yLjAyNiA0LjgxNS01Ljg1OCA0LjgxNUgtMTAuOTQ3Vi00Ljc4OEgtNS44NThDLTIuMDI2LTQuNzg4IDAtMy4wMDkgMCAwTS4xMDktMTIuNTg5LTQuMjcxLTYuNDM0Qy00Ljc2LTYuNDg0LTUuMjU0LTYuNTExLTUuODAzLTYuNTExSC0xMC45NDdWLTEyLjU4OUgtMTIuOTczVjYuNTY2SC01LjgwM0MtLjkzMyA2LjU2NiAyLjAyNSA0LjEwMiAyLjAyNSAwIDIuMDI1LTMuMDA5IC40MzktNS4xMTctMi4zNTUtNi4wMjJMMi4zMjMtMTIuNTg5WiIgZmlsbD0iIzY5NjQ2MiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwxMDU3Ljg2MzgsNjg2Ljc3OTMpIiBkPSJNMCAwLTguNDgyLTE5LjE1NUgtMTAuNDhMLTE4Ljk2MyAwSC0xNi43NzNMLTkuNDM4LTE2LjYzNS0yLjA1MyAwWiIgZmlsbD0iIzY5NjQ2MiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDEwODApIiBkPSJNMTEwMy4zOCAzOTMuMjIxSDExMDUuNDA2VjM3NC4wNjZIMTEwMy4zOFoiIGZpbGw9IiM2OTY0NjIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMTE1Mi42OTI0LDY5Ni4zNTQ1KSIgZD0iTTAgMEMwIDUuNjA2IDQuMjcxIDkuNzQgMTAuMDQyIDkuNzQgMTIuODM1IDkuNzQgMTUuMzUxIDguODA3IDE3LjA0NyA2Ljk1TDE1Ljc2MiA1LjY2MUMxNC4yMDMgNy4yNDggMTIuMjg3IDcuOTM0IDEwLjA5NiA3LjkzNCA1LjQ3NCA3LjkzNCAxLjk5OCA0LjU0MSAxLjk5OCAwIDEuOTk4LTQuNTQ1IDUuNDc0LTcuOTM4IDEwLjA5Ni03LjkzOCAxMi4yODctNy45MzggMTQuMjAzLTcuMjUyIDE1Ljc2Mi01LjYzOEwxNy4wNDctNi45MjhDMTUuMzUxLTguNzg0IDEyLjgzNS05Ljc0NSAxMC4wMTQtOS43NDUgNC4yNzEtOS43NDUgMC01LjYxMSAwIDAiIGZpbGw9IiM2OTY0NjIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMTIzMC4zNjQzLDcwNC4xODMxKSIgZD0iTTAgMFYtMS43NTFILTEzLjU0NFYxNy40MDRILS40MDdWMTUuNjUySC0xMS41MTlWOC44MzlILTEuNjE0VjcuMTE1SC0xMS41MTlWMFoiIGZpbGw9IiM2OTY0NjIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMTI3Ni4wNDk4LDcwMy42MDY5NikiIGQ9Ik0wIDAgLjc5NiAxLjU1OUMyLjE2MyAuMjE5IDQuNi0uNzY4IDcuMTE1LS43NjggMTAuNy0uNzY4IDEyLjI1OSAuNzM2IDEyLjI1OSAyLjYyNSAxMi4yNTkgNy44NzkgLjQ2NiA0LjY1IC40NjYgMTEuNzM4IC40NjYgMTQuNTU1IDIuNjU3IDE2Ljk5MiA3LjUyNyAxNi45OTIgOS42ODkgMTYuOTkyIDExLjkzIDE2LjM2MSAxMy40NjcgMTUuMjk2TDEyLjc4MSAxMy42ODJDMTEuMTM5IDE0Ljc0NyA5LjIyMyAxNS4yNjggNy41MjcgMTUuMjY4IDQuMDI0IDE1LjI2OCAyLjQ2NSAxMy43MDkgMi40NjUgMTEuNzkzIDIuNDY1IDYuNTM5IDE0LjI1OCA5LjcxMiAxNC4yNTggMi43MzUgMTQuMjU4LS4wODIgMTIuMDEzLTIuNDkyIDcuMTE1LTIuNDkyIDQuMjQ0LTIuNDkyIDEuNDIyLTEuNDc3IDAgMCIgZmlsbD0iIzY5NjQ2MiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSw4NTcuNDEwNiw1ODYuOTAyNikiIGQ9Ik0wIDBIMTAuMDZWLTYxLjY2N0g0OC4xODdWLTcwLjQxOUgwWiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSw5OTQuODk3NSw2NDguNTY5OCkiIGQ9Ik0wIDBWLTguNzUySC01MS4xMDRWNjEuNjY3SC0xLjQwOFY1Mi45MTVILTQxLjA0NFYzMS4yODZILTUuNzM0VjIyLjczNUgtNDEuMDQ0VjBaIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDExODMuMTU1OCw2MzEuNjY5MikiIGQ9Ik0wIDAtMTUuMTkxIDM0LjUwNi0zMC4zODEgMFpNMy41MjEtOC4wNDhILTMzLjkwMkwtNDEuNjQ4LTI1LjY1M0gtNTIuMDFMLTIwLjEyIDQ0Ljc2N0gtMTAuMTYxTDIxLjgzLTI1LjY1M0gxMS4yNjdaIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDEyNDIuMDcwMyw1ODYuOTAyNikiIGQ9Ik0wIDBIMTAuMDZWLTYxLjY2N0g0OC4xODdWLTcwLjQxOUgwWiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSw1NDkuODM1LDYyMS43NDUzOSkiIGQ9Ik0wIDBILTE3LjcwOFYtOS4zODVIMFYtMjIuOTAxQy01LjAzLTI2LjEyLTEwLjU2My0yNy40MjgtMTYuNDk5LTI3LjQyOC0zMi42OTUtMjcuNDI4LTQ0LjQ2NS0xNS44NTktNDQuNDY1LS4zNjctNDQuNDY1IDE1LjMyNi0zMi42OTUgMjYuNjk0LTE2LjM5OCAyNi42OTQtOC40NTEgMjYuNjk0LTEuODExIDI0LjE3OSA0LjAyNCAxOC41NDZMMTAuMjYxIDI0Ljc4M0MzLjgyMyAzMS45MjYtNS42MzMgMzUuNjQ4LTE2LjggMzUuNjQ4LTM4LjYzIDM1LjY0OC01NC41MjUgMjAuNDU3LTU0LjUyNS0uMzY3LTU0LjUyNS0yMS4xOTEtMzguNjMtMzYuMzgyLTE3LjAwMS0zNi4zODItNy4xNDMtMzYuMzgyIDIuNjE2LTMzLjM2MyA5LjY1OC0yNy40MjhWLjAzNUgwWiIgZmlsbD0iIzFjMWIxYSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwxMDg2LjMxNSw2MjEuNzQ1MzkpIiBkPSJNMCAwSC0xNy43MVYtOS4zODVIMFYtMjIuOTAxQy01LjAzLTI2LjEyLTEwLjU2My0yNy40MjgtMTYuNDk5LTI3LjQyOC0zMi42OTUtMjcuNDI4LTQ0LjQ2NS0xNS44NTktNDQuNDY1LS4zNjctNDQuNDY1IDE1LjMyNi0zMi42OTUgMjYuNjk0LTE2LjM5NyAyNi42OTQtOC40NSAyNi42OTQtMS44MTEgMjQuMTc5IDQuMDI0IDE4LjU0NkwxMC4yNjEgMjQuNzgzQzMuODIzIDMxLjkyNi01LjYzMyAzNS42NDgtMTYuOCAzNS42NDgtMzguNjMgMzUuNjQ4LTU0LjUyNSAyMC40NTctNTQuNTI1LS4zNjctNTQuNTI1LTIxLjE5MS0zOC42My0zNi4zODItMTcuMDAxLTM2LjM4Mi03LjE0My0zNi4zODIgMi42MTYtMzMuMzYzIDkuNjU4LTI3LjQyOFYuMDM1SDBaIiBmaWxsPSIjMWMxYjFhIi8+CjwvZz4KPHVzZSBkYXRhLXRleHQ9IiYjeDAwYWU7IiB4bGluazpocmVmPSIjZm9udF8yXzQyIiB0cmFuc2Zvcm09Im1hdHJpeCgyNC42NTI4LDAsMCwtMjQuNjUyOCwxMjkwLjMwNjcsNTg2LjkwMjYpIi8+CjwvZz4KPC9zdmc+Cg==" alt="Tegia Legal Business Services" width="200" height="31"></a>
+  <a class="volver" href="/">← Volver al sitio</a>
+</div></header>
+<div class="cabeza"><div class="envoltura">
+  <h1>Solicita tu diagnóstico jurídico gratuito</h1>
+  <p>Cuéntanos tu situación y uno de nuestros abogados la revisará con claridad y sin compromiso.</p>
+</div></div>
+<main class="envoltura cuerpo">
+  <aside class="garantias" aria-labelledby="g-t">
+    <h2 id="g-t">Lo que recibes</h2>
+    <ul>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Primera evaluación sin costo y confidencial</span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Respuesta de un abogado en menos de 24 horas</span></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Atención personalizada, sin lenguaje complicado</span></li>
+    </ul>
+    <p class="contacto">¿Prefieres hablar ya? Escríbenos por <a href="https://wa.me/573046830354" target="_blank" rel="noopener">WhatsApp</a> o llama al +57 304 683 0354.<br>Lunes a viernes, 9:00 a.m. – 6:00 p.m.</p>
+  </aside>
+  <section class="tarjeta" aria-labelledby="f-t">
+    <h2 id="f-t">Cuéntanos tu caso</h2>
+    <p class="sub">Solo te tomará un minuto.</p>
+    <form id="form-diagnostico" novalidate>
+      <div class="fld"><label for="d-nombre">Nombre completo</label><input id="d-nombre" type="text" placeholder="Tu nombre" autocomplete="name" required maxlength="120"></div>
+      <div class="fld"><label for="d-correo">Correo electrónico</label><input id="d-correo" type="email" placeholder="tu@correo.com" autocomplete="email" required maxlength="254"></div>
+      <div class="fld"><label for="d-tel">Teléfono / WhatsApp</label><input id="d-tel" type="tel" placeholder="+57 ..." autocomplete="tel" required maxlength="30"></div>
+      <div class="fld"><label for="d-area">Área de tu consulta</label><select id="d-area"><option>Diagnóstico jurídico general</option><option>Laboral y seguridad social</option><option>Corporativo</option><option>Comercial y contratos</option><option>Propiedad intelectual</option><option>Tecnología, datos y criptoactivos</option><option>Cobro de cartera</option><option>Proyecto puntual</option><option>Consultoría y conceptos</option><option>Plan Esencial</option><option>Plan Crecimiento</option><option>Plan Estratégico</option><option>Otro</option></select></div>
+      <div class="fld"><label for="d-msg">Cuéntanos tu caso (opcional)</label><textarea id="d-msg" rows="4" maxlength="4000" placeholder="Describe brevemente tu situación"></textarea>
+        <div class="ayuda">No incluyas datos de salud, de menores de edad ni documentos de identidad. Si son necesarios, te los pediremos por un canal seguro.</div></div>
+      <div class="casillas">
+        <label class="chk"><input id="d-c1" type="checkbox" required><span>Autorizo a Tegia Legal a tratar mis datos y la información de mi caso para responder mi consulta, según la <a href="/politica-de-tratamiento-de-datos/" target="_blank" rel="noopener">política de tratamiento de datos</a>.</span></label>
+        <div class="opcional"><span class="opcional-t">Opcional</span>
+          <label class="chk"><input id="d-c2" type="checkbox"><span>Quiero recibir contenidos e invitaciones por correo.</span></label>
+          <label class="chk"><input id="d-c3" type="checkbox"><span>Prefiero el seguimiento por WhatsApp.</span></label>
+        </div>
+      </div>
+      <button type="submit" class="btn">Enviar solicitud</button>
+      <p class="nota">Tu información está protegida por la ley de Habeas Data.</p>
+    </form>
+  </section>
+</main>
+<footer class="pie"><div class="envoltura">
+  <span>© 2026 Tegia Legal · <a href="/politica-de-tratamiento-de-datos/">Política de tratamiento de datos</a></span>
+  <a href="/">tegialegal.com</a>
+</div></footer>
+<script>
+// Preselecciona el área si llega en la dirección: /diagnostico/?area=Corporativo
+(function(){var a=new URLSearchParams(location.search).get('area'),s=document.getElementById('d-area');
+if(a&&s){for(var i=0;i<s.options.length;i++)if(s.options[i].text===a)s.selectedIndex=i;}})();
+</script>
+<script>
+/*
+ * Formulario de diagnóstico — Tegia Legal.
+ * Envía el formulario #form-diagnostico a /formulario/enviar.php y muestra el resultado
+ * sin recargar la página. Si algo falla, el visitante conserva lo que escribió.
+ *
+ * Espera en el HTML: campos con id d-nombre, d-correo, d-tel, d-area, d-msg, casillas d-c1, d-c2, d-c3,
+ * y opcionalmente el widget de Turnstile (<div class="cf-turnstile" data-sitekey="...">).
+ */
+(function () {
+  'use strict';
+  var VERSION_TEXTOS = 'casillas-2026-11-30';
+  var URL_ENVIO = '/formulario/enviar.php';
+  var CAMPOS = { nombre: 'd-nombre', correo: 'd-correo', telefono: 'd-tel', area: 'd-area', relato: 'd-msg',
+    autoriza_atencion: 'd-c1', autoriza_correos: 'd-c2', autoriza_whatsapp: 'd-c3' };
+
+  var form = document.getElementById('form-diagnostico');
+  if (!form) return;
+  var inicio = Date.now();
+
+  // Campo trampa: invisible para personas, los bots suelen llenarlo.
+  var trampa = document.createElement('div');
+  trampa.setAttribute('aria-hidden', 'true');
+  trampa.style.cssText = 'position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden';
+  trampa.innerHTML = '<label>Sitio web <input type="text" name="sitio_web" tabindex="-1" autocomplete="off"></label>';
+  form.appendChild(trampa);
+
+  var estado = document.createElement('div');
+  estado.className = 'form-estado';
+  estado.setAttribute('role', 'status');
+  estado.setAttribute('aria-live', 'polite');
+  estado.style.cssText = 'margin-top:12px;font-size:13px;line-height:1.5';
+  form.appendChild(estado);
+
+  function mostrar(texto, tipo) {
+    estado.textContent = texto;
+    estado.style.color = tipo === 'ok' ? '#1e4433' : '#a1261b';
+  }
+
+  function limpiarErrores() {
+    Object.keys(CAMPOS).forEach(function (k) {
+      var el = document.getElementById(CAMPOS[k]);
+      if (!el) return;
+      el.removeAttribute('aria-invalid');
+      var msg = document.getElementById(CAMPOS[k] + '-error');
+      if (msg) msg.remove();
+    });
+  }
+
+  function marcarErrores(campos) {
+    var primero = null;
+    Object.keys(campos).forEach(function (k) {
+      var el = document.getElementById(CAMPOS[k]);
+      if (!el) return;
+      el.setAttribute('aria-invalid', 'true');
+      var msg = document.createElement('div');
+      msg.id = CAMPOS[k] + '-error';
+      msg.textContent = campos[k];
+      msg.style.cssText = 'color:#a1261b;font-size:12px;margin-top:4px';
+      (el.closest('.fld') || el.closest('label') || el.parentNode).appendChild(msg);
+      el.setAttribute('aria-describedby', msg.id);
+      if (!primero) primero = el;
+    });
+    if (primero) primero.focus();
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    limpiarErrores();
+    var boton = form.querySelector('button[type=submit]');
+    var textoBoton = boton.textContent;
+    boton.disabled = true;
+    boton.textContent = 'Enviando…';
+    mostrar('', 'ok');
+
+    var datos = new FormData();
+    Object.keys(CAMPOS).forEach(function (k) {
+      var el = document.getElementById(CAMPOS[k]);
+      if (!el) return;
+      if (el.type === 'checkbox') { if (el.checked) datos.append(k, '1'); }
+      else datos.append(k, el.value);
+    });
+    datos.append('version_textos', VERSION_TEXTOS);
+    datos.append('inicio', String(inicio));
+    datos.append('sitio_web', form.querySelector('[name=sitio_web]').value);
+    var ts = form.querySelector('[name="cf-turnstile-response"]');
+    if (ts) datos.append('cf-turnstile-response', ts.value);
+
+    fetch(URL_ENVIO, { method: 'POST', body: datos, credentials: 'same-origin' })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (j) {
+        if (j.ok) {
+          form.reset();
+          inicio = Date.now();
+          var conCorreos = datos.get('autoriza_correos') === '1';
+          mostrar('¡Recibimos tu solicitud! Un abogado te responderá en menos de 24 horas. Te enviamos un correo con el acuse.'
+            + (conCorreos ? ' Revisa también el correo para confirmar tu suscripción.' : ''), 'ok');
+        } else {
+          if (j.campos) marcarErrores(j.campos);
+          mostrar(j.mensaje || 'No pudimos enviar tu solicitud. Intenta de nuevo o escríbenos por WhatsApp al +57 304 683 0354.', 'error');
+        }
+        if (window.turnstile && ts) window.turnstile.reset();
+      })
+      .catch(function () {
+        mostrar('No hay conexión. Revisa tu internet e intenta de nuevo, o escríbenos por WhatsApp al +57 304 683 0354.', 'error');
+      })
+      .then(function () {
+        boton.disabled = false;
+        boton.textContent = textoBoton;
+      });
+  });
+})();
+
+</script>
+</body>
+</html>

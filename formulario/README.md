@@ -18,7 +18,7 @@ Programa PHP aparte de WordPress que recibe "Cuéntanos tu caso", guarda la cons
 
 - Aviso interno **con relato** a `info@tegialegal.com` (opción A), con respuesta directa al visitante.
 - Turnstile listo pero **apagado** hasta tener la clave de Cloudflare (`turnstile_secreto` vacío); mientras tanto, campo trampa, tiempo mínimo de 3 s, límite de 5 envíos por IP por hora y verificación de origen.
-- Textos de las casillas: versión `casillas-2026-11-30` + política `v2.1` (la versión `casillas-2026-11-23` se conserva para las pruebas ya guardadas). Si cambian, agregar una versión nueva en `app/src/Textos.php` y en `cliente/formulario.js`.
+- Textos de las casillas: versión `casillas-2026-11-30` + política `vigente-2026-11-30` (la versión `casillas-2026-11-23` se conserva para las pruebas ya guardadas). Si cambian, agregar una versión nueva en `app/src/Textos.php` y en `cliente/formulario.js`.
 
 ## Modo de prueba
 
@@ -33,7 +33,14 @@ Mientras `clave_prueba` tenga valor, `enviar.php` responde 404 a todo el que no 
 5. Verificar en el servidor qué cabecera trae la IP real del visitante (la CDN puede cambiarla) y ajustar `ip_cabecera`.
 6. Probar con `X-Prueba`: envío completo, correos, doble confirmación, límite.
 
-## Estado en el servidor (25/11/2026)
+## Estado en el servidor (30/11/2026): PUBLICADO
+
+- Modo de prueba **apagado** (`clave_prueba` vacía). Consultas de prueba borradas con `herramientas/limpiar-pruebas.php` (script de un solo uso, ya eliminado del servidor).
+- Página propia del formulario: `tegialegal.com/diagnostico/` (generada con `sitio/herramientas/generar-diagnostico.py`, lleva `cliente/formulario.js` en línea; acepta `?area=...` para preseleccionar). Probada en el sitio real con navegador: validación y mensajes en pantalla funcionan.
+- Textos de casillas en uso: `casillas-2026-11-30` + política `vigente-2026-11-30`.
+- Falta del lado del usuario: quitar el WPForms del inicio en Elementor y poner un botón a `/diagnostico/`.
+
+### Historial: estado al 25/11/2026
 
 Instalado en **modo de prueba**. Base de datos `u533514420_formulario` con las 4 tablas; clave de SendGrid restringida "Formulario web tegialegal.com (solo envio)"; `ip_cabecera` = `REMOTE_ADDR` (verificado). Prueba real hecha: envío completo aceptado, validación 422 y origen ajeno 403 en el servidor; sin `X-Prueba` todo responde 404.
 

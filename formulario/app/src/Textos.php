@@ -15,7 +15,7 @@ final class Textos
     private const VERSIONES = [
         // Textos cortos propuestos el 30/11/2026 sobre la política v2.1 aprobada. Las opcionales van bajo el rótulo "Opcional".
         'casillas-2026-11-30' => [
-            'politica' => 'v2.1',
+            'politica' => 'vigente-2026-11-30',
             'atencion' => 'Autorizo a Tegia Legal a tratar mis datos y la información de mi caso para responder mi consulta, según la política de tratamiento de datos.',
             'correos'  => 'Quiero recibir contenidos e invitaciones por correo.',
             'whatsapp' => 'Prefiero el seguimiento por WhatsApp.',

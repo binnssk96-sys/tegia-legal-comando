@@ -101,7 +101,7 @@ ok((int) $q['acuse_enviado'] === 1 && (int) $q['aviso_enviado'] === 1 && (int) $
 $auts = $db->query('SELECT * FROM autorizaciones ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
 ok(array_column($auts, 'tipo') === ['atencion', 'correos', 'whatsapp'], 'tipos de autorización');
 ok($auts[0]['texto'] === Textos::version(Textos::VERSION_ACTUAL)['atencion'] && $auts[0]['texto_sha256'] === hash('sha256', $auts[0]['texto']), 'guarda el texto exacto y su huella');
-ok($auts[0]['version_texto'] === 'casillas-2026-11-30/v2.1' && $auts[0]['ip'] === '181.50.10.20' && $auts[0]['navegador'] === 'Pruebas/1.0', 'guarda versión, IP y navegador');
+ok($auts[0]['version_texto'] === 'casillas-2026-11-30/vigente-2026-11-30' && $auts[0]['ip'] === '181.50.10.20' && $auts[0]['navegador'] === 'Pruebas/1.0', 'guarda versión, IP y navegador');
 ok($auts[1]['token_sha256'] !== null && $auts[1]['token_expira_en'] === '2026-12-25 15:00:00' && $auts[1]['confirmada_en'] === null, 'correos: token con vencimiento a 30 días, sin confirmar');
 ok($auts[0]['token_sha256'] === null && $auts[2]['token_sha256'] === null, 'solo la autorización de correos lleva token');
 ok(count($env) === 3, 'envía 3 correos');

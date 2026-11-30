@@ -133,6 +133,11 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
 - **2026-11-29: resuelto por el usuario** ("Enviar como" reconfigurado con SMTP de Hostinger). También hechos por el usuario ese día: verificación en dos pasos en hPanel, revisión/generación de copia de seguridad del sitio y copia de `config.php` (clave de cifrado) guardada fuera del servidor.
 - `tegialegal@gmail.com` recibe el reenvío de mariaramirez@ y usaba "Enviar como" mariaramirez@tegialegal.com. Desde 2026 falla con `535 5.7.8 Authentication failed`. Solución: en Gmail → Cuentas → Enviar como → editar → SMTP `smtp.hostinger.com`, puerto 465 SSL, usuario `mariaramirez@tegialegal.com` y contraseña del buzón (o restablecerla en hPanel). No usar SendGrid para el correo personal.
 
+## Catálogo de WhatsApp Business (2026-11-30)
+- 14 artículos (TL-00 a TL-13) basados en el sitio: Diagnóstico gratuito; modalidades (Abogado de cabecera, Proyectos puntuales, Consultoría y conceptos, Cobro de cartera); planes Esencial/Crecimiento/Estratégico; áreas (Laboral, Actualización RIT y Manual de Convivencia Ley 2466, Corporativo, Comercial y contratos, Propiedad intelectual, Tecnología, datos y criptoactivos). Sin precios (se cotiza por chat).
+- Colecciones: Empieza aquí / Formas de trabajar / Planes mensuales / Áreas de práctica.
+- Textos en el doc https://claude.ai/artifact/Jv3YBxGj3HdiYPRKAZ4Y9m y en `whatsapp/catalogo/catalogo.md`; imágenes 1080×1080 en `whatsapp/catalogo/imagenes/` (se regeneran con `python3 whatsapp/catalogo/render.py` desde `items.py`).
+
 ## Arquitectura objetivo (centro de comandos)
 - Base de datos de contactos/casos (con origen y prueba del consentimiento por contacto).
 - CRM con workflows de correo que envían por SendGrid.

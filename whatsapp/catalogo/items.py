@@ -12,7 +12,7 @@ ITEMS = [
   sub="Tu equipo legal externo, por tarifa fija mensual",
   bullets=["Conoce tu empresa a fondo", "Revisión de contratos", "Alertas normativas"],
   desc="Un equipo legal externo que conoce tu empresa. Consultas, revisión de contratos y alertas normativas por una tarifa fija mensual, sin sorpresas.\n\nSe contrata a través de nuestros planes Esencial, Crecimiento o Estratégico.",
-  link=W+"#planes", photo="foto-11.jpg"),
+  link=W+"#planes", split="abogada-cabecera.png"),
 
  dict(code="TL-02", col="Planes mensuales", tag="Plan mensual", name="Plan Esencial",
   sub="Normalización y formalización empresarial",

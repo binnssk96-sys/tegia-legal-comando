@@ -136,7 +136,7 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
 ## Catálogo de WhatsApp Business (2026-11-30)
 - 14 artículos (TL-00 a TL-13) basados en el sitio: Diagnóstico gratuito; modalidades (Abogado de cabecera, Proyectos puntuales, Consultoría y conceptos, Cobro de cartera); planes Esencial/Crecimiento/Estratégico; áreas (Laboral, Actualización RIT y Manual de Convivencia Ley 2466, Corporativo, Comercial y contratos, Propiedad intelectual, Tecnología, datos y criptoactivos). Sin precios (se cotiza por chat).
 - Colecciones: Empieza aquí / Formas de trabajar / Planes mensuales / Áreas de práctica.
-- Textos en el doc https://claude.ai/artifact/Jv3YBxGj3HdiYPRKAZ4Y9m y en `whatsapp/catalogo/catalogo.md`; imágenes 1080×1080 en `whatsapp/catalogo/imagenes/` (se regeneran con `python3 whatsapp/catalogo/render.py` desde `items.py`).
+- Textos en el doc https://claude.ai/artifact/Jv3YBxGj3HdiYPRKAZ4Y9m y en `whatsapp/catalogo/catalogo.md`; imágenes 1080×1080 en dos versiones, `whatsapp/catalogo/imagenes/oscuro/` y `.../claro/` (blanca, pedida por el usuario); se regeneran con `python3 whatsapp/catalogo/render.py` (`TEMA=claro` para la clara). TL-01 Abogado de cabecera usa la foto de María Camila (`whatsapp/catalogo/fotos/abogada-cabecera.png`, chaqueta blanca, celular morado) a la derecha, por decisión del usuario.
 
 ## Arquitectura objetivo (centro de comandos)
 - Base de datos de contactos/casos (con origen y prueba del consentimiento por contacto).

@@ -76,6 +76,11 @@ Options -Indexes
 # Desde el 30/11/2026 el inicio es el sitio propio (index.html), no WordPress.
 # Para volver a WordPress: borrar esta línea DirectoryIndex.
 DirectoryIndex index.html index.php
+# El sitio ya no es WordPress: no leer la caché de LiteSpeed que dejó el plugin de WordPress
+# (servía el inicio viejo guardado). Va después del bloque LSCACHE para ganarle a su "CacheLookup on".
+<IfModule LiteSpeed>
+    CacheLookup off
+</IfModule>
 <IfModule mod_rewrite.c>
     RewriteEngine On
     # Direcciones viejas de WordPress (inicio, página CER vacía y páginas de ejemplo) → inicio nuevo

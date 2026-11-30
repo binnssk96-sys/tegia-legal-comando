@@ -72,6 +72,18 @@ Options -Indexes
 </IfModule>
 # END Tegia Seguridad
 
+# BEGIN Tegia Sitio propio
+# Desde el 30/11/2026 el inicio es el sitio propio (index.html), no WordPress.
+# Para volver a WordPress: borrar esta línea DirectoryIndex.
+DirectoryIndex index.html index.php
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Direcciones viejas de WordPress (inicio, página CER vacía y páginas de ejemplo) → inicio nuevo
+    RewriteCond %{QUERY_STRING} (^|&)(page_id|p)=(1|2|384|454)(&|$) [NC]
+    RewriteRule ^(index\.php)?$ /? [R=301,L]
+</IfModule>
+# END Tegia Sitio propio
+
 # BEGIN Tegia Redirecciones
 # La política vieja en PDF ahora lleva a la página de la política vigente (30/11/2026).
 <IfModule mod_alias.c>

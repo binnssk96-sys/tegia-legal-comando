@@ -181,10 +181,10 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Sitio web",
-"tarea": "Rediseño del sitio: borrador en iteración (9 rondas: logo, fotos, servicios/planes/áreas, carrusel, panel tecnológico, celular y pie); falta aprobación final",
-"estado": "en_curso",
+"tarea": "Rediseño del sitio aprobado y publicado como sitio propio en tegialegal.com",
+"estado": "hecho",
 "responsable": "Claude",
-"fecha": ""
+"fecha": "2026-11-30"
 },
 {
 "id": "T18",
@@ -203,7 +203,7 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Sitio web",
-"tarea": "Endurecer seguridad: cabeceras, XML-RPC, PHP, enumeración de usuarios, MFA en hPanel y copias de seguridad hechos; faltan WAF y CSP completa en el sitio nuevo",
+"tarea": "Endurecer seguridad: cabeceras, XML-RPC, PHP, enumeración de usuarios, MFA y copias hechos; faltan CSP completa y retirar WordPress",
 "estado": "en_curso",
 "responsable": "Claude",
 "fecha": ""
@@ -489,10 +489,10 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Sitio web",
-"tarea": "En Elementor: quitar el WPForms del inicio, poner un botón a /diagnostico/ y desactivar WPForms",
-"estado": "usuario",
-"responsable": "Tú",
-"fecha": ""
+"tarea": "Quitar el WPForms viejo del inicio (resuelto al publicar el sitio propio)",
+"estado": "hecho",
+"responsable": "Claude",
+"fecha": "2026-11-30"
 },
 {
 "id": "T46",
@@ -504,5 +504,16 @@
 "estado": "hecho",
 "responsable": "Claude",
 "fecha": "2026-11-30"
+},
+{
+"id": "T47",
+"sprint": "Sprint 1",
+"nombre_sprint": "Sitio web seguro",
+"fechas_sprint": "7 – 18 dic 2026",
+"area": "Sitio web",
+"tarea": "Retirar WordPress del servidor cuando el sitio nuevo lleve unas semanas estable (respaldo ya hecho)",
+"estado": "pendiente",
+"responsable": "Claude",
+"fecha": ""
 }
 ]

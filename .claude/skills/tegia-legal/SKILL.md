@@ -118,7 +118,15 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
 - La clave de prueba solo está en `config.php` del servidor (descargarla con `api/raw/formulario-app/config.php` si hace falta probar). Para publicar: vaciar `clave_prueba` en config.php, conectar `cliente/formulario.js` al formulario del sitio y quitar WPForms.
 - Copia de seguridad de `clave_cifrado`: está solo en `formulario-app/config.php`; el usuario debe guardar una copia (sin ella no se leen los relatos guardados).
 
-- **2026-11-30: formulario PUBLICADO** en `tegialegal.com/diagnostico/` (página propia, modo de prueba apagado, consultas de prueba borradas). El WPForms del inicio sigue en Elementor hasta que el usuario lo cambie por un botón a `/diagnostico/` (el conector no edita WordPress). Después: desactivar WPForms Lite (y CF7 si no se usa).
+- **2026-11-30: formulario PUBLICADO** en `tegialegal.com/diagnostico/` y dentro del inicio nuevo (sección #diagnostico). El WPForms viejo dejó de mostrarse al publicar el sitio propio.
+
+## Sitio propio PUBLICADO (2026-11-30)
+- El usuario eligió **página propia en vez de WordPress**. El inicio de tegialegal.com es `public_html/index.html` (más `assets/img/`, `assets/js/formulario.js`, `favicon.svg`), generado con `python3 -I sitio/herramientas/construir-sitio.py` desde `sitio/borrador/v2.html` → `sitio/publico/` (saca las imágenes a archivos, conecta el formulario real, enlaces legales a la política, metadatos de buscadores/redes y JSON-LD LegalService). Para cambiar el sitio: editar el borrador, reconstruir y subir `sitio/publico/`.
+- `.htaccess`, bloque "Tegia Sitio propio": `DirectoryIndex index.html index.php` (borrar esa línea = volver a WordPress) y 301 de `?page_id=1|2|384|454` y `?p=…` al inicio. Copia previa: `sitio/htaccess-antes-sitio-propio-2026-11-30`.
+- WordPress solo tenía 4 páginas: Home (384), "Centro de servicios compartidos CER" (454, vacía), Sample Page (2) y Hello world (1). Sin mapa del sitio. Enlaces permanentes del tipo `?page_id=`.
+- **Respaldo de WordPress** (antes del cambio) en `domains/tegialegal.com/respaldo-wordpress-20261130/` (fuera de public_html): copia completa de `public_html` y `bd-wordpress-u533514420_qkv08.sql` (32 tablas, 2.527 filas, 3,5 MB), hecho con `sitio/herramientas/respaldar-bd-wordpress.php` (un solo uso, ya borrado).
+- WordPress sigue instalado (wp-admin responde) para volver atrás si hace falta. **Pendiente (~mediados de diciembre, si todo está estable):** retirar WordPress (wp-admin, wp-includes, wp-content, archivos wp-*.php, su base de datos y la cuarentena), dejando el respaldo.
+- Verificado en vivo con navegador (escritorio y celular): sin imágenes rotas ni errores, tarjeta de portada ubicada, formulario real valida (422) y muestra mensajes. `hosting_cache_clear` devolvió 500, pero el inicio ya servía la versión nueva. `tegialegal.com` (sin www) responde 200 sin redirigir; la canónica apunta a www.
 
 ## Correo personal en Gmail
 - **2026-11-29: resuelto por el usuario** ("Enviar como" reconfigurado con SMTP de Hostinger). También hechos por el usuario ese día: verificación en dos pasos en hPanel, revisión/generación de copia de seguridad del sitio y copia de `config.php` (clave de cifrado) guardada fuera del servidor.

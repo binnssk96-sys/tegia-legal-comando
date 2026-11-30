@@ -993,6 +993,23 @@ document.querySelectorAll('[data-area]').forEach(a=>a.addEventListener('click',(
   if(img.complete) ubicar(); else img.addEventListener('load',ubicar);
   addEventListener('resize',ubicar); addEventListener('load',ubicar);
 })();
+
+// v13: el recuadro "3C" de Nosotros sube hasta tapar la parte baja del rostro de la mujer de la foto (deja ver los ojos)
+(function(){
+  const box=document.querySelector('.about-media'), img=box&&box.querySelector('img'), chip=box&&box.querySelector('.chip');
+  if(!img||!chip) return;
+  const CARA={arriba:.485, abajo:.565};  // frente y mentón de la mujer, como fracción del alto de la foto (medido en pantalla)
+  function ubicar(){
+    if(!img.naturalWidth) return;
+    const W=img.clientWidth,H=img.clientHeight,s=Math.max(W/img.naturalWidth,H/img.naturalHeight);
+    const dh=img.naturalHeight*s, py=parseFloat(getComputedStyle(img).objectPosition.split(' ')[1])/100;
+    const oy=(H-dh)*(isNaN(py)?.5:py);
+    const desde=oy+(CARA.arriba+(CARA.abajo-CARA.arriba)*.5)*dh;   // desde la nariz hacia abajo
+    chip.style.top=Math.min(Math.max(desde,H*.35),H-24)+'px'; chip.style.bottom='auto';
+  }
+  if(img.complete) ubicar(); else img.addEventListener('load',ubicar);
+  addEventListener('resize',ubicar); addEventListener('load',ubicar);
+})();
 </script>
 </body>
 </html>

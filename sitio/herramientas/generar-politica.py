@@ -111,6 +111,8 @@ a{{color:var(--verde)}} a:focus-visible{{outline:2px solid var(--verde);outline-
 .cabeza .vigencia{{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}}
 .vigencia span{{font-size:12px;font-weight:600;letter-spacing:.04em;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.1);color:#dfeee7}}
 .cabeza p{{margin:0;max-width:68ch;color:rgba(255,255,255,.78)}}
+.descarga{{display:inline-flex;align-items:center;gap:8px;margin-top:4px;padding:11px 18px;border-radius:10px;background:#fff;color:var(--tinta);font-weight:600;font-size:14px;text-decoration:none;transition:background .2s}}
+.descarga:hover{{background:#e9efec}} .descarga svg{{width:16px;height:16px}}
 .cuerpo{{display:grid;grid-template-columns:260px minmax(0,1fr);gap:56px;padding-block:48px 72px}}
 .indice{{position:sticky;top:96px;align-self:start;font-size:13.5px}}
 .indice summary{{list-style:none}} .indice summary::-webkit-details-marker{{display:none}}
@@ -165,6 +167,7 @@ td:first-child{{color:var(--tinta);font-weight:600;min-width:9em}}
 <div class="cabeza"><div class="envoltura">
   <h1>{inline(titulo.replace(" — Tegia Legal", ""))}</h1>
   <p class="vigencia">{"".join(f"<span>{inline(e)}</span>" for e in etiquetas)}</p>
+  {"" if PDF else '<a class="descarga" href="/politica-de-tratamiento-de-datos/Politica-de-tratamiento-de-datos-Tegia-Legal.pdf" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Descargar PDF firmado</a>'}
   {"".join(f"<p>{inline(p[1])}</p>" for p in intro)}
 </div></div>
 <main class="envoltura cuerpo">

@@ -1,6 +1,8 @@
 // Membrete moderno de Tegia Legal (Word) y la política de datos dentro del membrete.
-// Uso: node sitio/herramientas/membrete.js --firma FIRMA.png --salida DIR [--cedula "1.234.567"]
+// Uso: node sitio/herramientas/membrete.js --firma FIRMA.png --salida DIR [--cedula "1.234.567"] [--publica]
 //   → DIR/Membrete-Tegia-Legal.docx y DIR/Politica-tratamiento-datos-Tegia-Legal.docx
+//   Con --publica la política sale SIN la firma escaneada, con la leyenda "Firmado por …" (para publicar en la web):
+//   → DIR/Politica-tratamiento-datos-Tegia-Legal-publica.docx
 // La firma y la cédula NO se guardan en el repositorio: se pasan al ejecutar.
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +18,7 @@ const RAIZ = path.resolve(__dirname, '../..');
 const FIRMA = arg('firma');
 const SALIDA = arg('salida');
 const CEDULA = arg('cedula');
+const PUBLICA = process.argv.includes('--publica');
 if (!FIRMA || !SALIDA) { console.error('Faltan --firma y --salida'); process.exit(1); }
 
 // Paleta del manual de marca: negro y gris predominan; verde solo en acentos.
@@ -52,15 +55,12 @@ function encabezado() {
     children: [new TextRun({ text: t, font: FUENTE, size: 15, color: C.gris, characterSpacing: 10 })],
   });
   const tabla = new Table({
-    width: { size: ANCHO, type: WidthType.DXA }, columnWidths: [5560, 3300, 500], borders: sinBordes,
+    width: { size: ANCHO, type: WidthType.DXA }, columnWidths: [5560, 3800], borders: sinBordes,
     rows: [new TableRow({ children: [
       new TableCell({ width: { size: 5560, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.CENTER,
         children: [new Paragraph({ spacing: IMG, children: [new ImageRun({ type: 'png', data: LOGO, transformation: { width: 215, height: 33 } })] })] }),
-      new TableCell({ width: { size: 3300, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.CENTER,
+      new TableCell({ width: { size: 3800, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.CENTER,
         children: [contacto('info@tegialegal.com'), contacto('+57 304 683 0354'), contacto('www.tegialegal.com')] }),
-      new TableCell({ width: { size: 500, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.CENTER,
-        children: [new Paragraph({ alignment: AlignmentType.RIGHT, spacing: IMG,
-          children: [new ImageRun({ type: 'png', data: CABALLO, transformation: { width: 15, height: 52 } })] })] }),
     ] })],
   });
   const linea = new Paragraph({
@@ -72,17 +72,22 @@ function encabezado() {
 }
 
 function pie() {
-  return new Footer({ children: [new Paragraph({
-    border: { top: { style: BorderStyle.SINGLE, size: 4, color: C.linea, space: 6 } },
-    tabStops: [{ type: TabStopType.RIGHT, position: ANCHO }],
-    children: [
-      new TextRun({ text: 'CRITERIO · CONOCIMIENTO · CREATIVIDAD', font: FUENTE, size: 13, color: C.gris, characterSpacing: 30 }),
-      new TextRun({ text: '\tPágina ', font: FUENTE, size: 15, color: C.gris }),
-      new TextRun({ children: [PageNumber.CURRENT], font: FUENTE, size: 15, color: C.tinta, bold: true }),
-      new TextRun({ text: ' de ', font: FUENTE, size: 15, color: C.gris }),
-      new TextRun({ children: [PageNumber.TOTAL_PAGES], font: FUENTE, size: 15, color: C.gris }),
-    ],
-  })] });
+  const txt = (o) => new TextRun({ font: FUENTE, size: 15, color: C.gris, ...o });
+  const numero = new Paragraph({ spacing: IMG, children: [
+    txt({ text: 'Página ' }), txt({ children: [PageNumber.CURRENT], color: C.tinta, bold: true }),
+    txt({ text: ' de ' }), txt({ children: [PageNumber.TOTAL_PAGES] })] });
+  const caballo = new Paragraph({ alignment: AlignmentType.RIGHT, spacing: IMG,
+    children: [new ImageRun({ type: 'png', data: CABALLO, transformation: { width: 15, height: 52 } })] });
+  const linea = new Paragraph({ spacing: { before: 0, after: 100 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: C.linea, space: 1 } }, children: [] });
+  const tabla = new Table({
+    width: { size: ANCHO, type: WidthType.DXA }, columnWidths: [ANCHO - 600, 600], borders: sinBordes,
+    rows: [new TableRow({ children: [
+      new TableCell({ width: { size: ANCHO - 600, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.BOTTOM, children: [numero] }),
+      new TableCell({ width: { size: 600, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.BOTTOM, children: [caballo] }),
+    ] })],
+  });
+  return new Footer({ children: [linea, tabla] });
 }
 
 const estilos = {
@@ -101,7 +106,7 @@ const numeracion = {
   ],
 };
 const pagina = {
-  page: { size: { width: 12240, height: 15840 }, margin: { top: 2450, bottom: 1500, left: 1440, right: 1440, header: 560, footer: 560 } },
+  page: { size: { width: 12240, height: 15840 }, margin: { top: 2450, bottom: 1750, left: 1440, right: 1440, header: 560, footer: 560 } },
 };
 
 // Texto con **negritas** → runs
@@ -111,9 +116,15 @@ function runs(texto, extra = {}) {
     : new TextRun({ text: t, ...extra }));
 }
 
-function bloqueFirma({ constancia, lineas }) {
+function bloqueFirma({ constancia, lineas, publica = false }) {
   const out = [];
   if (constancia) out.push(new Paragraph({ keepNext: true, spacing: { before: 360, after: 120 }, children: runs(constancia) }));
+  if (publica) {
+    out.push(new Paragraph({ keepNext: true, spacing: { before: 240, after: 60 }, children: [new TextRun({ text: 'Firmado por ' + lineas[0], italics: true, color: C.tinta })] }));
+    lineas.slice(1).forEach((l, i, a) => out.push(new Paragraph({ keepNext: i < a.length - 1, spacing: { before: 0, after: 20 },
+      children: [new TextRun({ text: l, color: C.gris, size: 18 })] })));
+    return out;
+  }
   out.push(new Paragraph({ keepNext: true, spacing: { ...IMG, before: constancia ? 240 : 480 },
     children: [new ImageRun({ type: 'png', data: IMG_FIRMA, transformation: { width: 155, height: 83 } })] }));
   out.push(new Paragraph({ keepNext: true, spacing: { before: 0, after: 60 }, indent: { right: 5600 },
@@ -141,6 +152,8 @@ const membrete = documento([
 function politica() {
   const md = fs.readFileSync(path.join(RAIZ, 'docs/politica-tratamiento-datos-aprobada.md'), 'utf8').split('\n---\n')[0];
   const L = md.split('\n');
+  // El último párrafo del texto viaja con la firma, para que la firma nunca quede sola en una página.
+  let ultimo = L.length - 1; while (ultimo > 0 && !L[ultimo].trim()) ultimo--;
   const hijos = [];
   let instancia = 0;
   const anchos = { 'Dato': [2200, 7160], 'Canal': [2700, 2900, 3760], 'Autorización': [2500, 2600, 4260], 'Trámite': [3560, 2900, 2900], 'Datos': [2860, 2300, 4200] };
@@ -192,18 +205,18 @@ function politica() {
       i--;
       continue;
     }
-    hijos.push(new Paragraph({ children: runs(l) }));
+    hijos.push(new Paragraph({ keepNext: i === ultimo, keepLines: i === ultimo, children: runs(l) }));
   }
   const lineas = ['María Camila Ramírez Gómez'];
   if (CEDULA) lineas.push('C.C. ' + CEDULA);
   lineas.push('Responsable del tratamiento — Tegia Legal');
-  hijos.push(...bloqueFirma({ constancia: 'En constancia se firma en Envigado, el 30 de noviembre de 2026.', lineas }));
+  hijos.push(...bloqueFirma({ constancia: 'En constancia se firma en Envigado, el 30 de noviembre de 2026.', lineas, publica: PUBLICA }));
   return documento(hijos);
 }
 
 (async () => {
   fs.mkdirSync(SALIDA, { recursive: true });
-  for (const [doc, nombre] of [[membrete, 'Membrete-Tegia-Legal.docx'], [politica(), 'Politica-tratamiento-datos-Tegia-Legal.docx']]) {
+  for (const [doc, nombre] of [[membrete, 'Membrete-Tegia-Legal.docx'], [politica(), PUBLICA ? 'Politica-tratamiento-datos-Tegia-Legal-publica.docx' : 'Politica-tratamiento-datos-Tegia-Legal.docx']]) {
     fs.writeFileSync(path.join(SALIDA, nombre), await Packer.toBuffer(doc));
     console.log('listo:', nombre);
   }

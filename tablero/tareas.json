@@ -478,10 +478,10 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Legal",
-"tarea": "Firmar el PDF de la política y enviarlo para el botón de descarga (casillas ya aprobadas)",
-"estado": "usuario",
+"tarea": "Política firmada dentro del membrete nuevo; versión pública (sin firma escaneada) publicada para descarga",
+"estado": "hecho",
 "responsable": "Tú",
-"fecha": ""
+"fecha": "2026-11-30"
 },
 {
 "id": "T45",
@@ -493,5 +493,16 @@
 "estado": "usuario",
 "responsable": "Tú",
 "fecha": ""
+},
+{
+"id": "T46",
+"sprint": "Sprint 1",
+"nombre_sprint": "Sitio web seguro",
+"fechas_sprint": "7 – 18 dic 2026",
+"area": "Proyecto",
+"tarea": "Membrete moderno de Tegia Legal en Word (generador en el repositorio)",
+"estado": "hecho",
+"responsable": "Claude",
+"fecha": "2026-11-30"
 }
 ]

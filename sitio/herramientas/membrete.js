@@ -28,8 +28,8 @@ const ANCHO = 9360; // carta con márgenes de 1": 12240 - 2*1440
 
 const leer = (p) => fs.readFileSync(p);
 const LOGO = leer(path.join(RAIZ, 'sitio/marca/logo-tegia-2000.png'));      // 2000 x 307
-// Caballo del membrete original (recortado de su pie, tono salvia), a pedido del usuario.
-const CABALLO = leer(path.join(RAIZ, 'sitio/marca/caballo-membrete-salvia.png')); // 98 x 333
+// Pie del membrete original del usuario (correo, barra con la web y caballo), recortado de su JPEG en tono salvia.
+const PIE = leer(path.join(RAIZ, 'sitio/marca/pie-membrete-salvia.png')); // 923 x 337
 const IMG_FIRMA = leer(FIRMA);                                                // 310 x 166
 // Barra verde de 1 px que se estira como filete vertical en el borde izquierdo de la página.
 const VERDE_PX = leer(path.join(RAIZ, 'sitio/marca/verde-marca-1px.png'));     // 1 x 1, #2A5C44
@@ -61,7 +61,7 @@ function encabezado() {
       new TableCell({ width: { size: 5560, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.CENTER,
         children: [new Paragraph({ spacing: IMG, children: [new ImageRun({ type: 'png', data: LOGO, transformation: { width: 215, height: 33 } })] })] }),
       new TableCell({ width: { size: 3800, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.CENTER,
-        children: [contacto('info@tegialegal.com'), contacto('+57 304 683 0354'), contacto('www.tegialegal.com')] }),
+        children: [contacto('+57 304 683 0354')] }),
     ] })],
   });
   const linea = new Paragraph({
@@ -77,18 +77,16 @@ function pie() {
   const numero = new Paragraph({ spacing: IMG, children: [
     txt({ text: 'Página ' }), txt({ children: [PageNumber.CURRENT], color: C.tinta, bold: true }),
     txt({ text: ' de ' }), txt({ children: [PageNumber.TOTAL_PAGES] })] });
-  const caballo = new Paragraph({ alignment: AlignmentType.RIGHT, spacing: IMG,
-    children: [new ImageRun({ type: 'png', data: CABALLO, transformation: { width: 15, height: 51 } })] });
-  const linea = new Paragraph({ spacing: { before: 0, after: 100 },
-    border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: C.linea, space: 1 } }, children: [] });
+  const elemento = new Paragraph({ alignment: AlignmentType.RIGHT, spacing: IMG,
+    children: [new ImageRun({ type: 'png', data: PIE, transformation: { width: 196, height: 72 } })] });
   const tabla = new Table({
-    width: { size: ANCHO, type: WidthType.DXA }, columnWidths: [ANCHO - 600, 600], borders: sinBordes,
+    width: { size: ANCHO, type: WidthType.DXA }, columnWidths: [ANCHO - 3200, 3200], borders: sinBordes,
     rows: [new TableRow({ children: [
-      new TableCell({ width: { size: ANCHO - 600, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.BOTTOM, children: [numero] }),
-      new TableCell({ width: { size: 600, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.BOTTOM, children: [caballo] }),
+      new TableCell({ width: { size: ANCHO - 3200, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.BOTTOM, children: [numero] }),
+      new TableCell({ width: { size: 3200, type: WidthType.DXA }, borders: sinBordes, verticalAlign: VerticalAlign.BOTTOM, children: [elemento] }),
     ] })],
   });
-  return new Footer({ children: [linea, tabla] });
+  return new Footer({ children: [tabla] });
 }
 
 const estilos = {
@@ -107,7 +105,7 @@ const numeracion = {
   ],
 };
 const pagina = {
-  page: { size: { width: 12240, height: 15840 }, margin: { top: 2450, bottom: 1750, left: 1440, right: 1440, header: 560, footer: 560 } },
+  page: { size: { width: 12240, height: 15840 }, margin: { top: 2150, bottom: 1900, left: 1440, right: 1440, header: 560, footer: 480 } },
 };
 
 // Texto con **negritas** → runs

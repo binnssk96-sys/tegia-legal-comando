@@ -18,7 +18,7 @@ Programa PHP aparte de WordPress que recibe "Cuéntanos tu caso", guarda la cons
 
 - Aviso interno **con relato** a `info@tegialegal.com` (opción A), con respuesta directa al visitante.
 - Turnstile listo pero **apagado** hasta tener la clave de Cloudflare (`turnstile_secreto` vacío); mientras tanto, campo trampa, tiempo mínimo de 3 s, límite de 5 envíos por IP por hora y verificación de origen.
-- Textos de las casillas: versión `casillas-2026-11-23` + política `v2.1-borrador`. Si cambian, agregar una versión nueva en `app/src/Textos.php` y en `cliente/formulario.js`.
+- Textos de las casillas: versión `casillas-2026-11-30` + política `v2.1` (la versión `casillas-2026-11-23` se conserva para las pruebas ya guardadas). Si cambian, agregar una versión nueva en `app/src/Textos.php` y en `cliente/formulario.js`.
 
 ## Modo de prueba
 

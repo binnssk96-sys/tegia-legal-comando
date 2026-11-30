@@ -8,7 +8,7 @@
  */
 (function () {
   'use strict';
-  var VERSION_TEXTOS = 'casillas-2026-11-23';
+  var VERSION_TEXTOS = 'casillas-2026-11-30';
   var URL_ENVIO = '/formulario/enviar.php';
   var CAMPOS = { nombre: 'd-nombre', correo: 'd-correo', telefono: 'd-tel', area: 'd-area', relato: 'd-msg',
     autoriza_atencion: 'd-c1', autoriza_correos: 'd-c2', autoriza_whatsapp: 'd-c3' };

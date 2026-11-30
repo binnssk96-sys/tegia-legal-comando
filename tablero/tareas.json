@@ -456,7 +456,29 @@
 "nombre_sprint": "Sitio web seguro",
 "fechas_sprint": "7 – 18 dic 2026",
 "area": "Legal",
-"tarea": "Pasar a Claude los textos legales finales aprobados (exportar el documento o pegarlos) para publicar el formulario",
+"tarea": "Pasar a Claude el texto final aprobado de la política (recibido; encabezado Versión 2.1, vigente desde el 30/11/2026)",
+"estado": "hecho",
+"responsable": "Tú",
+"fecha": "2026-11-30"
+},
+{
+"id": "T43",
+"sprint": "Sprint 1",
+"nombre_sprint": "Sitio web seguro",
+"fechas_sprint": "7 – 18 dic 2026",
+"area": "Legal",
+"tarea": "Publicar la página de la política en tegialegal.com/politica-de-tratamiento-de-datos (lista; falta reconectar Hostinger)",
+"estado": "en_curso",
+"responsable": "Claude",
+"fecha": ""
+},
+{
+"id": "T44",
+"sprint": "Sprint 1",
+"nombre_sprint": "Sitio web seguro",
+"fechas_sprint": "7 – 18 dic 2026",
+"area": "Legal",
+"tarea": "Aprobar los textos cortos de las casillas y enviar el PDF firmado de la política",
 "estado": "usuario",
 "responsable": "Tú",
 "fecha": ""

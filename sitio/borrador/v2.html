@@ -565,6 +565,9 @@ html{scroll-padding-top:90px}
 }
 @media(max-width:900px) and (prefers-reduced-motion:no-preference){.atab-next:not([hidden]) svg{animation:atabnudge 1.6s ease-in-out 3}}
 @keyframes atabnudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+/* casillas: opcionales agrupadas */
+.chk-opc{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px dashed #dfe6e2;border-radius:10px}
+.chk-opc-t{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gray)}
 /* pie ordenado */
 footer{padding:56px 0 28px}
 .ft-top{display:flex;align-items:center;justify-content:space-between;gap:28px;flex-wrap:wrap;padding-bottom:36px;border-bottom:1px solid rgba(255,255,255,.1)}
@@ -805,9 +808,11 @@ footer{padding:56px 0 28px}
           <div class="fld"><label for="d-msg">Cuéntanos tu caso (opcional)</label><textarea id="d-msg" rows="3" placeholder="Describe brevemente tu situación"></textarea>
             <div class="hint">No incluyas datos de salud, de menores de edad ni documentos de identidad. Si son necesarios, te los pediremos por un canal seguro.</div></div>
           <div class="consents">
-            <label class="chk"><input id="d-c1" type="checkbox" required><span>Autorizo a Tegia Legal a tratar mis datos, incluida la descripción de mi caso, para analizar mi consulta y contactarme para responderla. Leí el <a href="#legal">aviso de privacidad</a> y la <a href="#legal">política de tratamiento de datos</a>.</span></label>
-            <label class="chk"><input id="d-c2" type="checkbox"><span>Quiero recibir por correo contenidos jurídicos, invitaciones y novedades de Tegia Legal. Puedo darme de baja cuando quiera.</span></label>
-            <label class="chk"><input id="d-c3" type="checkbox"><span>Prefiero que me contacten por WhatsApp para el seguimiento de mi consulta.</span></label>
+            <label class="chk"><input id="d-c1" type="checkbox" required><span>Autorizo a Tegia Legal a tratar mis datos y la información de mi caso para responder mi consulta, según la <a href="https://www.tegialegal.com/politica-de-tratamiento-de-datos/" target="_blank" rel="noopener">política de tratamiento de datos</a>.</span></label>
+            <div class="chk-opc"><span class="chk-opc-t">Opcional</span>
+              <label class="chk"><input id="d-c2" type="checkbox"><span>Quiero recibir contenidos e invitaciones por correo.</span></label>
+              <label class="chk"><input id="d-c3" type="checkbox"><span>Prefiero el seguimiento por WhatsApp.</span></label>
+            </div>
           </div>
           <button type="submit" class="btn btn-primary">Enviar solicitud</button>
           <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg> Tu información está protegida por la ley de Habeas Data.</div>

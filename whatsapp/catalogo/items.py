@@ -18,19 +18,19 @@ ITEMS = [
   sub="Normalización y formalización empresarial",
   bullets=["Revisamos tus obligaciones legales", "Ordenamos lo que está pendiente", "Llevamos tu empresa a un cumplimiento óptimo"],
   desc="Ponemos tu empresa en regla. Revisamos y ordenamos sus obligaciones legales para llevarla a un estado óptimo de cumplimiento.\n\nTarifa fija mensual. Escríbenos para cotizar tu plan.",
-  link=W+"#planes"),
+  link=W+"#planes", band="tarjetas.png"),
 
  dict(code="TL-03", col="Planes mensuales", tag="Más elegido", name="Plan Crecimiento",
   sub="Crecimiento y consolidación",
   bullets=["Para empresas que ya están en regla", "Respaldo legal en cada decisión", "Acompañamiento continuo"],
   desc="Para empresas que ya están en regla y quieren crecer con respaldo legal en cada decisión.\n\nTarifa fija mensual. Escríbenos para cotizar tu plan.",
-  link=W+"#planes"),
+  link=W+"#planes", band="tarjetas.png"),
 
  dict(code="TL-04", col="Planes mensuales", tag="Plan mensual", name="Plan Estratégico",
   sub="Medianas empresas y grupos empresariales",
   bullets=["Tu área legal externa", "Al lado de la gerencia", "Decisiones de alto impacto"],
   desc="Para medianas empresas y grupos empresariales. Somos tu área legal externa, al lado de la gerencia en las decisiones de alto impacto.\n\nTarifa fija mensual. Escríbenos para cotizar tu plan.",
-  link=W+"#planes"),
+  link=W+"#planes", band="tarjetas.png"),
 
  dict(code="TL-05", col="Formas de trabajar", tag="Precio cerrado", name="Proyectos puntuales",
   sub="Alcance, tiempo y precio cerrado",
@@ -42,7 +42,7 @@ ITEMS = [
   sub="Respuestas claras y accionables",
   bullets=["Conceptos jurídicos", "Diagnósticos legales", "Due diligence"],
   desc="Respuestas por escrito, claras y accionables, para decidir con seguridad: conceptos jurídicos, diagnósticos legales y due diligence.\n\nEscríbenos para agendar tu consulta.",
-  link=W+"#servicios"),
+  link=W+"#servicios", split="reunion-consultoria.png", pos="30% 70%"),
 
  dict(code="TL-07", col="Formas de trabajar", tag="Recupera tu dinero", name="Cobro de cartera",
   sub="Recuperamos lo que te deben",

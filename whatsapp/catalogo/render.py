@@ -26,6 +26,11 @@ body{width:1080px;height:1080px;font-family:M,Montserrat,sans-serif;color:#fff;b
 .c.sp .ft{width:430px;flex-direction:column;align-items:flex-start;gap:8px}
 .c.sp .ft .dot{display:none}
 .c.sp .ft>span:first-child{display:flex;flex-direction:column;gap:6px}
+.band{position:absolute;top:0;left:0;width:1080px;height:300px;object-fit:cover;object-position:50% 45%}
+.bandfade{position:absolute;top:80px;left:0;width:1080px;height:222px;background:linear-gradient(180deg,rgba(0,0,0,0),#000)}
+.light .bandfade{background:linear-gradient(180deg,rgba(255,255,255,0),#fff)}
+.c.bd .logo{visibility:hidden}
+.c.bd .tag{margin-top:240px}
 .horse{position:absolute;right:70px;bottom:120px;height:620px;opacity:.06}
 .z{position:relative;z-index:2;display:flex;flex-direction:column;height:100%}
 .logo{width:330px}
@@ -68,15 +73,17 @@ def card(it):
     title = it.get("short", it["name"])
     fs = (66 if len(title)<=20 else 58) if it.get("split") else 96 if len(title) <= 20 else 80 if len(title) <= 32 else 70
     bg = ""
-    if it.get("split"):
-        bg = f'<img class="split" src="{b64(os.path.join(os.path.dirname(os.path.abspath(__file__)),"fotos",it["split"]),"image/png")}"><div class="splitfade"></div>'
+    if it.get("band"):
+        bg = f'<img class="band" src="{b64(os.path.join(os.path.dirname(os.path.abspath(__file__)),"fotos",it["band"]),"image/png")}"><div class="bandfade"></div>'
+    elif it.get("split"):
+        bg = f'<img class="split" style="object-position:{it.get('pos','58% 30%')}" src="{b64(os.path.join(os.path.dirname(os.path.abspath(__file__)),"fotos",it["split"]),"image/png")}"><div class="splitfade"></div>'
     elif it.get("photo"):
         bg = f'<div class="photo" style="background-image:url({b64(M+"fotos/"+it["photo"],"image/jpeg")})"></div><div class="shade"></div>'
     else:
         bg = f'<img class="horse" src="{HORSE}">'
     lis = "".join(f"<li>{CHECK_L if THEME=='claro' else CHECK}<span>{html.escape(b)}</span></li>" for b in it["bullets"])
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body class="{'light' if THEME=='claro' else ''}">
-<div class="c {'tech' if it.get('tech') else ''} {'sp' if it.get('split') else ''}">{bg}<div class="z">
+<div class="c {'tech' if it.get('tech') else ''} {'sp' if it.get('split') else ''} {'bd' if it.get('band') else ''}">{bg}<div class="z">
 <img class="logo" src="{LOGO_N if THEME=='claro' else LOGO}">
 <div class="tag">{html.escape(it['tag'])}</div>
 <h1 style="--fs:{fs}px">{html.escape(title)}</h1>

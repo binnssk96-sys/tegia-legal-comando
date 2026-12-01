@@ -146,6 +146,14 @@ final class Formulario
         return [200, ['ok' => true]];
     }
 
+    /** @var ?callable(int):void se llama con el id del contacto cuando confirma su suscripción */
+    private $alConfirmar = null;
+
+    public function alConfirmar(callable $fn): void
+    {
+        $this->alConfirmar = $fn;
+    }
+
     /** @return 'confirmada'|'ya_confirmada'|'vencida'|'invalida'|'error' */
     public function confirmar(string $token, array $server): string
     {
@@ -153,11 +161,23 @@ final class Formulario
             return 'invalida';
         }
         try {
-            return $this->repo->confirmarCorreos(hash('sha256', $token), ($this->reloj)()->format('Y-m-d H:i:s'), $this->ip($server));
+            $hash = hash('sha256', $token);
+            $estado = $this->repo->confirmarCorreos($hash, ($this->reloj)()->format('Y-m-d H:i:s'), $this->ip($server));
         } catch (\Throwable $e) {
             $this->log('bd_confirmar', ['clase' => $e::class]);
             return 'error';
         }
+        if ($estado === 'confirmada' && $this->alConfirmar !== null) {
+            try {
+                $contacto = $this->repo->contactoDeToken($hash);
+                if ($contacto !== null) {
+                    ($this->alConfirmar)($contacto);
+                }
+            } catch (\Throwable $e) {
+                $this->log('secuencia_programar', ['clase' => $e::class]);   // la confirmación ya quedó guardada
+            }
+        }
+        return $estado;
     }
 
     /** Mientras haya clave de prueba, el formulario solo responde a quien la envíe en la cabecera X-Prueba. */

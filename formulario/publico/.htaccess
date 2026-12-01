@@ -1,9 +1,9 @@
-# public_html/formulario/ — solo se exponen los dos puntos de entrada.
+# public_html/formulario/ — solo se exponen los puntos de entrada: enviar, confirmar, baja y eventos (SendGrid).
 Options -Indexes
 <FilesMatch ".*">
     Require all denied
 </FilesMatch>
-<FilesMatch "^(enviar|confirmar)\.php$">
+<FilesMatch "^(enviar|confirmar|baja|eventos)\.php$">
     Require all granted
 </FilesMatch>
 <IfModule LiteSpeed>

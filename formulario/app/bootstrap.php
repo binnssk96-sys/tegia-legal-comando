@@ -36,22 +36,56 @@ function registrar(string $codigo, array $ctx = []): void
     @file_put_contents($cfg['archivo_registro'], $linea, FILE_APPEND | LOCK_EX);
 }
 
+function pdo(): \PDO
+{
+    static $pdo = null;
+    if ($pdo === null) {
+        $cfg = configuracion();
+        $pdo = new \PDO($cfg['bd_dsn'], $cfg['bd_usuario'], $cfg['bd_clave'], [
+            \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+            \PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+    }
+    return $pdo;
+}
+
+function repositorio(): Repositorio
+{
+    static $r = null;
+    return $r ??= new Repositorio(pdo());
+}
+
+function baja(): Baja
+{
+    $cfg = configuracion();
+    return new Baja($cfg['secreto_ip'], $cfg['url_baja'] ?? 'https://www.tegialegal.com/formulario/baja.php');
+}
+
+function secuencia(): Secuencia
+{
+    $cfg = configuracion();
+    return new Secuencia(repositorio(), new Correo($cfg), baja(), $cfg, null, __NAMESPACE__ . '\\registrar');
+}
+
 function formulario(): Formulario
 {
     $cfg = configuracion();
-    $pdo = new \PDO($cfg['bd_dsn'], $cfg['bd_usuario'], $cfg['bd_clave'], [
-        \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
-        \PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
-    return new Formulario(
+    $f = new Formulario(
         $cfg,
-        new Repositorio($pdo),
+        repositorio(),
         new Correo($cfg),
         new Cifrado($cfg['clave_cifrado']),
         null,
         null,
         __NAMESPACE__ . '\\registrar',
     );
+    // Al confirmar la suscripción: se programa la secuencia y la bienvenida sale de una vez.
+    $f->alConfirmar(static function (int $contacto): void {
+        $s = secuencia();
+        $s->programar($contacto);
+        $s->procesar($contacto);
+    });
+    return $f;
 }
 
 /** Cabeceras comunes: nada se guarda en caché (ni LiteSpeed ni la CDN). */

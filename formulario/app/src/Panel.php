@@ -1,0 +1,371 @@
+<?php
+declare(strict_types=1);
+
+namespace Tegia\Formulario;
+
+use DateTimeImmutable;
+use DateTimeZone;
+
+/**
+ * Panel privado de Tegia Legal (/panel/).
+ * Seguridad: configuración por enlace de un solo uso; contraseña (mín. 12) + código TOTP sin reutilización;
+ * límite de intentos por IP y por cuenta; sesión con caducidad por inactividad y absoluta; CSRF en todo POST;
+ * bitácora de accesos y cambios; relato y nota descifrados solo en pantalla.
+ */
+final class Panel
+{
+    public const INACTIVIDAD_S = 1800;       // 30 min
+    public const SESION_MAX_S = 8 * 3600;    // 8 h
+    private const MAX_FALLIDOS_IP = 5;       // por 15 min
+    private const MAX_FALLIDOS_CUENTA = 10;  // por 15 min
+
+    /** @var callable():DateTimeImmutable */
+    private $reloj;
+
+    public function __construct(private PanelDatos $datos, private Cifrado $cifrado, private array $cfg, ?callable $reloj = null)
+    {
+        $this->reloj = $reloj ?? static fn(): DateTimeImmutable => new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    }
+
+    /**
+     * @param array<string,mixed> $get @param array<string,mixed> $post @param array<string,mixed> $s sesión (por referencia)
+     * @return array{codigo:int,html:string,redirigir:?string,regenerar:bool}
+     */
+    public function atender(array $get, array $post, array &$s, string $ip, string $metodo): array
+    {
+        $ahora = ($this->reloj)();
+        $ipH = hash_hmac('sha256', $ip, (string) $this->cfg['secreto_ip']);
+        $s['csrf'] ??= bin2hex(random_bytes(32));
+        $accion = (string) ($get['accion'] ?? '');
+
+        if ($metodo === 'POST' && !hash_equals((string) $s['csrf'], (string) ($post['csrf'] ?? ''))) {
+            return $this->pagina(400, 'Solicitud no válida', '<p>La sesión cambió. Vuelve a cargar la página e inténtalo de nuevo.</p>', null, $s);
+        }
+
+        // 1. Configuración inicial (solo mientras no exista ningún usuario)
+        if ($accion === 'configurar') {
+            return $this->configurar($get, $post, $s, $ipH, $metodo, $ahora);
+        }
+        if (!$this->datos->hayUsuarios()) {
+            return $this->pagina(200, 'Panel sin configurar', '<p>Usa el enlace de configuración que llegó a tu correo.</p>', null, $s);
+        }
+
+        // 2. Sesión vigente
+        $uid = $this->usuarioEnSesion($s, $ahora);
+        if ($uid === null) {
+            if ($metodo === 'POST' && ($post['accion'] ?? '') === 'entrar') {
+                return $this->entrar($post, $s, $ipH, $ahora);
+            }
+            return $this->login($s, null, isset($get['listo']));
+        }
+        $usuario = $this->datos->usuario($uid);
+        if ($usuario === null) {
+            $s = [];
+            return $this->login($s, null);
+        }
+
+        // 3. Acciones con sesión
+        if ($metodo === 'POST') {
+            return match ((string) ($post['accion'] ?? '')) {
+                'salir' => $this->salir($s, $uid, $ipH, $ahora),
+                'guardar' => $this->guardar($post, $s, $uid, $ipH, $ahora),
+                default => $this->pagina(400, 'Acción no válida', '<p>Acción no reconocida.</p>', $usuario, $s),
+            };
+        }
+        $vista = (string) ($get['vista'] ?? 'consultas');
+        if (isset($get['ver']) && ctype_digit((string) $get['ver'])) {
+            return $this->verConsulta((int) $get['ver'], $s, $usuario, $ipH, $ahora, (string) ($get['ok'] ?? ''));
+        }
+        return match ($vista) {
+            'suscriptores' => $this->suscriptores($s, $usuario),
+            'actividad' => $this->actividad($s, $usuario),
+            default => $this->consultas($get, $s, $usuario),
+        };
+    }
+
+    // ---------- Configuración inicial ----------
+
+    private function configurar(array $get, array $post, array &$s, string $ipH, string $metodo, DateTimeImmutable $ahora): array
+    {
+        $hash = (string) ($this->cfg['panel_config_token_sha256'] ?? '');
+        $expira = (string) ($this->cfg['panel_config_expira'] ?? '');
+        $token = (string) ($get['t'] ?? '');
+        $valido = $hash !== '' && $token !== '' && hash_equals($hash, hash('sha256', $token))
+            && $expira !== '' && $ahora < new DateTimeImmutable($expira, new DateTimeZone('UTC'));
+        if ($this->datos->hayUsuarios() || !$valido) {
+            return $this->pagina(404, 'Enlace no válido', '<p>Este enlace de configuración ya se usó o venció. Pide uno nuevo.</p>', null, $s);
+        }
+        $correo = (string) $this->cfg['panel_correo'];
+        $s['config_secreto'] ??= Totp::nuevoSecreto();
+        $error = null;
+        if ($metodo === 'POST') {
+            $c1 = (string) ($post['clave'] ?? '');
+            $c2 = (string) ($post['clave2'] ?? '');
+            if (mb_strlen($c1) < 12) {
+                $error = 'La contraseña debe tener al menos 12 caracteres.';
+            } elseif ($c1 !== $c2) {
+                $error = 'Las dos contraseñas no coinciden.';
+            } elseif (($paso = Totp::verificar($s['config_secreto'], (string) ($post['codigo'] ?? ''), $ahora->getTimestamp(), null)) === null) {
+                $error = 'El código no coincide. Revisa que la hora de tu celular esté en automático y usa el código que aparece ahora.';
+            } else {
+                $id = $this->datos->crearUsuario($correo, (string) $this->cfg['panel_nombre'], password_hash($c1, PASSWORD_DEFAULT),
+                    $this->cifrado->cifrar($s['config_secreto']), self::f($ahora));
+                $this->datos->ingresoCorrecto($id, $paso, self::f($ahora));
+                $this->datos->registrar($id, 'configuracion', null, $ipH, self::f($ahora));
+                unset($s['config_secreto']);
+                return ['codigo' => 303, 'html' => '', 'redirigir' => './?listo=1', 'regenerar' => true];
+            }
+        }
+        $sec = $s['config_secreto'];
+        $uri = Totp::uri($sec, $correo);
+        $grupos = trim(chunk_split($sec, 4, ' '));
+        $cuerpo = '<p class="lead">Vas a crear el acceso de <strong>' . self::e($correo) . '</strong>. Este enlace funciona una sola vez.</p>'
+            . ($error ? '<p class="alerta" role="alert">' . self::e($error) . '</p>' : '')
+            . '<ol class="pasos"><li><strong>Instala una app de verificación</strong> en tu celular (Google Authenticator o Microsoft Authenticator).</li>'
+            . '<li><strong>Escanea este código</strong> con la app, o escribe la clave a mano.</li></ol>'
+            . '<div class="qr" id="qr" data-uri="' . self::e($uri) . '" role="img" aria-label="Código QR para la app de verificación"></div>'
+            . '<p class="clave-manual">Clave: <code>' . self::e($grupos) . '</code></p>'
+            . '<form method="post" class="tarjeta-form">' . $this->csrf($s)
+            . '<label for="clave">Crea tu contraseña (mínimo 12 caracteres)</label><input id="clave" name="clave" type="password" autocomplete="new-password" minlength="12" required>'
+            . '<label for="clave2">Repítela</label><input id="clave2" name="clave2" type="password" autocomplete="new-password" minlength="12" required>'
+            . '<label for="codigo">Código de 6 dígitos que muestra la app</label><input id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required>'
+            . '<button type="submit">Crear mi acceso</button></form>';
+        return $this->pagina(200, 'Configura tu acceso', $cuerpo, null, $s);
+    }
+
+    // ---------- Ingreso y sesión ----------
+
+    private function login(array &$s, ?string $error, bool $listo = false): array
+    {
+        $cuerpo = ($listo ? '<p class="ok" role="status">Tu acceso quedó creado. Ingresa con tu correo, tu contraseña y el código de la app.</p>' : '')
+            . ($error ? '<p class="alerta" role="alert">' . self::e($error) . '</p>' : '')
+            . '<form method="post" class="tarjeta-form">' . $this->csrf($s) . '<input type="hidden" name="accion" value="entrar">'
+            . '<label for="correo">Correo</label><input id="correo" name="correo" type="email" autocomplete="username" required>'
+            . '<label for="clave">Contraseña</label><input id="clave" name="clave" type="password" autocomplete="current-password" required>'
+            . '<label for="codigo">Código de verificación</label><input id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required>'
+            . '<button type="submit">Ingresar</button></form>';
+        return $this->pagina($error ? 401 : 200, 'Ingresar al panel', $cuerpo, null, $s);
+    }
+
+    private function entrar(array $post, array &$s, string $ipH, DateTimeImmutable $ahora): array
+    {
+        $correo = mb_strtolower(trim((string) ($post['correo'] ?? '')));
+        $cuentaH = 'cuenta:' . substr(hash('sha256', $correo), 0, 24);
+        $desde = self::f($ahora->modify('-15 minutes'));
+        if ($this->datos->fallidos('ip', $ipH, $desde) >= self::MAX_FALLIDOS_IP || $this->datos->fallidos('cuenta', $cuentaH, $desde) >= self::MAX_FALLIDOS_CUENTA) {
+            $this->datos->registrar(null, 'ingreso_bloqueado', $cuentaH, $ipH, self::f($ahora));
+            return $this->login($s, 'Demasiados intentos fallidos. Espera 15 minutos e inténtalo de nuevo.');
+        }
+        $u = $this->datos->usuarioPorCorreo($correo);
+        $okClave = $u !== null && password_verify((string) ($post['clave'] ?? ''), (string) $u['clave_hash']);
+        if (!$okClave) {
+            password_verify('x', '$2y$10$' . str_repeat('a', 53));  // tiempo parecido aunque el correo no exista
+        }
+        $paso = null;
+        if ($okClave) {
+            $secreto = $this->cifrado->descifrar((string) $u['totp_cifrado']);
+            $ultimo = $u['ultimo_paso_totp'] !== null ? (int) $u['ultimo_paso_totp'] : null;
+            $paso = Totp::verificar($secreto, (string) ($post['codigo'] ?? ''), $ahora->getTimestamp(), $ultimo);
+        }
+        if ($paso === null) {
+            $this->datos->registrar(null, 'ingreso_fallido', $cuentaH, $ipH, self::f($ahora));
+            return $this->login($s, 'Los datos no coinciden. Revisa el correo, la contraseña y el código.');
+        }
+        $nuevoHash = password_needs_rehash((string) $u['clave_hash'], PASSWORD_DEFAULT) ? password_hash((string) $post['clave'], PASSWORD_DEFAULT) : null;
+        $this->datos->ingresoCorrecto((int) $u['id'], $paso, self::f($ahora), $nuevoHash);
+        $this->datos->registrar((int) $u['id'], 'ingreso', null, $ipH, self::f($ahora));
+        $s = ['uid' => (int) $u['id'], 'inicio' => $ahora->getTimestamp(), 'ultimo' => $ahora->getTimestamp(), 'csrf' => bin2hex(random_bytes(32))];
+        return ['codigo' => 303, 'html' => '', 'redirigir' => './', 'regenerar' => true];
+    }
+
+    private function usuarioEnSesion(array &$s, DateTimeImmutable $ahora): ?int
+    {
+        if (!isset($s['uid'], $s['inicio'], $s['ultimo'])) {
+            return null;
+        }
+        $t = $ahora->getTimestamp();
+        if ($t - (int) $s['ultimo'] > self::INACTIVIDAD_S || $t - (int) $s['inicio'] > self::SESION_MAX_S) {
+            $s = ['csrf' => bin2hex(random_bytes(32))];
+            return null;
+        }
+        $s['ultimo'] = $t;
+        return (int) $s['uid'];
+    }
+
+    private function salir(array &$s, int $uid, string $ipH, DateTimeImmutable $ahora): array
+    {
+        $this->datos->registrar($uid, 'salida', null, $ipH, self::f($ahora));
+        $s = [];
+        return ['codigo' => 303, 'html' => '', 'redirigir' => './', 'regenerar' => true];
+    }
+
+    // ---------- Vistas ----------
+
+    private function consultas(array $get, array &$s, array $usuario): array
+    {
+        $estado = isset($get['estado']) && isset(PanelDatos::ESTADOS[(string) $get['estado']]) ? (string) $get['estado'] : null;
+        $r = $this->datos->resumen();
+        $filtros = '<nav class="filtros" aria-label="Filtrar por estado"><a href="./"' . ($estado === null ? ' aria-current="page"' : '') . '>Todas</a>';
+        foreach (PanelDatos::ESTADOS as $k => $v) {
+            $filtros .= '<a href="?estado=' . $k . '"' . ($estado === $k ? ' aria-current="page"' : '') . '>' . self::e($v) . '</a>';
+        }
+        $filtros .= '</nav>';
+        $filas = '';
+        foreach ($this->datos->consultas($estado) as $q) {
+            $filas .= '<tr><td class="fecha">' . self::e(self::local($q['creada_en'])) . '</td>'
+                . '<td><a href="?ver=' . (int) $q['id'] . '">' . self::e($q['nombre']) . '</a><span class="sub">' . self::e($q['correo']) . '</span></td>'
+                . '<td>' . self::e($q['area']) . '</td>'
+                . '<td><span class="estado e-' . self::e($q['estado']) . '">' . self::e(PanelDatos::ESTADOS[$q['estado']] ?? $q['estado']) . '</span></td>'
+                . '<td class="iconos">' . ((int) $q['prefiere_whatsapp'] ? '<span title="Prefiere WhatsApp">WhatsApp</span>' : '') . ((int) $q['pidio_correos'] ? '<span title="Pidió correos">Correos</span>' : '') . '</td></tr>';
+        }
+        $tabla = $filas === '' ? '<p class="vacio">No hay consultas' . ($estado ? ' en este estado' : ' todavía') . '.</p>'
+            : '<div class="tabla"><table><thead><tr><th scope="col">Fecha</th><th scope="col">Persona</th><th scope="col">Área</th><th scope="col">Estado</th><th scope="col">Preferencias</th></tr></thead><tbody>' . $filas . '</tbody></table></div>';
+        $cifras = '<div class="cifras"><div><b>' . $r['nuevas'] . '</b><span>Nuevas</span></div><div><b>' . $r['total'] . '</b><span>Consultas</span></div>'
+            . '<div><b>' . $r['suscritos'] . '</b><span>Suscritos confirmados</span></div><div><b>' . $r['bajas'] . '</b><span>Bajas</span></div></div>';
+        return $this->pagina(200, 'Consultas', $cifras . $filtros . $tabla, $usuario, $s);
+    }
+
+    private function verConsulta(int $id, array &$s, array $usuario, string $ipH, DateTimeImmutable $ahora, string $ok): array
+    {
+        $q = $this->datos->consulta($id);
+        if ($q === null) {
+            return $this->pagina(404, 'No encontrada', '<p>Esa consulta no existe.</p>', $usuario, $s);
+        }
+        $this->datos->registrar((int) $usuario['id'], 'ver_consulta', 'consulta:' . $id, $ipH, self::f($ahora));
+        $relato = '(No escribió relato)';
+        $nota = '';
+        try {
+            if ($q['relato_cifrado']) {
+                $relato = $this->cifrado->descifrar((string) $q['relato_cifrado']);
+            }
+            if ($q['nota_cifrada']) {
+                $nota = $this->cifrado->descifrar((string) $q['nota_cifrada']);
+            }
+        } catch (\Throwable) {
+            $relato = '(No se pudo descifrar: revisa la clave de cifrado)';
+        }
+        $opts = '';
+        foreach (PanelDatos::ESTADOS as $k => $v) {
+            $opts .= '<option value="' . $k . '"' . ($q['estado'] === $k ? ' selected' : '') . '>' . self::e($v) . '</option>';
+        }
+        $auts = '';
+        foreach ($q['autorizaciones'] as $a) {
+            $est = $a['revocada_en'] ? 'Revocada el ' . self::local($a['revocada_en']) : ($a['tipo'] === 'correos' ? ($a['confirmada_en'] ? 'Confirmada el ' . self::local($a['confirmada_en']) : 'Sin confirmar') : 'Vigente');
+            $auts .= '<tr><td>' . self::e(['atencion' => 'Atención de la consulta', 'correos' => 'Correos comerciales', 'whatsapp' => 'Seguimiento por WhatsApp'][$a['tipo']] ?? $a['tipo'])
+                . '</td><td>' . self::e(self::local($a['otorgada_en'])) . '</td><td>' . self::e($est) . '</td><td class="sub">' . self::e($a['version_texto']) . '</td></tr>';
+        }
+        $env = '';
+        foreach ($q['envios'] as $e) {
+            $env .= '<li>' . self::e(['bienvenida' => 'Bienvenida', 'guia' => 'Guía práctica', 'como_trabajamos' => 'Cómo trabajamos', 'oferta' => 'Oferta de diagnóstico'][$e['paso']] ?? $e['paso'])
+                . ': ' . self::e(['pendiente' => 'programado para ' . self::local($e['programado_en']), 'enviado' => 'enviado el ' . self::local((string) $e['enviado_en']), 'cancelado' => 'cancelado', 'error' => 'no se pudo enviar'][$e['estado']] ?? $e['estado']) . '</li>';
+        }
+        $evs = '';
+        foreach ($q['eventos'] as $e) {
+            $evs .= '<li>' . self::e(self::local($e['ocurrido_en'])) . ' · ' . self::e($e['evento']) . ($e['categoria'] ? ' · ' . self::e($e['categoria']) : '') . '</li>';
+        }
+        $otras = '';
+        foreach ($q['otras'] as $o) {
+            $otras .= '<li><a href="?ver=' . (int) $o['id'] . '">' . self::e(self::local($o['creada_en'])) . ' · ' . self::e($o['area']) . '</a></li>';
+        }
+        $tel = preg_replace('/\D/', '', (string) $q['telefono']);
+        $cuerpo = '<p><a href="./" class="volver">← Todas las consultas</a></p>'
+            . ($ok === '1' ? '<p class="ok" role="status">Cambios guardados.</p>' : '')
+            . '<div class="ficha"><div><h2>' . self::e($q['nombre']) . '</h2>'
+            . '<p class="sub">' . self::e(self::local($q['creada_en'])) . ' · ' . self::e($q['area']) . ' · consulta #' . $id . '</p>'
+            . '<dl><dt>Correo</dt><dd><a href="mailto:' . self::e($q['correo']) . '">' . self::e($q['correo']) . '</a></dd>'
+            . '<dt>Teléfono</dt><dd>' . self::e($q['telefono']) . ' · <a href="https://wa.me/' . self::e((string) $tel) . '" rel="noopener" target="_blank">Abrir WhatsApp</a></dd>'
+            . '<dt>Prefiere WhatsApp</dt><dd>' . ((int) $q['prefiere_whatsapp'] ? 'Sí' : 'No') . '</dd>'
+            . ($q['suprimido_en'] ? '<dt>Correos</dt><dd>Suprimido (' . self::e((string) $q['motivo_supresion']) . ')</dd>' : '') . '</dl>'
+            . '<h3>Relato</h3><div class="relato">' . nl2br(self::e($relato)) . '</div></div>'
+            . '<form method="post" class="tarjeta-form lateral">' . $this->csrf($s)
+            . '<input type="hidden" name="accion" value="guardar"><input type="hidden" name="id" value="' . $id . '">'
+            . '<label for="estado">Estado</label><select id="estado" name="estado">' . $opts . '</select>'
+            . '<label for="nota">Nota interna (cifrada)</label><textarea id="nota" name="nota" rows="6" maxlength="4000">' . self::e($nota) . '</textarea>'
+            . '<button type="submit">Guardar</button></form></div>'
+            . '<h3>Autorizaciones</h3><div class="tabla"><table><thead><tr><th scope="col">Autorización</th><th scope="col">Otorgada</th><th scope="col">Estado</th><th scope="col">Versión del texto</th></tr></thead><tbody>' . $auts . '</tbody></table></div>'
+            . ($env ? '<h3>Secuencia de correos</h3><ul class="lista">' . $env . '</ul>' : '')
+            . ($evs ? '<h3>Actividad de correos</h3><ul class="lista">' . $evs . '</ul>' : '')
+            . ($otras ? '<h3>Otras consultas de esta persona</h3><ul class="lista">' . $otras . '</ul>' : '');
+        return $this->pagina(200, 'Consulta de ' . (string) $q['nombre'], $cuerpo, $usuario, $s);
+    }
+
+    private function guardar(array $post, array &$s, int $uid, string $ipH, DateTimeImmutable $ahora): array
+    {
+        $id = (string) ($post['id'] ?? '');
+        $estado = (string) ($post['estado'] ?? '');
+        if (!ctype_digit($id) || !isset(PanelDatos::ESTADOS[$estado]) || $this->datos->consulta((int) $id) === null) {
+            return $this->pagina(400, 'Datos no válidos', '<p>No se pudo guardar.</p>', $this->datos->usuario($uid), $s);
+        }
+        $nota = trim(mb_substr((string) ($post['nota'] ?? ''), 0, 4000));
+        $this->datos->actualizarConsulta((int) $id, $estado, $nota === '' ? null : $this->cifrado->cifrar($nota), self::f($ahora));
+        $this->datos->registrar($uid, 'cambio_consulta', 'consulta:' . $id . ':' . $estado, $ipH, self::f($ahora));
+        return ['codigo' => 303, 'html' => '', 'redirigir' => '?ver=' . $id . '&ok=1', 'regenerar' => false];
+    }
+
+    private function suscriptores(array &$s, array $usuario): array
+    {
+        $filas = '';
+        foreach ($this->datos->suscriptores() as $x) {
+            $estado = $x['suprimido_en'] ? 'Suprimido (' . $x['motivo_supresion'] . ')' : ($x['revocada_en'] ? 'Se dio de baja' : ($x['confirmada_en'] ? 'Confirmado' : 'Sin confirmar'));
+            $filas .= '<tr><td>' . self::e($x['nombre']) . '<span class="sub">' . self::e($x['correo']) . '</span></td><td>' . self::e(self::local($x['otorgada_en'])) . '</td>'
+                . '<td>' . self::e($estado) . '</td><td>' . (int) $x['enviados'] . '</td><td>' . self::e($x['proximo'] ? self::local($x['proximo']) : '—') . '</td></tr>';
+        }
+        $cuerpo = (($this->cfg['secuencia_activa'] ?? false) === true ? '' : '<p class="alerta">La secuencia de correos está en pausa hasta que apruebes los textos.</p>')
+            . ($filas === '' ? '<p class="vacio">Todavía no hay suscriptores.</p>'
+            : '<div class="tabla"><table><thead><tr><th scope="col">Persona</th><th scope="col">Se suscribió</th><th scope="col">Estado</th><th scope="col">Correos enviados</th><th scope="col">Próximo envío</th></tr></thead><tbody>' . $filas . '</tbody></table></div>');
+        return $this->pagina(200, 'Suscriptores', $cuerpo, $usuario, $s);
+    }
+
+    private function actividad(array &$s, array $usuario): array
+    {
+        $nombres = ['ingreso' => 'Ingresó', 'salida' => 'Salió', 'ingreso_fallido' => 'Intento fallido de ingreso', 'ingreso_bloqueado' => 'Ingreso bloqueado por intentos',
+            'ver_consulta' => 'Vio una consulta', 'cambio_consulta' => 'Cambió una consulta', 'configuracion' => 'Creó el acceso'];
+        $filas = '';
+        foreach ($this->datos->actividad() as $a) {
+            $obj = $a['objeto'] && str_starts_with((string) $a['objeto'], 'consulta:') ? '#' . explode(':', (string) $a['objeto'])[1] : '';
+            $filas .= '<tr><td class="fecha">' . self::e(self::local($a['creado_en'])) . '</td><td>' . self::e($nombres[$a['accion']] ?? $a['accion']) . ' ' . self::e($obj) . '</td><td>' . self::e((string) ($a['nombre'] ?? '—')) . '</td></tr>';
+        }
+        $cuerpo = '<p class="lead">Últimos 100 movimientos del panel. Las direcciones IP se guardan cifradas.</p>'
+            . '<div class="tabla"><table><thead><tr><th scope="col">Fecha</th><th scope="col">Acción</th><th scope="col">Usuario</th></tr></thead><tbody>' . $filas . '</tbody></table></div>';
+        return $this->pagina(200, 'Actividad', $cuerpo, $usuario, $s);
+    }
+
+    // ---------- Utilidades ----------
+
+    private function pagina(int $codigo, string $titulo, string $cuerpo, ?array $usuario, array &$s): array
+    {
+        $nav = $usuario === null ? '' : '<nav class="menu" aria-label="Panel"><a href="./">Consultas</a><a href="?vista=suscriptores">Suscriptores</a><a href="?vista=actividad">Actividad</a>'
+            . '<form method="post" class="salir">' . $this->csrf($s) . '<input type="hidden" name="accion" value="salir"><button type="submit">Salir</button></form></nav>';
+        $html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title>'
+            . '<link rel="stylesheet" href="panel.css"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head><body>'
+            . '<header class="barra"><span class="marca">TEGIA LEGAL <small>Panel</small></span>'
+            . ($usuario ? '<span class="quien">' . self::e($usuario['nombre']) . '</span>' : '') . $nav . '</header>'
+            . '<main><h1>' . self::e($titulo) . '</h1>' . $cuerpo . '</main>'
+            . '<footer class="pie">Información confidencial: secreto profesional y Ley 1581 de 2012. La sesión se cierra tras 30 minutos sin uso.</footer></body></html>';
+        return ['codigo' => $codigo, 'html' => $html, 'redirigir' => null, 'regenerar' => false];
+    }
+
+    private function csrf(array $s): string
+    {
+        return '<input type="hidden" name="csrf" value="' . self::e((string) $s['csrf']) . '">';
+    }
+
+    private static function local(string $utc): string
+    {
+        if ($utc === '') {
+            return '';
+        }
+        return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Bogota'))->format('d/m/Y H:i');
+    }
+
+    private static function f(DateTimeImmutable $d): string
+    {
+        return $d->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    }
+
+    private static function e(string $v): string
+    {
+        return htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+    }
+}

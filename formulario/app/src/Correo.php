@@ -98,7 +98,33 @@ final class Correo
         return $this->enviar($d['correo'], $d['nombre'], 'Confirma tu suscripción — Tegia Legal', $texto, $html, $this->cfg['responder_a'], 'formulario-confirmacion');
     }
 
-    private function enviar(string $para, string $paraNombre, string $asunto, string $texto, string $html, string $responderA, string $categoria): bool
+    /**
+     * Correo de la secuencia para suscriptores. Lleva enlace de baja visible, cabeceras de baja con un clic
+     * y medición de aperturas y clics (numeral 4 de la política), excepto en el enlace de baja.
+     * @param array{contacto_id:int,nombre:string,correo:string,paso:string} $d
+     * @param array<string,string> $cabecerasBaja
+     */
+    public function secuencia(array $d, string $enlaceBaja, array $cabecerasBaja): bool
+    {
+        $p = Plantillas::paso($d['paso'], self::primerNombre($d['nombre']));
+        $boton = static fn(?array $b, bool $claro = false): string => $b === null ? '' :
+            '<p><a href="' . self::e($b[1]) . '" style="display:inline-block;background:' . ($claro ? '#ffffff;color:#2a5c44;border:1.5px solid #2a5c44' : '#2a5c44;color:#ffffff')
+            . ';text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">' . self::e($b[0]) . '</a></p>';
+        $html = implode('', array_map(static fn(string $x): string => '<p>' . self::e($x) . '</p>', $p['parrafos']))
+            . $boton($p['boton']) . $boton($p['boton2'], true) . '<p>Equipo Tegia Legal</p>';
+        $texto = implode("\n\n", $p['parrafos'])
+            . ($p['boton'] ? "\n\n{$p['boton'][0]}: {$p['boton'][1]}" : '')
+            . ($p['boton2'] ? "\n{$p['boton2'][0]}: {$p['boton2'][1]}" : '') . "\n\nEquipo Tegia Legal\n\n";
+        $motivo = 'Recibes este correo porque te suscribiste en tegialegal.com y confirmaste tu correo.';
+        $texto .= $this->pieTexto($motivo) . "Darte de baja: {$enlaceBaja}\n";
+        $html = $this->html($html, $motivo, $enlaceBaja);
+        return $this->enviar($d['correo'], $d['nombre'], $p['asunto'], $texto, $html, $this->cfg['responder_a'],
+            'secuencia-' . $d['paso'], $cabecerasBaja, true);
+    }
+
+    /** @param array<string,string> $cabeceras */
+    private function enviar(string $para, string $paraNombre, string $asunto, string $texto, string $html, string $responderA, string $categoria,
+        array $cabeceras = [], bool $medir = false): bool
     {
         $cuerpo = [
             'personalizations' => [['to' => [['email' => $para, 'name' => $paraNombre]]]],
@@ -108,11 +134,14 @@ final class Correo
             'content' => [['type' => 'text/plain', 'value' => $texto], ['type' => 'text/html', 'value' => $html]],
             'categories' => [$categoria],
             'tracking_settings' => [
-                'click_tracking' => ['enable' => false, 'enable_text' => false],
-                'open_tracking' => ['enable' => false],
+                'click_tracking' => ['enable' => $medir, 'enable_text' => false],
+                'open_tracking' => ['enable' => $medir],
                 'subscription_tracking' => ['enable' => false],
             ],
         ];
+        if ($cabeceras) {
+            $cuerpo['headers'] = $cabeceras;
+        }
         try {
             [$estado] = ($this->transporte)(
                 'https://api.sendgrid.com/v3/mail/send',
@@ -145,14 +174,16 @@ final class Correo
             . "Responsable del tratamiento: María Camila Ramírez Gómez. Política de tratamiento de datos: {$this->cfg['url_politica']}\n{$motivo}\n";
     }
 
-    private function html(string $contenido, string $motivo): string
+    private function html(string $contenido, string $motivo, ?string $enlaceBaja = null): string
     {
+        // clicktracking="off": SendGrid no reescribe el enlace de baja (debe funcionar siempre y sin rastreo).
+        $baja = $enlaceBaja === null ? '' : '<br><a clicktracking="off" href="' . self::e($enlaceBaja) . '" style="color:#2a5c44">Darme de baja</a>';
         return '<!doctype html><html lang="es"><body style="margin:0;padding:24px;background:#ffffff;font-family:Montserrat,Arial,sans-serif;color:#11150f;font-size:15px;line-height:1.55">'
             . '<div style="max-width:560px;margin:0 auto">' . $contenido
             . '<hr style="border:0;border-top:1px solid #e5ece8;margin:24px 0">'
-            . '<p style="font-size:12px;color:#919191">Tegia Legal · ' . self::e($this->cfg['remitente']) . ' · ' . self::e($this->cfg['telefono']) . '<br>'
+            . '<p style="font-size:12px;color:#919191">Tegia Legal · ' . self::e($this->cfg['remitente']) . ' · ' . self::e($this->cfg['telefono']) . ' · Envigado, Antioquia, Colombia<br>'
             . 'Responsable del tratamiento: María Camila Ramírez Gómez. <a href="' . self::e($this->cfg['url_politica']) . '" style="color:#2a5c44">Política de tratamiento de datos</a><br>'
-            . self::e($motivo) . '</p></div></body></html>';
+            . self::e($motivo) . $baja . '</p></div></body></html>';
     }
 
     /**

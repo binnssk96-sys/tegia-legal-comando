@@ -109,4 +109,112 @@ final class Repositorio
             ->execute([$ahora, $ip, $fila['id']]);
         return 'confirmada';
     }
+
+    public function contactoDeToken(string $tokenSha256): ?int
+    {
+        $st = $this->db->prepare("SELECT contacto_id FROM autorizaciones WHERE token_sha256 = ? AND tipo = 'correos'");
+        $st->execute([$tokenSha256]);
+        $id = $st->fetchColumn();
+        return $id === false ? null : (int) $id;
+    }
+
+    // ---------- Secuencia de correos ----------
+
+    /** Programa un paso; si ya existe para ese contacto, no hace nada (no se duplica la secuencia). */
+    public function programarEnvio(int $contactoId, string $paso, bool $comercial, string $programadoEn, string $ahora): void
+    {
+        $st = $this->db->prepare('SELECT 1 FROM envios WHERE contacto_id = ? AND paso = ?');
+        $st->execute([$contactoId, $paso]);
+        if ($st->fetchColumn()) {
+            return;
+        }
+        $this->db->prepare('INSERT INTO envios (contacto_id, paso, comercial, programado_en, estado, intentos, creado_en) VALUES (?, ?, ?, ?, ?, 0, ?)')
+            ->execute([$contactoId, $paso, $comercial ? 1 : 0, $programadoEn, 'pendiente', $ahora]);
+    }
+
+    /** Envíos pendientes ya vencidos, con lo necesario para decidir si se envían. */
+    public function enviosPendientes(string $ahora, int $limite, ?int $contactoId = null): array
+    {
+        $sql = "SELECT e.id, e.contacto_id, e.paso, e.comercial, e.intentos, c.nombre, c.correo, c.suprimido_en,
+                  (SELECT MAX(a.confirmada_en) FROM autorizaciones a WHERE a.contacto_id = c.id AND a.tipo = 'correos' AND a.revocada_en IS NULL) AS confirmada_en
+                FROM envios e JOIN contactos c ON c.id = e.contacto_id
+                WHERE e.estado = 'pendiente' AND e.programado_en <= ?" . ($contactoId !== null ? ' AND e.contacto_id = ?' : '') . '
+                ORDER BY e.programado_en LIMIT ' . max(1, $limite);
+        $st = $this->db->prepare($sql);
+        $st->execute($contactoId !== null ? [$ahora, $contactoId] : [$ahora]);
+        return $st->fetchAll();
+    }
+
+    public function marcarEnvio(int $id, string $estado, string $ahora): void
+    {
+        $this->db->prepare('UPDATE envios SET estado = ?, enviado_en = ? WHERE id = ?')
+            ->execute([$estado, $estado === 'enviado' ? $ahora : null, $id]);
+    }
+
+    public function reprogramarEnvio(int $id, string $programadoEn): void
+    {
+        $this->db->prepare('UPDATE envios SET programado_en = ? WHERE id = ?')->execute([$programadoEn, $id]);
+    }
+
+    public function falloEnvio(int $id, int $maxIntentos): void
+    {
+        // El máximo va como entero en la consulta (no como parámetro): PDO enviaría '3' como texto y SQLite no lo compara como número.
+        $max = max(1, $maxIntentos);
+        $this->db->prepare("UPDATE envios SET intentos = intentos + 1, estado = CASE WHEN intentos + 1 >= {$max} THEN 'error' ELSE estado END WHERE id = ?")
+            ->execute([$id]);
+    }
+
+    public function ultimoComercialEnviado(int $contactoId): ?string
+    {
+        $st = $this->db->prepare("SELECT MAX(enviado_en) FROM envios WHERE contacto_id = ? AND comercial = 1 AND estado = 'enviado'");
+        $st->execute([$contactoId]);
+        $v = $st->fetchColumn();
+        return $v ?: null;
+    }
+
+    public function cancelarPendientes(int $contactoId): void
+    {
+        $this->db->prepare("UPDATE envios SET estado = 'cancelado' WHERE contacto_id = ? AND estado = 'pendiente'")->execute([$contactoId]);
+    }
+
+    // ---------- Bajas y supresiones ----------
+
+    /** Revoca la autorización de correos (baja). Devuelve cuántas autorizaciones quedaron revocadas. */
+    public function revocarCorreos(int $contactoId, string $ahora): int
+    {
+        $st = $this->db->prepare("UPDATE autorizaciones SET revocada_en = ? WHERE contacto_id = ? AND tipo = 'correos' AND revocada_en IS NULL");
+        $st->execute([$ahora, $contactoId]);
+        $this->cancelarPendientes($contactoId);
+        return $st->rowCount();
+    }
+
+    public function suprimir(int $contactoId, string $motivo, string $ahora): void
+    {
+        $this->db->prepare('UPDATE contactos SET suprimido_en = COALESCE(suprimido_en, ?), motivo_supresion = COALESCE(motivo_supresion, ?) WHERE id = ?')
+            ->execute([$ahora, $motivo, $contactoId]);
+        $this->cancelarPendientes($contactoId);
+    }
+
+    public function contactoPorCorreo(string $correo): ?int
+    {
+        $st = $this->db->prepare('SELECT id FROM contactos WHERE correo = ?');
+        $st->execute([mb_strtolower(trim($correo))]);
+        $id = $st->fetchColumn();
+        return $id === false ? null : (int) $id;
+    }
+
+    // ---------- Eventos de SendGrid ----------
+
+    /** Guarda un evento; devuelve false si ya estaba (SendGrid puede reenviar el mismo evento). */
+    public function guardarEvento(string $sgEventId, ?string $sgMessageId, ?int $contactoId, string $evento, ?string $categoria, ?string $detalle, string $ocurrido, string $ahora): bool
+    {
+        $st = $this->db->prepare('SELECT 1 FROM eventos_correo WHERE sg_event_id = ?');
+        $st->execute([$sgEventId]);
+        if ($st->fetchColumn()) {
+            return false;
+        }
+        $this->db->prepare('INSERT INTO eventos_correo (sg_event_id, sg_message_id, contacto_id, evento, categoria, detalle, ocurrido_en, recibido_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$sgEventId, $sgMessageId, $contactoId, $evento, $categoria, $detalle, $ocurrido, $ahora]);
+        return true;
+    }
 }

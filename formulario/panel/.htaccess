@@ -1,0 +1,17 @@
+# public_html/panel/ — panel privado. Solo se sirven la página y sus tres archivos de apoyo.
+Options -Indexes
+DirectoryIndex index.php
+<FilesMatch ".*">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^(index\.php|panel\.css|panel\.js|qrcode\.js)?$">
+    Require all granted
+</FilesMatch>
+<IfModule LiteSpeed>
+    CacheDisable public /
+    CacheDisable private /
+</IfModule>
+<IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex, nofollow"
+    Header always set Cache-Control "no-store, private"
+</IfModule>

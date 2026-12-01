@@ -139,6 +139,11 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
 - Colecciones: Empieza aquí / Formas de trabajar / Planes mensuales / Áreas de práctica.
 - Textos en el doc https://claude.ai/artifact/Jv3YBxGj3HdiYPRKAZ4Y9m y en `whatsapp/catalogo/catalogo.md`; imágenes 1080×1080 en versión clara (predeterminada) y oscura en `whatsapp/catalogo/imagenes/`; se regeneran con `python3 whatsapp/catalogo/render.py` (`TEMA=oscuro` para la oscura). Diseño sencillo: logo, ícono de línea por servicio (`iconos.py`), título, subtítulo y 3 viñetas. El usuario NO quiere fotos con protagonismo en el catálogo (2026-11-30): se descartaron las fotos y la franja de tarjetas; las fotos quedan guardadas en `whatsapp/catalogo/fotos/`.
 
+## Sprint 2 (iniciado 2026-12-01) — decisiones del usuario
+- CRM: **panel propio** en Hostinger (login + 2FA) sobre la base del formulario. Todas las consultas las atiende **María Camila**: desde el 01/12 el aviso interno llega a `mariaramirez@tegialegal.com` (`aviso_para` en config.php del servidor).
+- Secuencia para suscriptores sin caso, **opción B** (el usuario considera bienvenida y guía como no comerciales): bienvenida (día 0) → guía práctica (12 h después, dentro del horario permitido) → cómo trabajamos (día 7) → oferta de diagnóstico/llamada (día 14) → boletín mensual. Envíos comerciales solo L–V 7:00–19:00 y sáb 8:00–15:00, nunca domingos ni festivos; máx. 1 comercial/semana/canal (Ley 2300, numeral 11 de la política). Todo correo con enlace de baja.
+- **Prospección con la base de la Cámara de Comercio:** el usuario quiere hacerla por SendGrid con otro dominio. NO por SendGrid: la Email Policy de Twilio SendGrid (actualizada 09/04/2026) exige consentimiento afirmativo recogido por el propio remitente, sin excepción B2B, y prohíbe listas compradas, de terceros o extraídas; aplica a la cuenta, no al dominio (un dominio aparte en la misma cuenta pone en riesgo el envío de tegialegal.com). Alternativa propuesta: dominio aparte + buzón propio (envío 1 a 1, tandas pequeñas, solo sociedades con correo genérico, origen del dato, baja y solicitud de autorización); quien acepte pasa a SendGrid.
+
 ## Arquitectura objetivo (centro de comandos)
 - Base de datos de contactos/casos (con origen y prueba del consentimiento por contacto).
 - CRM con workflows de correo que envían por SendGrid.

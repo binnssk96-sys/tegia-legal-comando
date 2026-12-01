@@ -19,7 +19,7 @@ return [
     'remitente'        => 'info@tegialegal.com',
     'remitente_nombre' => 'Tegia Legal',
     'responder_a'      => 'mariaramirez@tegialegal.com',
-    'aviso_para'       => 'info@tegialegal.com',
+    'aviso_para'       => 'mariaramirez@tegialegal.com',
 
     'url_confirmar' => 'https://www.tegialegal.com/formulario/confirmar.php',
     'url_politica'  => 'https://www.tegialegal.com/politica-de-tratamiento-de-datos',

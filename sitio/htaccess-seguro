@@ -83,9 +83,19 @@ DirectoryIndex index.html index.php
 </IfModule>
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # tegialegal.com sin www → www (una sola dirección para buscadores y para el formulario)
+    RewriteCond %{HTTP_HOST} ^tegialegal\.com$ [NC]
+    RewriteRule ^(.*)$ https://www.tegialegal.com/$1 [R=301,L]
     # Direcciones viejas de WordPress (inicio, página CER vacía y páginas de ejemplo) → inicio nuevo
     RewriteCond %{QUERY_STRING} (^|&)(page_id|p)=(1|2|384|454)(&|$) [NC]
     RewriteRule ^(index\.php)?$ /? [R=301,L]
+</IfModule>
+# Política de seguridad de contenido para las páginas del sitio propio: solo código y estilos del propio
+# sitio (más Google Fonts), sin código dentro del HTML. No se aplica a WordPress (wp-admin la rompería).
+<IfModule mod_headers.c>
+    <FilesMatch "\.html$">
+        Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests"
+    </FilesMatch>
 </IfModule>
 # END Tegia Sitio propio
 

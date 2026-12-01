@@ -5,6 +5,8 @@ Versión para firmar (HTML de impresión, con cédula y espacio de firma; NO gua
 y luego imprimir SALIDA.html a PDF (sitio/herramientas/imprimir-pdf.js)."""
 import base64, html, re, pathlib, sys
 
+POLITICA_JS = "// Índice: abierto en escritorio, cerrado en celular; marca la sección visible.\n(function(){\n  var d=document.querySelector('.indice details'); if(!d) return;\n  var mq=matchMedia('(max-width:900px)'); var ajustar=function(){d.open=!mq.matches;}; ajustar(); mq.addEventListener('change',ajustar);\n  document.querySelectorAll('.indice a').forEach(function(a){a.addEventListener('click',function(){if(mq.matches)d.open=false;});});\n  if(!('IntersectionObserver' in window)) return;\n  var enlaces={}; document.querySelectorAll('.indice a').forEach(function(a){enlaces[a.getAttribute('href').slice(1)]=a;});\n  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){Object.values(enlaces).forEach(function(a){a.classList.remove('activo');}); var a=enlaces[e.target.id]; if(a)a.classList.add('activo');}});},{rootMargin:'-90px 0px -70% 0px'});\n  document.querySelectorAll('.texto section').forEach(function(s){io.observe(s);});\n})();\n"
+
 ARGS = sys.argv[1:]
 PDF = ARGS[ARGS.index("--pdf") + 1] if "--pdf" in ARGS else None
 CEDULA = ARGS[ARGS.index("--cedula") + 1] if "--cedula" in ARGS else None
@@ -182,18 +184,7 @@ td:first-child{{color:var(--tinta);font-weight:600;min-width:9em}}
   <span>© 2026 Tegia Legal · Responsable del tratamiento: María Camila Ramírez Gómez</span>
   <a href="/">tegialegal.com</a>
 </div></footer>
-<script>
-// Índice: abierto en escritorio, cerrado en celular; marca la sección visible.
-(function(){{
-  var d=document.querySelector('.indice details'); if(!d) return;
-  var mq=matchMedia('(max-width:900px)'); var ajustar=function(){{d.open=!mq.matches;}}; ajustar(); mq.addEventListener('change',ajustar);
-  document.querySelectorAll('.indice a').forEach(function(a){{a.addEventListener('click',function(){{if(mq.matches)d.open=false;}});}});
-  if(!('IntersectionObserver' in window)) return;
-  var enlaces={{}}; document.querySelectorAll('.indice a').forEach(function(a){{enlaces[a.getAttribute('href').slice(1)]=a;}});
-  var io=new IntersectionObserver(function(es){{es.forEach(function(e){{if(e.isIntersecting){{Object.values(enlaces).forEach(function(a){{a.classList.remove('activo');}}); var a=enlaces[e.target.id]; if(a)a.classList.add('activo');}}}});}},{{rootMargin:'-90px 0px -70% 0px'}});
-  document.querySelectorAll('.texto section').forEach(function(s){{io.observe(s);}});
-}})();
-</script>
+<script src="/politica-de-tratamiento-de-datos/politica.js" defer></script>
 </body>
 </html>
 """
@@ -226,5 +217,6 @@ table{font-size:9.5pt}
     pathlib.Path(PDF).write_text(pdf_html, encoding="utf-8")
     print("HTML para PDF:", PDF, "| cédula incluida:", CEDULA in pdf_html, "| firma:", "linea-firma" in pdf_html)
 else:
+    (RAIZ / "sitio/politica/politica.js").write_text(POLITICA_JS, encoding="utf-8")
     (RAIZ / "sitio/politica/index.html").write_text(pagina, encoding="utf-8")
     print("secciones:", len(secciones), "| bytes:", len(pagina), "| cédula ausente:", "1.039" not in pagina and "C.C." not in pagina)

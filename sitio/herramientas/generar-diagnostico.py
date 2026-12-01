@@ -128,16 +128,14 @@ textarea{{resize:vertical;min-height:96px}}
   <span>© 2026 Tegia Legal · <a href="/politica-de-tratamiento-de-datos/">Política de tratamiento de datos</a></span>
   <a href="/">tegialegal.com</a>
 </div></footer>
-<script>
-// Preselecciona el área si llega en la dirección: /diagnostico/?area=Corporativo
-(function(){{var a=new URLSearchParams(location.search).get('area'),s=document.getElementById('d-area');
-if(a&&s){{for(var i=0;i<s.options.length;i++)if(s.options[i].text===a)s.selectedIndex=i;}}}})();
-</script>
-<script>
-{js}
-</script>
+<script src="/diagnostico/diagnostico.js" defer></script>
+<script src="/assets/js/formulario.js" defer></script>
 </body>
 </html>
 """
+(RAIZ / "sitio/diagnostico/diagnostico.js").write_text(
+    "// Preselecciona el área si llega en la dirección: /diagnostico/?area=Corporativo\n"
+    "(function(){var a=new URLSearchParams(location.search).get('area'),s=document.getElementById('d-area');\n"
+    "if(a&&s){for(var i=0;i<s.options.length;i++)if(s.options[i].text===a)s.selectedIndex=i;}})();\n", encoding="utf-8")
 (RAIZ / "sitio/diagnostico/index.html").write_text(pagina, encoding="utf-8")
 print("versión de textos:", version, "| áreas:", len(areas), "| bytes:", len(pagina))

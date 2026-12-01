@@ -71,7 +71,13 @@ shutil.copy(RAIZ / "formulario/cliente/formulario.js", SALIDA / "assets/js/formu
 version_js = re.search(r"VERSION_TEXTOS = '([^']+)'", (SALIDA / "assets/js/formulario.js").read_text(encoding="utf-8")).group(1)
 version_php = re.search(r"VERSION_ACTUAL = '([^']+)'", (RAIZ / "formulario/app/src/Textos.php").read_text(encoding="utf-8")).group(1)
 assert version_js == version_php, "formulario.js y Textos.php tienen versiones distintas"
-una_vez("</body>", '<script src="/assets/js/formulario.js" defer></script>\n</body>')
+# Scripts en línea → /assets/js/sitio.js (la política de seguridad no permite código dentro del HTML)
+en_linea = [m for m in re.finditer(r"<script>(.*?)</script>", html, re.S)]
+assert len(en_linea) == 1, f"esperaba 1 script en línea, hay {len(en_linea)}"
+(SALIDA / "assets/js/sitio.js").write_text("// Generado desde sitio/borrador/v2.html por construir-sitio.py\n" + en_linea[0].group(1).strip() + "\n", encoding="utf-8")
+html = html[:en_linea[0].start()] + html[en_linea[0].end():]
+una_vez("</body>", '<script src="/assets/js/sitio.js" defer></script>\n<script src="/assets/js/formulario.js" defer></script>\n</body>')
+assert not re.search(r"<script>(?!\s*$)", html), "quedó código en línea"
 
 # --- 3. Enlaces legales ---------------------------------------------------------------------------
 una_vez('<a href="#legal" id="legal">Aviso de privacidad</a><a href="#legal">Política de tratamiento de datos</a>',

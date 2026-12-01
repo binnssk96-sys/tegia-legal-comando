@@ -9,6 +9,7 @@ if (($ruta === '/' || $ruta === '/index.php') && !isset($_GET['rest_route'])) {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-cache');
     header('X-LiteSpeed-Cache-Control: no-cache');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests");
     readfile(__DIR__ . '/index.html');
     exit;
 }

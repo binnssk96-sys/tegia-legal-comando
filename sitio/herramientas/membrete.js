@@ -19,7 +19,8 @@ const FIRMA = arg('firma');
 const SALIDA = arg('salida');
 const CEDULA = arg('cedula');
 const PUBLICA = process.argv.includes('--publica');
-if (!FIRMA || !SALIDA) { console.error('Faltan --firma y --salida'); process.exit(1); }
+const PRINCIPAL = require.main === module;   // también se puede usar como módulo (encabezado y pie del membrete)
+if (PRINCIPAL && (!FIRMA || !SALIDA)) { console.error('Faltan --firma y --salida'); process.exit(1); }
 
 // Paleta del manual de marca: negro y gris predominan; verde solo en acentos.
 const C = { tinta: '111312', carbon: '3D4543', verde: '2A5C44', gris: '6F7673', linea: 'DFE6E2', suave: 'F2F5F3' };
@@ -30,7 +31,7 @@ const leer = (p) => fs.readFileSync(p);
 const LOGO = leer(path.join(RAIZ, 'sitio/marca/logo-tegia-2000.png'));      // 2000 x 307
 // Pie del membrete original del usuario (correo, barra con la web y caballo), recortado de su JPEG en tono salvia.
 const PIE = leer(path.join(RAIZ, 'sitio/marca/pie-membrete-salvia.png')); // 923 x 337
-const IMG_FIRMA = leer(FIRMA);                                                // 310 x 166
+const IMG_FIRMA = FIRMA ? leer(FIRMA) : null;                                                // 310 x 166
 // Barra verde de 1 px que se estira como filete vertical en el borde izquierdo de la página.
 const VERDE_PX = leer(path.join(RAIZ, 'sitio/marca/verde-marca-1px.png'));     // 1 x 1, #2A5C44
 
@@ -213,7 +214,9 @@ function politica() {
   return documento(hijos);
 }
 
-(async () => {
+module.exports = { encabezado, pie, estilos, numeracion, pagina, runs, C, FUENTE, ANCHO };
+
+if (PRINCIPAL) (async () => {
   fs.mkdirSync(SALIDA, { recursive: true });
   for (const [doc, nombre] of [[membrete, 'Membrete-Tegia-Legal.docx'], [politica(), PUBLICA ? 'Politica-tratamiento-datos-Tegia-Legal-publica.docx' : 'Politica-tratamiento-datos-Tegia-Legal.docx']]) {
     fs.writeFileSync(path.join(SALIDA, nombre), await Packer.toBuffer(doc));

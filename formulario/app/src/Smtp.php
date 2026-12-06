@@ -19,6 +19,9 @@ final class Smtp
     /** @var callable():array{0:callable(string):void,1:callable():string,2:callable():void} */
     private $abrir;
 
+    /** Motivo del último fallo (respuesta del servidor, sin claves), para diagnóstico. */
+    public ?string $ultimoError = null;
+
     /**
      * @param array{smtp_servidor:string,smtp_puerto:int,smtp_usuario:string,smtp_clave:string} $cfg
      * @param null|callable():array{0:callable(string):void,1:callable():string,2:callable():void} $abrir
@@ -97,7 +100,12 @@ final class Smtp
                 return [0, 'direccion_invalida'];
             }
         }
-        [$escribir, $leer, $cerrar] = ($this->abrir)();
+        try {
+            [$escribir, $leer, $cerrar] = ($this->abrir)();
+        } catch (\Throwable $e) {
+            $this->ultimoError = $e->getMessage();
+            return [0, $e->getMessage()];
+        }
         try {
             $paso = function (?string $orden, int $espera) use ($escribir, $leer): void {
                 if ($orden !== null) {
@@ -122,6 +130,7 @@ final class Smtp
             $escribir("QUIT\r\n");
             return [202, ''];
         } catch (\Throwable $e) {
+            $this->ultimoError = $e->getMessage();
             return [0, $e->getMessage()];
         } finally {
             $cerrar();

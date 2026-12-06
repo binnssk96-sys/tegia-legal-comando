@@ -123,6 +123,23 @@ final class Correo
             'secuencia-' . $d['paso'], $cabecerasBaja, true);
     }
 
+    /** Enlace de un solo uso para crear el acceso al panel privado. No es comercial. */
+    public function enlacePanel(string $para, string $nombre, string $enlace, string $vence): bool
+    {
+        $n = self::primerNombre($nombre);
+        $texto = "Hola {$n}:\n\nEste es tu enlace para crear el acceso al panel privado de Tegia Legal (contraseña + código de tu app de autenticación):\n\n{$enlace}\n\n"
+            . "Funciona una sola vez y vence el {$vence} (hora de Colombia). No lo reenvíes: quien lo abra primero crea el acceso.\n\n"
+            . "Si no lo pediste, ignora este correo.\n\nEquipo Tegia Legal\n\n" . $this->pieTexto('Correo interno de Tegia Legal. No es comercial.');
+        $html = $this->html(
+            '<p style="margin:0 0 14px">Este es tu enlace para crear el acceso al panel privado de Tegia Legal: una contraseña y un código de tu app de autenticación.</p>'
+            . '<p style="margin:8px 0 10px"><a href="' . self::e($enlace) . '" style="display:inline-block;background:#2a5c44;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">Configurar mi acceso</a></p>'
+            . '<p style="margin:0 0 14px">Funciona una sola vez y vence el ' . self::e($vence) . ' (hora de Colombia). No lo reenvíes: quien lo abra primero crea el acceso.</p>'
+            . '<p style="margin:0 0 14px">Si no lo pediste, ignora este correo.</p>',
+            'Correo interno de Tegia Legal. No es comercial.', null, 'PANEL PRIVADO', "Hola {$n}, configura tu acceso"
+        );
+        return $this->enviar($para, $nombre, 'Configura tu acceso al panel — Tegia Legal', $texto, $html, $this->cfg['responder_a'], 'panel-configuracion');
+    }
+
     /** @param array<string,string> $cabeceras */
     private function enviar(string $para, string $paraNombre, string $asunto, string $texto, string $html, string $responderA, string $categoria,
         array $cabeceras = [], bool $medir = false): bool

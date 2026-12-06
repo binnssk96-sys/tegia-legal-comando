@@ -61,10 +61,18 @@ function baja(): Baja
     return new Baja($cfg['secreto_ip'], $cfg['url_baja'] ?? 'https://www.tegialegal.com/formulario/baja.php');
 }
 
+/** Correo con el transporte configurado: 'smtp' (Hostinger, por defecto desde 06/12/2026) o 'sendgrid'. */
+function correo(): Correo
+{
+    $cfg = configuracion();
+    $transporte = ($cfg['envio'] ?? 'sendgrid') === 'smtp' ? (new Smtp($cfg))->transporte() : null;
+    return new Correo($cfg, $transporte);
+}
+
 function secuencia(): Secuencia
 {
     $cfg = configuracion();
-    return new Secuencia(repositorio(), new Correo($cfg), baja(), $cfg, null, __NAMESPACE__ . '\\registrar');
+    return new Secuencia(repositorio(), correo(), baja(), $cfg, null, __NAMESPACE__ . '\\registrar');
 }
 
 function formulario(): Formulario
@@ -73,7 +81,7 @@ function formulario(): Formulario
     $f = new Formulario(
         $cfg,
         repositorio(),
-        new Correo($cfg),
+        correo(),
         new Cifrado($cfg['clave_cifrado']),
         null,
         null,

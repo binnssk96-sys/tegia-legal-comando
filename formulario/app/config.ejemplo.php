@@ -14,11 +14,19 @@ return [
     // Secreto para el HMAC de la IP en el límite de envíos: bin2hex(random_bytes(32)).
     'secreto_ip'    => '',
 
-    // Clave de SendGrid RESTRINGIDA solo a "Mail Send".
+    // Envío: 'smtp' (correo de Hostinger, desde 06/12/2026) o 'sendgrid'.
+    'envio'         => 'smtp',
+    'smtp_servidor' => 'smtp.hostinger.com',
+    'smtp_puerto'   => 465,
+    // Buzón SOLO para envíos (no se lee): si alguien entra al servidor no ve la bandeja de info@.
+    'smtp_usuario'  => 'notificaciones@tegialegal.com',
+    'smtp_clave'    => '',
+    // Solo si envio = 'sendgrid': clave RESTRINGIDA a "Mail Send".
     'sendgrid_clave'   => '',
-    'remitente'        => 'info@tegialegal.com',
+    'remitente_envio'  => 'notificaciones@tegialegal.com', // From real (debe ser el buzón autenticado)
+    'remitente'        => 'info@tegialegal.com',           // dirección que muestra el pie
     'remitente_nombre' => 'Tegia Legal',
-    'responder_a'      => 'mariaramirez@tegialegal.com',
+    'responder_a'      => 'info@tegialegal.com',
     'aviso_para'       => 'mariaramirez@tegialegal.com',
 
     'url_confirmar' => 'https://www.tegialegal.com/formulario/confirmar.php',

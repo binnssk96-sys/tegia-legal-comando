@@ -129,7 +129,8 @@ final class Correo
     {
         $cuerpo = [
             'personalizations' => [['to' => [['email' => $para, 'name' => $paraNombre]]]],
-            'from' => ['email' => $this->cfg['remitente'], 'name' => $this->cfg['remitente_nombre']],
+            // Remitente técnico (buzón solo para envíos); el pie sigue mostrando 'remitente' (info@) y las respuestas van a responder_a.
+            'from' => ['email' => $this->cfg['remitente_envio'] ?? $this->cfg['remitente'], 'name' => $this->cfg['remitente_nombre']],
             'reply_to' => ['email' => $responderA],
             'subject' => $asunto,
             'content' => [['type' => 'text/plain', 'value' => $texto], ['type' => 'text/html', 'value' => $html]],

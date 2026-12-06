@@ -33,6 +33,8 @@ if SALIDA.exists():
     shutil.rmtree(SALIDA)
 (SALIDA / "assets/img").mkdir(parents=True)
 (SALIDA / "assets/js").mkdir(parents=True)
+# Imágenes de los correos (plantilla de SendGrid y firma de Gmail): se sirven en /assets/img/correo/
+shutil.copytree(RAIZ / "sitio/marca/correo", SALIDA / "assets/img/correo")
 
 nombres = {}
 def a_archivo(m):

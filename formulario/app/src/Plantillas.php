@@ -18,12 +18,17 @@ final class Plantillas
         'oferta'          => ['comercial' => true,  'espera' => 'P14D', 'horario' => true],
     ];
 
-    /** @return array{asunto:string,parrafos:list<string>,boton:?array{0:string,1:string},boton2:?array{0:string,1:string}} */
+    /**
+     * El primer párrafo es el saludo: va en la versión de texto plano; en HTML lo reemplaza el título.
+     * @return array{etiqueta:string,titulo:string,asunto:string,parrafos:list<string>,boton:?array{0:string,1:string},boton2:?array{0:string,1:string}}
+     */
     public static function paso(string $paso, string $nombre): array
     {
         $n = $nombre;
         return match ($paso) {
             'bienvenida' => [
+                'etiqueta' => 'BIENVENIDA',
+                'titulo' => "Hola {$n}, ya haces parte de Tegia Legal",
                 'asunto' => 'Bienvenida a Tegia Legal',
                 'parrafos' => [
                     "Hola {$n}:",
@@ -35,6 +40,8 @@ final class Plantillas
                 'boton2' => null,
             ],
             'guia' => [
+                'etiqueta' => 'GUÍA PRÁCTICA',
+                'titulo' => "{$n}, 5 puntos que tu empresa debe revisar por la Reforma Laboral",
                 'asunto' => 'Guía práctica: 5 puntos que tu empresa debe revisar por la Reforma Laboral',
                 'parrafos' => [
                     "Hola {$n}:",
@@ -50,6 +57,8 @@ final class Plantillas
                 'boton2' => null,
             ],
             'como_trabajamos' => [
+                'etiqueta' => 'CÓMO TRABAJAMOS',
+                'titulo' => "{$n}, un acompañamiento a la medida de tu empresa",
                 'asunto' => 'Así trabajamos en Tegia Legal',
                 'parrafos' => [
                     "Hola {$n}:",
@@ -64,6 +73,8 @@ final class Plantillas
                 'boton2' => null,
             ],
             'oferta' => [
+                'etiqueta' => 'DIAGNÓSTICO SIN COSTO',
+                'titulo' => "{$n}, cuéntanos qué te preocupa de tu empresa",
                 'asunto' => 'Tu primer diagnóstico jurídico es sin costo',
                 'parrafos' => [
                     "Hola {$n}:",

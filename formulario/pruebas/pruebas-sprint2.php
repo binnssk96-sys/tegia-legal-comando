@@ -116,6 +116,11 @@ ok($m['tracking_settings']['open_tracking']['enable'] === true && $m['tracking_s
 ok(str_contains($m['content'][1]['value'], 'clicktracking="off" href="https://www.tegialegal.com/formulario/baja.php?c=' . $c . '&amp;f='), 'el enlace de baja no se rastrea ni se reescribe');
 ok(str_contains($m['content'][0]['value'], 'Darte de baja: https://www.tegialegal.com/formulario/baja.php?c=' . $c), 'el texto plano también trae la baja');
 ok(str_contains($m['content'][1]['value'], 'Envigado, Antioquia, Colombia'), 'pie con la ubicación de la firma');
+$h = $m['content'][1]['value'];
+ok(str_contains($h, '>BIENVENIDA</p>') && preg_match('/<h1[^>]*>Hola \S+, ya haces parte de Tegia Legal<\/h1>/u', $h) === 1, 'diseño aprobado: etiqueta y título con el nombre');
+ok(!preg_match('/<p[^>]*>Hola [^<]*:<\/p>/u', $h) && str_contains($m['content'][0]['value'], 'Hola '), 'en HTML el título reemplaza el saludo; el texto plano lo conserva');
+ok(str_contains($h, '/assets/img/correo/logo-tegia-legal.png') && str_contains($h, 'WWW.TEGIALEGAL.COM'), 'logo arriba y barra con la web abajo');
+ok(!str_contains($h, 'Responsable del tratamiento'), 'pie aprobado: sin la línea de responsable');
 ok(!str_contains($m['content'][1]['value'], 'nunca más de una vez por semana'), 'no usa la frase que el usuario pidió quitar');
 
 $reloj['t'] = bogota('2026-12-02 07:05');

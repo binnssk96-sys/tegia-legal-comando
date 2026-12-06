@@ -108,16 +108,17 @@ final class Correo
     {
         $p = Plantillas::paso($d['paso'], self::primerNombre($d['nombre']));
         $boton = static fn(?array $b, bool $claro = false): string => $b === null ? '' :
-            '<p><a href="' . self::e($b[1]) . '" style="display:inline-block;background:' . ($claro ? '#ffffff;color:#2a5c44;border:1.5px solid #2a5c44' : '#2a5c44;color:#ffffff')
+            '<p style="margin:8px 0 10px"><a href="' . self::e($b[1]) . '" style="display:inline-block;background:' . ($claro ? '#ffffff;color:#2a5c44;border:1.5px solid #2a5c44' : '#2a5c44;color:#ffffff')
             . ';text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">' . self::e($b[0]) . '</a></p>';
-        $html = implode('', array_map(static fn(string $x): string => '<p>' . self::e($x) . '</p>', $p['parrafos']))
-            . $boton($p['boton']) . $boton($p['boton2'], true) . '<p>Equipo Tegia Legal</p>';
+        // En HTML el título reemplaza al saludo (primer párrafo); el texto plano conserva el saludo.
+        $html = implode('', array_map(static fn(string $x): string => '<p style="margin:0 0 14px">' . self::e($x) . '</p>', array_slice($p['parrafos'], 1)))
+            . $boton($p['boton']) . $boton($p['boton2'], true) . '<p style="margin:22px 0 0;color:#111312"><strong>Equipo Tegia Legal</strong></p>';
         $texto = implode("\n\n", $p['parrafos'])
             . ($p['boton'] ? "\n\n{$p['boton'][0]}: {$p['boton'][1]}" : '')
             . ($p['boton2'] ? "\n{$p['boton2'][0]}: {$p['boton2'][1]}" : '') . "\n\nEquipo Tegia Legal\n\n";
         $motivo = 'Recibes este correo porque te suscribiste en tegialegal.com y confirmaste tu correo.';
         $texto .= $this->pieTexto($motivo) . "Darte de baja: {$enlaceBaja}\n";
-        $html = $this->html($html, $motivo, $enlaceBaja);
+        $html = $this->html($html, $motivo, $enlaceBaja, $p['etiqueta'], $p['titulo']);
         return $this->enviar($d['correo'], $d['nombre'], $p['asunto'], $texto, $html, $this->cfg['responder_a'],
             'secuencia-' . $d['paso'], $cabecerasBaja, true);
     }
@@ -170,20 +171,40 @@ final class Correo
 
     private function pieTexto(string $motivo): string
     {
-        return "—\nTegia Legal · {$this->cfg['remitente']} · {$this->cfg['telefono']}\n"
-            . "Responsable del tratamiento: María Camila Ramírez Gómez. Política de tratamiento de datos: {$this->cfg['url_politica']}\n{$motivo}\n";
+        return "—\nTegia Legal · {$this->cfg['remitente']} · {$this->cfg['telefono']} · Envigado, Antioquia, Colombia\n"
+            . "Política de tratamiento de datos: {$this->cfg['url_politica']}\n{$motivo}\n";
     }
 
-    private function html(string $contenido, string $motivo, ?string $enlaceBaja = null): string
+    /**
+     * Plantilla común (diseño aprobado el 06/12/2026): barra verde, logo, etiqueta y título opcionales,
+     * contenido, barra salvia con la web y el caballo, y pie. Hecha con tablas y estilos en línea para
+     * que se vea igual en Gmail, Outlook y Apple Mail; se lee completa aunque no carguen las imágenes.
+     */
+    private function html(string $contenido, string $motivo, ?string $enlaceBaja = null, ?string $etiqueta = null, ?string $titulo = null): string
     {
+        $img = rtrim($this->cfg['url_imagenes'] ?? 'https://www.tegialegal.com/assets/img/correo', '/');
         // clicktracking="off": SendGrid no reescribe el enlace de baja (debe funcionar siempre y sin rastreo).
-        $baja = $enlaceBaja === null ? '' : '<br><a clicktracking="off" href="' . self::e($enlaceBaja) . '" style="color:#2a5c44">Darme de baja</a>';
-        return '<!doctype html><html lang="es"><body style="margin:0;padding:24px;background:#ffffff;font-family:Montserrat,Arial,sans-serif;color:#11150f;font-size:15px;line-height:1.55">'
-            . '<div style="max-width:560px;margin:0 auto">' . $contenido
-            . '<hr style="border:0;border-top:1px solid #e5ece8;margin:24px 0">'
-            . '<p style="font-size:12px;color:#919191">Tegia Legal · ' . self::e($this->cfg['remitente']) . ' · ' . self::e($this->cfg['telefono']) . ' · Envigado, Antioquia, Colombia<br>'
-            . 'Responsable del tratamiento: María Camila Ramírez Gómez. <a href="' . self::e($this->cfg['url_politica']) . '" style="color:#2a5c44">Política de tratamiento de datos</a><br>'
-            . self::e($motivo) . $baja . '</p></div></body></html>';
+        $baja = $enlaceBaja === null ? '' : ' <a clicktracking="off" href="' . self::e($enlaceBaja) . '" style="color:#2a5c44">Darme de baja</a>';
+        $cabeza = ($etiqueta !== null ? '<p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;font-weight:700;color:#2a5c44">' . self::e($etiqueta) . '</p>' : '')
+            . ($titulo !== null ? '<h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:700;color:#111312">' . self::e($titulo) . '</h1>' : '');
+        return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+            . '<body style="margin:0;padding:0;background:#f2f5f3">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5f3"><tr><td align="center" style="padding:28px 12px">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;font-family:Montserrat,Arial,sans-serif;color:#111312">'
+            . '<tr><td style="height:6px;background:#2a5c44;border-radius:14px 14px 0 0;font-size:0;line-height:0">&nbsp;</td></tr>'
+            . '<tr><td style="padding:26px 32px 18px"><img src="' . $img . '/logo-tegia-legal.png" width="190" alt="Tegia Legal" style="display:block;width:190px;height:auto;border:0;font-size:18px;letter-spacing:4px;color:#111312"></td></tr>'
+            . '<tr><td style="padding:0 32px"><div style="border-top:1px solid #dfe6e2;font-size:0;line-height:0">&nbsp;</div></td></tr>'
+            . '<tr><td style="padding:26px 32px 8px;font-size:15px;line-height:1.6;color:#3d4543">' . $cabeza . $contenido . '</td></tr>'
+            . '<tr><td style="padding:22px 32px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+            . '<td style="background:#b3c6be;border-radius:8px 0 0 8px;padding:10px 16px;font-size:12px;letter-spacing:3px;font-weight:700;color:#ffffff">'
+            . '<a href="https://www.tegialegal.com/" style="color:#ffffff;text-decoration:none">WWW.TEGIALEGAL.COM</a></td>'
+            . '<td width="44" align="center" style="background:#b3c6be;border-radius:0 8px 8px 0;padding:4px 0"><img src="' . $img . '/caballo-blanco.png" width="13" alt="" style="display:block;width:13px;height:auto;border:0"></td>'
+            . '</tr></table></td></tr>'
+            . '<tr><td style="padding:16px 32px 28px;font-size:11.5px;line-height:1.6;color:#6f7673">'
+            . 'Tegia Legal · ' . self::e($this->cfg['remitente']) . ' · ' . self::e($this->cfg['telefono']) . ' · Envigado, Antioquia, Colombia<br>'
+            . '<a href="' . self::e($this->cfg['url_politica']) . '" style="color:#2a5c44">Política de tratamiento de datos</a><br>'
+            . self::e($motivo) . $baja
+            . '</td></tr></table></td></tr></table></body></html>';
     }
 
     /**

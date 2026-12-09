@@ -23,16 +23,18 @@ final class Panel
     private $reloj;
 
     public function __construct(private PanelDatos $datos, private Cifrado $cifrado, private array $cfg, ?callable $reloj = null,
-        private ?CentroDatos $centroDatos = null, private ?Correo $correo = null)
+        private ?CentroDatos $centroDatos = null, private ?Correo $correo = null,
+        private ?ProspeccionDatos $prospeccionDatos = null, private ?ProspeccionEnvio $prospeccionEnvio = null, private mixed $alSuscribir = null)
     {
         $this->reloj = $reloj ?? static fn(): DateTimeImmutable => new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
 
     /**
      * @param array<string,mixed> $get @param array<string,mixed> $post @param array<string,mixed> $s sesión (por referencia)
+     * @param array<string,array{contenido?:string}> $archivos archivos subidos, ya leídos
      * @return array{codigo:int,html:string,redirigir:?string,regenerar:bool}
      */
-    public function atender(array $get, array $post, array &$s, string $ip, string $metodo): array
+    public function atender(array $get, array $post, array &$s, string $ip, string $metodo, array $archivos = []): array
     {
         $ahora = ($this->reloj)();
         $ipH = hash_hmac('sha256', $ip, (string) $this->cfg['secreto_ip']);
@@ -69,6 +71,9 @@ final class Panel
         }
         $centro = $this->centroDatos === null ? null : new Centro($this->centroDatos, $this->cifrado, $this->cfg, $this->correo, $ahora,
             fn(string $a, ?string $o) => $this->datos->registrar($uid, $a, $o, $ipH, self::f($ahora)));
+        $prosp = $this->centroDatos === null || $this->prospeccionDatos === null || $this->prospeccionEnvio === null ? null
+            : new Prospeccion($this->prospeccionDatos, $this->prospeccionEnvio, $this->centroDatos, $this->cifrado, $this->cfg, $ahora,
+                fn(string $a, ?string $o) => $this->datos->registrar($uid, $a, $o, $ipH, self::f($ahora)), is_callable($this->alSuscribir) ? $this->alSuscribir : null);
         $verConsultas = Permisos::tiene($usuario, 'consultas');
         $sinAcceso = fn(): array => $this->pagina(403, 'Sin acceso', '<p>No tienes permiso para ver esto. Si lo necesitas, pídeselo a la administradora.</p>', $usuario, $s);
 
@@ -84,7 +89,7 @@ final class Panel
                 }
                 return $acc === 'guardar' ? $this->guardar($post, $s, $uid, $ipH, $ahora) : $this->clienteDesdeConsulta($post, $s, $usuario, $centro, $ahora);
             }
-            $r = $centro?->accion($acc, $post, $usuario, (string) $s['csrf']);
+            $r = $prosp?->accion($acc, $post, $usuario, (string) $s['csrf'], $archivos) ?? $centro?->accion($acc, $post, $usuario, (string) $s['csrf']);
             if ($r === null) {
                 return $this->pagina(400, 'Acción no válida', '<p>Acción no reconocida.</p>', $usuario, $s);
             }
@@ -107,9 +112,12 @@ final class Panel
         if ($vista === 'suscriptores') {
             return $this->suscriptores($s, $usuario);
         }
-        $r = $centro?->vista($vista, $get, $usuario, (string) $s['csrf']);
+        $r = $prosp?->vista($vista, $get, $usuario, (string) $s['csrf']) ?? $centro?->vista($vista, $get, $usuario, (string) $s['csrf']);
         if ($r === null) {
             return $this->pagina(404, 'No encontrado', '<p>Esa página no existe. <a href="./">Ir al inicio</a></p>', $usuario, $s);
+        }
+        if ($vista === 'inicio' && $prosp !== null) {
+            $r['cuerpo'] .= $prosp->bloqueInicio($usuario);
         }
         return $this->pagina($r['codigo'], $r['titulo'], $r['cuerpo'], $usuario, $s);
     }
@@ -420,10 +428,15 @@ final class Panel
             'portal_cobros' => 'Cambió si el portal muestra cobros', 'aviso_portal' => 'Avisó al cliente de una novedad',
             'portal_ingreso' => 'Portal: un cliente entró', 'portal_salida' => 'Portal: un cliente salió', 'portal_fallido' => 'Portal: intento fallido',
             'portal_codigo_enviado' => 'Portal: se envió un código de ingreso', 'portal_codigo_fallido' => 'Portal: código equivocado', 'portal_bloqueado' => 'Portal: ingreso bloqueado por intentos',
-            'portal_clave' => 'Portal: un cliente creó su contraseña', 'portal_recuperar' => 'Portal: un cliente pidió cambiar su contraseña', 'portal_ver_caso' => 'Portal: un cliente vio su caso'];
+            'portal_clave' => 'Portal: un cliente creó su contraseña', 'portal_recuperar' => 'Portal: un cliente pidió cambiar su contraseña', 'portal_ver_caso' => 'Portal: un cliente vio su caso',
+            'ver_prospecto' => 'Vio un prospecto', 'importar_prospectos' => 'Importó una base de prospectos', 'crear_prospecto' => 'Agregó un prospecto', 'cambio_prospecto' => 'Cambió un prospecto',
+            'respuesta_prospecto' => 'Registró una respuesta o contacto', 'suscribir_prospecto' => 'Suscribió a un prospecto con su respuesta', 'prospecto_cliente' => 'Convirtió un prospecto en cliente',
+            'preparar_tanda' => 'Preparó una tanda de prospección', 'aprobar_tanda' => 'Aprobó una tanda de prospección', 'cancelar_tanda' => 'Canceló una tanda de prospección',
+            'envio_manual' => 'Marcó un correo de prospección como enviado', 'cambio_plantilla' => 'Cambió una plantilla de prospección', 'aprobar_plantilla' => 'Aprobó una plantilla de prospección',
+            'ver_historial' => 'Consultó el historial de un correo'];
         $filas = '';
         foreach ($this->datos->actividad() as $a) {
-            $obj = $a['objeto'] && preg_match('/^(consulta|cliente|caso|cobro|usuario|portal):(\d+)/', (string) $a['objeto'], $mm) ? '#' . $mm[2] : '';
+            $obj = $a['objeto'] && preg_match('/^(consulta|cliente|caso|cobro|usuario|portal|prospecto|plantilla):(\d+)/', (string) $a['objeto'], $mm) ? '#' . $mm[2] : '';
             $filas .= '<tr><td class="fecha">' . self::e(self::local($a['creado_en'])) . '</td><td>' . self::e($nombres[$a['accion']] ?? $a['accion']) . ' ' . self::e($obj) . '</td><td>' . self::e((string) ($a['nombre'] ?? '—')) . '</td></tr>';
         }
         $cuerpo = '<p class="lead">Últimos 100 movimientos del panel. Las direcciones IP se guardan cifradas.</p>'
@@ -440,6 +453,9 @@ final class Panel
             $items = $this->centroDatos !== null ? ['./' => 'Inicio', '?vista=clientes' => 'Clientes', '?vista=pendientes' => 'Pendientes'] : [];
             if ($this->centroDatos !== null && Permisos::tiene($usuario, 'facturacion')) {
                 $items['?vista=cobros'] = 'Facturación';
+            }
+            if ($this->prospeccionDatos !== null && Permisos::tiene($usuario, 'prospeccion')) {
+                $items['?vista=prospeccion'] = 'Prospección';
             }
             if (Permisos::tiene($usuario, 'consultas')) {
                 $items['?vista=consultas'] = 'Consultas';
@@ -459,7 +475,7 @@ final class Panel
         }
         $html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title>'
-            . '<link rel="stylesheet" href="panel.css?v=20261209b"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head><body>'
+            . '<link rel="stylesheet" href="panel.css?v=20261209c"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head><body>'
             . '<header class="barra"><span class="marca">TEGIA LEGAL <small>Panel</small></span>'
             . ($usuario ? '<span class="quien">' . self::e($usuario['nombre']) . '</span>' : '') . $nav . '</header>'
             . '<main><h1>' . self::e($titulo) . '</h1>' . $cuerpo . '</main>'

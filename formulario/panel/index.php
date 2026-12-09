@@ -4,8 +4,8 @@ declare(strict_types=1);
 // public_html/panel/index.php — panel privado de Tegia Legal. Toda la lógica está en formulario-app/src/Panel.php.
 require __DIR__ . '/../../formulario-app/bootstrap.php';
 
-use function Tegia\Formulario\{configuracion, correo, pdo, registrar};
-use Tegia\Formulario\{CentroDatos, Cifrado, Panel, PanelDatos};
+use function Tegia\Formulario\{configuracion, correo, pdo, prospeccionEnvio, registrar, secuencia};
+use Tegia\Formulario\{CentroDatos, Cifrado, Panel, PanelDatos, ProspeccionDatos};
 
 header('Cache-Control: no-store, private');
 header('X-LiteSpeed-Cache-Control: no-cache');
@@ -25,8 +25,22 @@ session_start();
 
 try {
     $cfg = configuracion();
-    $panel = new Panel(new PanelDatos(pdo()), new Cifrado($cfg['clave_cifrado']), $cfg, null, new CentroDatos(pdo()), correo());
-    $r = $panel->atender($_GET, $_POST, $_SESSION, (string) ($_SERVER['REMOTE_ADDR'] ?? ''), (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    // Al suscribir a un prospecto que respondió que sí: se programa la secuencia (sale solo si secuencia_activa = true).
+    $alSuscribir = static function (int $contacto): void {
+        $s = secuencia();
+        $s->programar($contacto);
+        $s->procesar($contacto);
+    };
+    $panel = new Panel(new PanelDatos(pdo()), new Cifrado($cfg['clave_cifrado']), $cfg, null, new CentroDatos(pdo()), correo(),
+        new ProspeccionDatos(pdo()), prospeccionEnvio(), $alSuscribir);
+    // Archivos: solo subidas reales de PHP, hasta 10 MB; a Panel llega el contenido, no la ruta.
+    $archivos = [];
+    foreach ($_FILES as $k => $f) {
+        if (is_string($k) && is_array($f) && ($f['error'] ?? 1) === UPLOAD_ERR_OK && (int) ($f['size'] ?? 0) <= 10 * 1024 * 1024 && is_uploaded_file((string) $f['tmp_name'])) {
+            $archivos[$k] = ['contenido' => (string) file_get_contents((string) $f['tmp_name'])];
+        }
+    }
+    $r = $panel->atender($_GET, $_POST, $_SESSION, (string) ($_SERVER['REMOTE_ADDR'] ?? ''), (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $archivos);
 } catch (\Throwable $e) {
     registrar('panel_error', ['clase' => $e::class]);
     $r = ['codigo' => 500, 'redirigir' => null, 'regenerar' => false,

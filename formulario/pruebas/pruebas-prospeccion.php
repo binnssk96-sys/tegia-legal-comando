@@ -1,0 +1,321 @@
+<?php
+declare(strict_types=1);
+
+// Pruebas de la prospección (fase 3): php formulario/pruebas/pruebas-prospeccion.php
+// SQLite en memoria y transporte simulado: no se envía nada real.
+
+namespace Tegia\Formulario;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+
+spl_autoload_register(static function (string $c): void {
+    $f = __DIR__ . '/../app/src/' . substr($c, strlen(__NAMESPACE__) + 1) . '.php';
+    if (str_starts_with($c, __NAMESPACE__ . '\\') && is_file($f)) require $f;
+});
+require __DIR__ . '/esquema-prueba.php';
+
+$fallas = 0; $total = 0;
+function ok(bool $c, string $n): void { global $fallas, $total; $total++; if (!$c) { $fallas++; echo "  FALLA  {$n}\n"; } else { echo "  ok     {$n}\n"; } }
+function utc(string $s): DateTimeImmutable { return new DateTimeImmutable($s, new DateTimeZone('UTC')); }
+function col(string $local): DateTimeImmutable { return (new DateTimeImmutable($local, new DateTimeZone('America/Bogota')))->setTimezone(new DateTimeZone('UTC')); }
+
+$db = bd();
+$cif = new Cifrado(Cifrado::nuevaClave());
+$reloj = new \ArrayObject(['t' => col('2026-12-10 10:00')]);   // jueves
+$reloj_f = static fn() => $reloj['t'];
+$cfg = ['remitente' => 'info@tegialegal.com', 'remitente_envio' => 'info@tegialegal.com', 'remitente_nombre' => 'Tegia Legal', 'responder_a' => 'info@tegialegal.com',
+    'url_politica' => 'https://www.tegialegal.com/politica-de-tratamiento-de-datos', 'telefono' => '+57 304 683 0354', 'secreto_ip' => str_repeat('s', 64),
+    'url_panel' => 'https://www.tegialegal.com/panel/'];
+$correoSitio = new \ArrayObject();
+$correo = new Correo($cfg, static function (string $u, array $c, string $b) use ($correoSitio): array { $correoSitio[] = $b; return [202, '']; });
+$salidos = new \ArrayObject();
+$transporte = static function (string $u, array $c, string $b) use ($salidos): array { $salidos[] = json_decode($b, true); return [202, '']; };
+$pd = new ProspeccionDatos($db);
+$cfgAuto = $cfg + ['prospeccion_activa' => true];
+$envioManual = new ProspeccionEnvio($pd, $cif, $cfg, null, $reloj_f);
+$envioApagado = new ProspeccionEnvio($pd, $cif, $cfg, $transporte, $reloj_f);            // con clave pero sin encender
+$envioAuto = new ProspeccionEnvio($pd, $cif, $cfgAuto, $transporte, $reloj_f);
+$suscritos = new \ArrayObject();
+$alSuscribir = static function (int $c) use ($suscritos): void { $suscritos[] = $c; };
+$panel = new Panel(new PanelDatos($db), $cif, $cfg, $reloj_f, new CentroDatos($db), $correo, $pd, $envioManual, $alSuscribir);
+$panelAuto = new Panel(new PanelDatos($db), $cif, $cfgAuto, $reloj_f, new CentroDatos($db), $correo, $pd, $envioAuto, $alSuscribir);
+
+$secA = Totp::nuevoSecreto();
+(new PanelDatos($db))->crearUsuario('mariaramirez@tegialegal.com', 'María Camila Ramírez Gómez', password_hash('clave de la cuenta madre', PASSWORD_DEFAULT), $cif->cifrar($secA), '2026-12-09 00:00:00');
+$secB = Totp::nuevoSecreto();
+$db->prepare("INSERT INTO usuarios_panel (correo, nombre, clave_hash, totp_cifrado, creado_en, rol, permisos) VALUES ('sofia@tegialegal.com', 'Sofía Díaz', ?, ?, '2026-12-09', 'equipo', 'prospeccion')")
+    ->execute([password_hash('clave de sofia 2026', PASSWORD_DEFAULT), $cif->cifrar($secB)]);
+$secC = Totp::nuevoSecreto();
+$db->prepare("INSERT INTO usuarios_panel (correo, nombre, clave_hash, totp_cifrado, creado_en, rol, permisos) VALUES ('juan@tegialegal.com', 'Juan Ruiz', ?, ?, '2026-12-09', 'equipo', 'consultas')")
+    ->execute([password_hash('clave de juan 2026!', PASSWORD_DEFAULT), $cif->cifrar($secC)]);
+$entrar = static function (string $c, string $k, string $sec) use ($panel, $reloj): array {
+    $s = [];
+    $panel->atender([], [], $s, '9.9.9.9', 'GET');
+    $panel->atender([], ['csrf' => $s['csrf'], 'accion' => 'entrar', 'correo' => $c, 'clave' => $k, 'codigo' => Totp::codigo($sec, Totp::paso($reloj['t']->getTimestamp()))], $s, '9.9.9.9', 'POST');
+    return $s;
+};
+$post = static fn(array &$s, array $d, array $arch = [], ?Panel $p = null): array => ($p ?? $panel)->atender([], $d + ['csrf' => $s['csrf']], $s, '9.9.9.9', 'POST', $arch);
+$get = static fn(array &$s, array $q, ?Panel $p = null): array => ($p ?? $panel)->atender($q, [], $s, '9.9.9.9', 'GET');
+$sesiones = static function () use ($entrar, $secA, $secB, $secC): array {
+    return [$entrar('mariaramirez@tegialegal.com', 'clave de la cuenta madre', $secA), $entrar('sofia@tegialegal.com', 'clave de sofia 2026', $secB), $entrar('juan@tegialegal.com', 'clave de juan 2026!', $secC)];
+};
+[$sa, $sb, $sc] = $sesiones();
+
+// Un suscriptor del sitio y alguien que se dio de baja, para cruzarlos con la base.
+$db->exec("INSERT INTO contactos (correo, nombre, telefono, creado_en, actualizado_en) VALUES ('suscrito@delta.com', 'Delta', '', '2026-12-01', '2026-12-01'), ('baja@epsilon.com', 'Epsilon', '', '2026-12-01', '2026-12-01')");
+$db->exec("INSERT INTO autorizaciones (contacto_id, consulta_id, tipo, version_texto, texto, texto_sha256, otorgada_en, ip, navegador, canal, confirmada_en, revocada_en) VALUES
+    (1, 1, 'correos', 'v1', 't', 'h', '2026-12-01', '', '', 'formulario', '2026-12-01', NULL), (2, 2, 'correos', 'v1', 't', 'h', '2026-12-01', '', '', 'formulario', '2026-12-01', '2026-12-03')");
+$db->exec("INSERT INTO envios (contacto_id, paso, comercial, programado_en, estado, enviado_en, creado_en) VALUES (1, 'bienvenida', 0, '2026-12-01 15:00:00', 'enviado', '2026-12-01 15:00:00', '2026-12-01'), (1, 'oferta', 1, '2026-12-15 15:00:00', 'pendiente', NULL, '2026-12-01')");
+
+echo "Lectura del CSV de la Cámara\n";
+$csvLatin = mb_convert_encoding("RAZON SOCIAL;NIT;ORGANIZACION JURIDICA;MUNICIPIO COMERCIAL;TELEFONO COMERCIAL 1;CORREO ELECTRONICO NOTIFICACION JUDICIAL;CORREO ELECTRONICO COMERCIAL;CIIU 1;REPRESENTANTE LEGAL\n"
+    . "Alfa Ingeniería S.A.S.;900111222;SOCIEDAD POR ACCIONES SIMPLIFICADA;ENVIGADO;3001112233;judicial@alfa.com;Gerencia@Alfa.com;F4290;ANA MARÍA DE LA TORRE\n"
+    . "Juan Pérez;71000111;PERSONA NATURAL;ITAGUI;3002223344;;juan@gmail.com;G4711;\n"
+    . "\"Beta; Comercial S.A.S.\";900333444;SOCIEDAD POR ACCIONES SIMPLIFICADA;MEDELLIN;;;contacto@beta.co, ventas@beta.co;M6910;LUIS GÓMEZ\n"
+    . "Gamma Ltda;900555666;LIMITADA;SABANETA;;;no-es-correo;;\n"
+    . "Alfa repetida S.A.S.;900111222;SOCIEDAD POR ACCIONES SIMPLIFICADA;ENVIGADO;;;gerencia@alfa.com;;\n"
+    . "Delta S.A.S.;900777888;SOCIEDAD POR ACCIONES SIMPLIFICADA;ENVIGADO;;;suscrito@delta.com;;\n"
+    . "Epsilon S.A.S.;900999000;SOCIEDAD POR ACCIONES SIMPLIFICADA;ENVIGADO;;;baja@epsilon.com;;\n"
+    . "<script>alert(1)</script> S.A.S.;900000001;SOCIEDAD POR ACCIONES SIMPLIFICADA;ENVIGADO;;;xss@zeta.com;;\n", 'Windows-1252', 'UTF-8');
+$l = Prospeccion::leerCsv($csvLatin);
+ok($l['error'] === null && $l['columnas']['correo'] === 'CORREO ELECTRONICO COMERCIAL' && $l['columnas']['empresa'] === 'RAZON SOCIAL', 'reconoce el correo comercial (no el judicial) y la razón social');
+ok($l['columnas']['contacto'] === 'REPRESENTANTE LEGAL' && $l['columnas']['ciudad'] === 'MUNICIPIO COMERCIAL' && $l['columnas']['sector'] === 'CIIU 1' && $l['columnas']['nit'] === 'NIT', 'reconoce representante, municipio, CIIU y NIT');
+ok($l['omitidos'] === 1 && count($l['filas']) === 7, 'omite personas naturales');
+ok($l['filas'][0]['empresa'] === 'Alfa Ingeniería S.A.S.' && $l['filas'][0]['contacto'] === 'ANA MARÍA DE LA TORRE', 'convierte de Windows-1252 a UTF-8');
+ok($l['filas'][1]['empresa'] === 'Beta; Comercial S.A.S.' && $l['filas'][1]['correo'] === 'contacto@beta.co', 'respeta comillas y toma el primer correo de una celda con dos');
+ok(count(Prospeccion::leerCsv("RAZON SOCIAL,NIT,CORREO\nX,1,x@x.com\n", false)['filas']) === 1, 'detecta coma como separador');
+ok(Prospeccion::leerCsv("NOMBRE;TELEFONO\nX;1\n")['error'] !== null, 'avisa si no hay columna de correo');
+
+echo "Permisos e importación\n";
+ok($get($sc, ['vista' => 'prospeccion'])['codigo'] === 403 && $post($sc, ['accion' => 'prospectos_importar'])['codigo'] === 403, 'sin el permiso de prospección no se ve ni se importa');
+ok(!str_contains($get($sc, ['vista' => 'inicio'])['html'], '?vista=prospeccion') && str_contains($get($sb, ['vista' => 'inicio'])['html'], '?vista=prospeccion'), 'el menú muestra Prospección solo a quien tiene el permiso');
+$r = $post($sb, ['accion' => 'prospectos_importar', 'origen' => 'camara', 'detalle' => 'Cámara de Comercio Aburrá Sur, noviembre 2026', 'solo_sociedades' => '1'], ['archivo' => ['contenido' => $csvLatin]]);
+ok($r['codigo'] === 200 && str_contains($r['html'], 'No se envió nada'), 'importa y dice que no envió nada');
+ok(str_contains($r['html'], '<b>5</b><span>Prospectos nuevos') && str_contains($r['html'], '<b>1</b><span>Ya estaban') && str_contains($r['html'], '<b>1</b><span>Sin correo')
+    && str_contains($r['html'], '<b>1</b><span>Personas naturales') && str_contains($r['html'], '<b>1</b><span>Ya suscritos') && str_contains($r['html'], '<b>1</b><span>Se dieron de baja'), 'cuenta nuevos, repetidos, inválidos, omitidos, suscritos y bajas');
+$alfa = $pd->prospectoPorCorreo('gerencia@alfa.com');
+ok($alfa !== null && $alfa['estado'] === 'nuevo' && $alfa['origen'] === 'camara' && $alfa['origen_detalle'] === 'Cámara de Comercio Aburrá Sur, noviembre 2026' && $alfa['lote'] !== null, 'guarda el origen del dato y la base de la que vino');
+ok($pd->prospectoPorCorreo('baja@epsilon.com')['estado'] === 'no_contactar' && (int) $pd->prospectoPorCorreo('suscrito@delta.com')['contacto_id'] === 1, 'quien se dio de baja queda en no contactar; el suscriptor queda enlazado');
+ok((int) $db->query('SELECT COUNT(*) FROM comunicaciones')->fetchColumn() === 0 && count($salidos) === 0 && count($correoSitio) === 0, 'importar no programa ni envía nada');
+ok($post($sb, ['accion' => 'prospectos_importar', 'origen' => 'camara'], [])['codigo'] === 400, 'sin archivo no importa');
+$r = $get($sb, ['vista' => 'prospectos']);
+ok(str_contains($r['html'], '&lt;script&gt;') && !str_contains($r['html'], '<script>alert'), 'escapa lo que viene en la base');
+$r = $post($sb, ['accion' => 'prospecto_crear', 'empresa' => 'Referida S.A.S.', 'correo' => 'hola@referida.com', 'origen' => 'referido', 'origen_detalle' => 'La refirió un cliente']);
+ok(str_contains((string) $r['redirigir'], 'vista=prospecto&id='), 'agrega un prospecto a mano');
+ok($post($sb, ['accion' => 'prospecto_crear', 'empresa' => 'Otra', 'correo' => 'gerencia@alfa.com'])['codigo'] === 409, 'no deja repetir un correo');
+
+echo "Plantillas\n";
+$r = $get($sb, ['vista' => 'plantillas']);
+ok(str_contains($r['html'], 'Reforma laboral: ¿ya revisaron su Reglamento Interno?') && str_contains($r['html'], 'Buenos días, equipo de Ejemplo S.A.S.:') && str_contains($r['html'], 'registro mercantil público'), 'muestra el primer contacto aprobado con la línea del origen del dato');
+ok(!str_contains($r['html'], 'plantilla_aprobar'), 'quien no es administradora no ve el botón de aprobar');
+$seg1 = $pd->plantilla('seguimiento_1');
+ok($post($sb, ['accion' => 'plantilla_aprobar', 'id' => (string) $seg1['id'], 'confirmo' => '1'])['codigo'] === 403, 'solo la administradora aprueba plantillas');
+$r = $post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'seguimiento_1', 'fecha' => '2026-12-11', 'cantidad' => '5']);
+ok($r['codigo'] === 400 && str_contains($r['html'], 'no está aprobada'), 'no se arma una tanda con una plantilla en borrador');
+$pri = $pd->plantilla('primer_contacto');
+$post($sb, ['accion' => 'plantilla_guardar', 'id' => (string) $pri['id'], 'asunto' => $pri['asunto'], 'cuerpo' => $pri['cuerpo'] . "\n\nCAMBIO"]);
+ok($pd->plantilla('primer_contacto')['estado'] === 'borrador', 'editar una plantilla la devuelve a borrador');
+ok($post($sa, ['accion' => 'plantilla_aprobar', 'id' => (string) $pri['id']])['codigo'] === 400, 'aprobar exige confirmar');
+$post($sa, ['accion' => 'plantilla_guardar', 'id' => (string) $pri['id'], 'asunto' => $pri['asunto'], 'cuerpo' => $pri['cuerpo']]);
+$post($sa, ['accion' => 'plantilla_aprobar', 'id' => (string) $pri['id'], 'confirmo' => '1']);
+ok($pd->plantilla('primer_contacto')['estado'] === 'aprobada' && $pd->plantilla('primer_contacto')['cuerpo'] === $pri['cuerpo'], 'la administradora la aprueba de nuevo');
+
+echo "Tandas\n";
+ok(str_contains($post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-13', 'cantidad' => '5'])['html'], 'domingo o festivo'), 'no se programa un domingo');
+ok(str_contains($post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-25', 'cantidad' => '5'])['html'], 'domingo o festivo'), 'no se programa un festivo');
+ok($post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-09', 'cantidad' => '5'])['codigo'] === 400, 'no se programa en el pasado');
+// 10 prospectos más para probar el cupo del calentamiento (10 al día la primera semana).
+for ($i = 1; $i <= 10; $i++) {
+    $pd->crear(['empresa' => "Empresa {$i} S.A.S.", 'nit' => null, 'correo' => "e{$i}@empresas.co", 'contacto' => null, 'cargo' => null, 'telefono' => null, 'ciudad' => 'Envigado',
+        'sector' => null, 'origen' => 'camara', 'origen_detalle' => null, 'responsable_id' => 2, 'notas_cifradas' => null, 'creado_por' => 2], '2026-12-10 15:00:00');
+}
+$r = $post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-11', 'cantidad' => '50']);
+ok((bool) preg_match('/t=(T20261211-[a-f0-9]{6})/', (string) $r['redirigir'], $mt), 'prepara la tanda del viernes');
+$tanda = $mt[1] ?? '';
+$items = $pd->tandaDetalle($tanda);
+ok(count($items) === 10, 'respeta el cupo de la primera semana (10 al día)');
+ok(count(array_filter($items, static fn($c) => $c['estado'] === 'por_aprobar')) === 10, 'todo queda por aprobar');
+$correos = array_column($items, 'correo');
+ok(!in_array('suscrito@delta.com', $correos, true) && !in_array('baja@epsilon.com', $correos, true), 'no incluye suscriptores ni bajas');
+$horas = array_map(static fn($c) => (new DateTimeImmutable($c['programado_en'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Bogota'))->format('H:i'), $items);
+ok(min($horas) >= '09:00' && max($horas) <= '17:30', 'reparte los correos entre 9:00 y 17:30 del día');
+ok(count(array_unique(array_column($items, 'programado_en'))) === 10, 'cada correo a una hora distinta');
+$it = $items[0];
+ok($it['asunto'] === 'Reforma laboral: ¿ya revisaron su Reglamento Interno?' && str_starts_with($cif->descifrar($it['texto_cifrado']), 'Buenos días, equipo de Alfa Ingeniería S.A.S.:'), 'arma el texto con el nombre de la empresa');
+$r = $get($sb, ['vista' => 'tanda', 't' => $tanda]);
+ok(str_contains($r['html'], 'info@tegia-legal.com') && str_contains($r['html'], 'info@tegialegal.com') && str_contains($r['html'], 'espera la aprobación'), 'la vista muestra remitente, respuestas y que espera aprobación');
+ok(str_contains($post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-11', 'cantidad' => '5'])['html'], 'ya está completo'), 'el día queda lleno con el cupo');
+ok($post($sb, ['accion' => 'tanda_aprobar', 'tanda' => $tanda, 'confirmo' => '1'])['codigo'] === 403, 'solo la administradora aprueba tandas');
+ok($post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $tanda])['codigo'] === 400, 'aprobar una tanda exige confirmar');
+$r = $get($sa, ['vista' => 'inicio']);
+ok(str_contains($r['html'], 'esperando aprobación'), 'el inicio avisa que hay una tanda por aprobar');
+
+echo "Nada sale sin aprobación ni con el envío apagado\n";
+$reloj['t'] = col('2026-12-11 18:00');
+ok($envioAuto->procesar()['enviados'] === 0 && count($salidos) === 0, 'una tanda sin aprobar no sale aunque el envío esté encendido');
+[$sa, $sb, $sc] = $sesiones();
+$post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $tanda, 'confirmo' => '1']);
+ok(count(array_filter($pd->tandaDetalle($tanda), static fn($c) => $c['estado'] === 'programado' && (int) $c['aprobada_por'] === 1)) === 10, 'al aprobar queda programada y se guarda quién aprobó');
+$r = $envioApagado->procesar();
+ok($r['activa'] === false && count($salidos) === 0, 'con prospeccion_activa apagada no sale nada aunque haya clave');
+ok($envioManual->procesar()['activa'] === false, 'sin clave no hay envío automático');
+
+echo "Envío automático\n";
+$reloj['t'] = col('2026-12-11 06:30');
+ok($envioAuto->procesar()['enviados'] === 0, 'antes de la hora programada no sale');
+$reloj['t'] = col('2026-12-11 17:45');
+$r = $envioAuto->procesar();
+ok($r['enviados'] === ProspeccionEnvio::POR_PASADA && count($salidos) === 3, 'sale de a pocos por pasada (sin ráfagas)');
+$m = $salidos[0];
+ok($m['from']['email'] === 'info@tegia-legal.com' && $m['reply_to']['email'] === 'info@tegialegal.com' && $m['personalizations'][0]['to'][0]['email'] === 'gerencia@alfa.com', 'sale de info@tegia-legal.com y las respuestas van a info@tegialegal.com');
+ok(str_contains($m['content'][0]['value'], 'Buenos días, equipo de Alfa Ingeniería S.A.S.:') && str_contains($m['content'][0]['value'], "María Camila Ramírez Gómez\nAbogada · Tegia Legal")
+    && str_contains($m['content'][0]['value'], 'Tomamos este correo de contacto del registro mercantil público de la Cámara de Comercio.'), 'texto simple con firma y origen del dato');
+ok(str_contains($m['content'][1]['value'], 'logo-tegia-legal.png') && str_contains($m['headers']['List-Unsubscribe'], 'mailto:info@tegialegal.com'), 'versión HTML con la firma de Gmail y cabecera de baja');
+$c1 = $pd->comunicaciones('gerencia@alfa.com')[0];
+ok($c1['estado'] === 'enviado' && $c1['message_id'] === '<' . $m['message_id'] . '@tegia-legal.com>' && $pd->prospectoPorCorreo('gerencia@alfa.com')['estado'] === 'contactado', 'guarda el Message-ID y el prospecto pasa a contactado');
+$mime = Smtp::mensaje($m, null, $m['message_id']);
+ok(str_contains($mime['datos'], 'Message-ID: <' . $m['message_id'] . '@tegia-legal.com>') && str_contains($mime['datos'], 'List-Unsubscribe:'), 'el SMTP usa ese mismo Message-ID');
+$envioAuto->procesar(); $envioAuto->procesar(); $envioAuto->procesar();
+ok(count($salidos) === 10 && ProspeccionEnvio::cupo($pd, $reloj['t'])['enviados_hoy'] === 10, 'en varias pasadas salen los 10 del día');
+
+echo "Reglas al enviar\n";
+// Un correo extra aprobado para el mismo día: el cupo ya se llenó → pasa al lunes (el sábado 12 sí se puede, a las 9:00).
+$extra = $pd->registrar(['prospecto_id' => (int) $pd->prospectoPorCorreo('e10@empresas.co')['id'], 'correo' => 'e10@empresas.co', 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1,
+    'asunto' => 'A', 'estado' => 'programado', 'tanda' => 'T20261211-aaaaaa', 'programado_en' => col('2026-12-11 17:00')->format('Y-m-d H:i:s'), 'texto_cifrado' => $cif->cifrar('Hola'), 'creado_en' => '2026-12-11 12:00:00']);
+$envioAuto->procesar();
+ok($pd->comunicacion($extra)['estado'] === 'programado' && $pd->comunicacion($extra)['programado_en'] === col('2026-12-12 09:00')->format('Y-m-d H:i:s'), 'con el cupo lleno pasa al siguiente día hábil');
+$reloj['t'] = col('2026-12-12 09:05');
+$envioAuto->procesar();
+ok($pd->comunicacion($extra)['estado'] === 'enviado' && count($salidos) === 11, 'el sábado en horario sí sale');
+$dom = $pd->registrar(['prospecto_id' => (int) $pd->prospectoPorCorreo('e9@empresas.co')['id'], 'correo' => 'e9@empresas.co', 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1,
+    'asunto' => 'A', 'estado' => 'programado', 'tanda' => 'T20261212-bbbbbb', 'programado_en' => col('2026-12-12 14:59')->format('Y-m-d H:i:s'), 'texto_cifrado' => $cif->cifrar('Hola'), 'creado_en' => '2026-12-12 12:00:00']);
+$reloj['t'] = col('2026-12-13 10:00');
+$envioAuto->procesar();
+ok($pd->comunicacion($dom)['estado'] === 'programado' && count($salidos) === 11 && $pd->comunicacion($dom)['programado_en'] === col('2026-12-14 07:00')->format('Y-m-d H:i:s'), 'el domingo no sale nada: pasa al lunes a las 7:00');
+$pd->marcar($dom, 'cancelado', '2026-12-13 15:00:00');
+// Ley 2300: uno comercial por semana sumando la secuencia del sitio.
+$db->exec("UPDATE envios SET estado = 'enviado', enviado_en = '" . col('2026-12-12 08:30')->format('Y-m-d H:i:s') . "' WHERE paso = 'oferta'");
+$id14 = $pd->registrar(['prospecto_id' => null, 'correo' => 'suscrito@delta.com', 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1, 'asunto' => 'B', 'estado' => 'programado',
+    'programado_en' => col('2026-12-12 09:00')->format('Y-m-d H:i:s'), 'texto_cifrado' => $cif->cifrar('Hola'), 'creado_en' => '2026-12-12 12:00:00']);
+$reloj['t'] = col('2026-12-14 09:00');
+$v = $envioAuto->verificar($pd->comunicacion($id14) + ['estado_prospecto' => 'nuevo', 'contacto_id' => null, 'cliente_id' => null], $reloj['t']);
+ok($v['accion'] === 'esperar' && str_contains($v['motivo'], 'últimos 7 días') && $v['cuando'] >= col('2026-12-19 08:30')->format('Y-m-d H:i:s'), 'un comercial de la secuencia cuenta para el tope semanal de la prospección');
+$pd->marcar($id14, 'cancelado', '2026-12-12 15:00:00');
+$v = $envioAuto->verificar(['correo' => 'x@x.co', 'estado_prospecto' => 'interesado', 'contacto_id' => null, 'cliente_id' => null], $reloj['t']);
+ok($v['accion'] === 'cancelar', 'a quien está en conversación no le salen correos automáticos');
+
+echo "Envío manual\n";
+$reloj['t'] = col('2026-12-14 10:00');
+[$sa, $sb, $sc] = $sesiones();
+$r = $post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-14', 'cantidad' => '2']);
+preg_match('/t=(T20261214-[a-f0-9]{6})/', (string) $r['redirigir'], $mt);
+$t2 = $mt[1] ?? '';
+$post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $t2, 'confirmo' => '1']);
+$pend = $pd->tandaDetalle($t2);
+ok(count($pend) === 2 && min(array_column($pend, 'programado_en')) >= col('2026-12-14 10:15')->format('Y-m-d H:i:s'), 'una tanda para hoy empieza al menos 15 minutos después');
+$reloj['t'] = col('2026-12-14 18:00');
+[$sa, $sb, $sc] = $sesiones();
+$r = $get($sb, ['vista' => 'tandas']);
+ok(str_contains($r['html'], 'Para enviar hoy') && str_contains($r['html'], 'mailto:') && str_contains($r['html'], 'Marcar enviado'), 'con el envío apagado aparece la cola para enviar a mano');
+ok(str_contains(html_entity_decode($r['html']), 'registro%20mercantil'), 'el enlace del correo lleva la firma y el origen del dato');
+$reloj['t'] = col('2026-12-14 18:30');
+[$sa, $sb, $sc] = $sesiones();
+$r = $post($sb, ['accion' => 'comunicacion_enviada', 'id' => (string) $pend[0]['id']]);
+ok(str_contains((string) $r['redirigir'], 'ok=enviado') && $pd->comunicacion((int) $pend[0]['id'])['estado'] === 'enviado' && (int) $pd->comunicacion((int) $pend[0]['id'])['usuario_id'] === 2, 'lo marca como enviado y guarda quién');
+$reloj['t'] = col('2026-12-14 19:30');
+[$sa, $sb, $sc] = $sesiones();
+$r = $post($sb, ['accion' => 'comunicacion_enviada', 'id' => (string) $pend[1]['id']]);
+ok($r['codigo'] === 409 && str_contains($r['html'], 'Ley 2300') && $pd->comunicacion((int) $pend[1]['id'])['estado'] === 'programado', 'no deja marcar como enviado fuera del horario legal');
+$post($sb, ['accion' => 'comunicacion_cancelar', 'id' => (string) $pend[1]['id']]);
+ok($pd->comunicacion((int) $pend[1]['id'])['estado'] === 'cancelado', 'se puede cancelar un correo de la cola');
+
+echo "Respuestas y seguimiento\n";
+$alfa = $pd->prospectoPorCorreo('gerencia@alfa.com');
+$r = $post($sb, ['accion' => 'prospecto_registro', 'id' => (string) $alfa['id'], 'tipo' => 'respuesta', 'fecha' => '2026-12-14', 'texto' => 'Hola, sí nos interesa revisar el reglamento. RESPUESTA CONFIDENCIAL',
+    'message_id' => '<abc123@mail.alfa.com>', 'clasificacion' => 'interesado', 'seguimiento' => '2026-12-15']);
+$alfa = $pd->prospecto((int) $alfa['id']);
+ok(str_contains((string) $r['redirigir'], 'ok=registro') && $alfa['estado'] === 'interesado' && $alfa['proximo_seguimiento'] === '2026-12-15', 'registra la respuesta, pasa a interesado y queda con fecha de seguimiento');
+ok(!str_contains(implode(' ', $db->query("SELECT COALESCE(texto_cifrado,'') FROM comunicaciones")->fetchAll(PDO::FETCH_COLUMN)), 'CONFIDENCIAL'), 'el texto de la respuesta se guarda cifrado');
+$r = $get($sb, ['vista' => 'prospecto', 'id' => (string) $alfa['id']]);
+ok(str_contains($r['html'], 'RESPUESTA CONFIDENCIAL') && str_contains($r['html'], '&lt;abc123@mail.alfa.com&gt;') && str_contains($r['html'], 'Suscribir con esta respuesta'), 'la ficha muestra la respuesta, su Message-ID y la opción de suscribir');
+$reloj['t'] = col('2026-12-16 09:00');
+[$sa, $sb, $sc] = $sesiones();
+$r = $get($sb, ['vista' => 'inicio']);
+ok(str_contains($r['html'], 'Alfa Ingeniería S.A.S.') && str_contains($r['html'], 'class="vencido"'), 'el inicio muestra el seguimiento vencido');
+ok(str_contains($get($sb, ['vista' => 'prospeccion'])['html'], 'Seguimientos para hoy o vencidos'), 'el resumen de prospección lista los seguimientos');
+
+echo "Suscripción directa con evidencia\n";
+$beta = $pd->prospectoPorCorreo('contacto@beta.co');
+ok($post($sb, ['accion' => 'prospecto_registro', 'id' => (string) $beta['id'], 'tipo' => 'respuesta', 'clasificacion' => 'contenidos'])['codigo'] === 400, 'sin el texto de la respuesta no suscribe');
+ok($post($sb, ['accion' => 'prospecto_registro', 'id' => (string) $beta['id'], 'tipo' => 'llamada', 'texto' => 'dijo que sí', 'clasificacion' => 'contenidos'])['codigo'] === 400, 'una llamada no sirve como evidencia para suscribir');
+$r = $post($sb, ['accion' => 'prospecto_registro', 'id' => (string) $beta['id'], 'tipo' => 'respuesta', 'fecha' => '2026-12-15', 'texto' => 'Sí, por favor envíennos sus contenidos.',
+    'message_id' => '<xyz@beta.co>', 'clasificacion' => 'contenidos']);
+ok(str_contains((string) $r['redirigir'], 'ok=suscrito'), 'queda suscrito');
+$beta = $pd->prospecto((int) $beta['id']);
+$aut = $db->query("SELECT a.* FROM autorizaciones a JOIN contactos c ON c.id = a.contacto_id WHERE c.correo = 'contacto@beta.co'")->fetch(PDO::FETCH_ASSOC);
+ok($aut !== false && $aut['tipo'] === 'correos' && $aut['consulta_id'] === null && $aut['canal'] === 'respuesta-prospeccion' && $aut['confirmada_en'] !== null && $aut['revocada_en'] === null, 'crea la autorización de correos confirmada, sin consulta del sitio');
+ok(str_contains($aut['texto'], '<xyz@beta.co>') && str_contains($aut['texto'], hash('sha256', 'Sí, por favor envíennos sus contenidos.')) && str_contains($aut['texto'], 'Sofía Díaz')
+    && $aut['texto_sha256'] === hash('sha256', $aut['texto']) && $aut['otorgada_en'] === col('2026-12-15 12:00')->format('Y-m-d H:i:s'), 'la evidencia guarda Message-ID, huella de la respuesta, fecha y quién la registró');
+ok(!str_contains($aut['texto'], 'envíennos'), 'el texto de la respuesta no queda en claro en la autorización');
+ok((int) $beta['contacto_id'] === (int) $aut['contacto_id'] && $suscritos->getArrayCopy() === [(int) $aut['contacto_id']] && $beta['estado'] === 'respondio', 'enlaza el suscriptor y programa la secuencia');
+$r = $post($sb, ['accion' => 'prospecto_suscribir', 'id' => (string) $alfa['id'], 'comunicacion' => (string) $pd->comunicaciones('gerencia@alfa.com')[0]['id']]);
+ok($r['codigo'] === 400, 'suscribir con una respuesta ya registrada exige confirmar');
+$resp = array_values(array_filter($pd->comunicaciones('gerencia@alfa.com'), static fn($c) => $c['tipo'] === 'respuesta'))[0];
+$r = $post($sb, ['accion' => 'prospecto_suscribir', 'id' => (string) $alfa['id'], 'comunicacion' => (string) $resp['id'], 'confirmo' => '1']);
+ok(str_contains((string) $r['redirigir'], 'ok=suscrito') && count($suscritos) === 2, 'también se puede suscribir con una respuesta ya registrada');
+$r = $get($sb, ['vista' => 'bases']);
+ok(str_contains($r['html'], 'contacto@beta.co') && str_contains($r['html'], 'desde prospección') && str_contains($r['html'], 'suscrito@delta.com'), 'la base de suscriptores incluye a los que vienen de prospección');
+
+echo "No contactar, rebote y cliente\n";
+$r = $post($sb, ['accion' => 'prospecto_estado', 'id' => (string) $beta['id'], 'estado' => 'no_contactar', 'seguimiento' => '2026-12-20']);
+$beta = $pd->prospecto((int) $beta['id']);
+ok($beta['estado'] === 'no_contactar' && $beta['proximo_seguimiento'] === null, 'no contactar quita el seguimiento');
+ok($db->query("SELECT revocada_en FROM autorizaciones WHERE id = " . (int) $aut['id'])->fetchColumn() !== null, 'y si estaba suscrito, revoca también su autorización');
+$e3 = $pd->prospectoPorCorreo('e3@empresas.co');
+$post($sb, ['accion' => 'prospecto_rebote', 'id' => (string) $e3['id']]);
+ok($pd->prospecto((int) $e3['id'])['estado'] === 'rebotado', 'el rebote deja el correo como inválido');
+$r = $post($sb, ['accion' => 'prospecto_cliente', 'id' => (string) $alfa['id']]);
+ok((bool) preg_match('/vista=cliente&id=(\d+)/', (string) $r['redirigir'], $mc), 'convertir en cliente lleva a la ficha del cliente');
+$cli = (new CentroDatos($db))->cliente((int) ($mc[1] ?? 0), ['id' => 1, 'rol' => 'admin', 'permisos' => '']);
+ok($cli !== null && $cli['nombre'] === 'Alfa Ingeniería S.A.S.' && $cif->descifrar($cli['documento_cifrado']) === '900111222' && $cli['correo'] === 'gerencia@alfa.com', 'el cliente queda con empresa, NIT cifrado y correo');
+ok($pd->prospecto((int) $alfa['id'])['estado'] === 'cliente' && (int) $pd->prospecto((int) $alfa['id'])['cliente_id'] === (int) $mc[1], 'el prospecto queda como cliente y enlazado');
+
+echo "Calentamiento\n";
+$k = ProspeccionEnvio::cupo($pd, col('2026-12-18 10:00'));
+ok($k['semana'] === 2 && $k['cupo'] === 20, 'la segunda semana sube a 20 al día');
+for ($i = 0; $i < 12; $i++) {
+    $pd->registrar(['correo' => "r{$i}@x.co", 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1, 'estado' => 'enviado', 'ocurrido_en' => col('2026-12-17 10:00')->format('Y-m-d H:i:s'), 'creado_en' => '2026-12-17']);
+}
+$pd->registrar(['correo' => 'r0@x.co', 'direccion' => 'recibido', 'tipo' => 'rebote', 'estado' => 'registrado', 'ocurrido_en' => col('2026-12-17 11:00')->format('Y-m-d H:i:s'), 'creado_en' => '2026-12-17']);
+$k = ProspeccionEnvio::cupo($pd, col('2026-12-18 10:00'));
+ok($k['cupo'] === 0 && str_contains($k['alerta'], 'pausa'), 'con más del 5 % de rebotes se pausa');
+
+echo "Seguimiento 1 y calendario\n";
+$s1 = $pd->plantilla('seguimiento_1');
+$post($sa, ['accion' => 'plantilla_aprobar', 'id' => (string) $s1['id'], 'confirmo' => '1']);
+$cand = $pd->candidatos('seguimiento_1', 50, col('2026-12-12 00:00')->format('Y-m-d H:i:s'));   // tanda del 18/12
+$cc = array_column($cand, 'correo');
+ok(in_array('e1@empresas.co', $cc, true) && !in_array('gerencia@alfa.com', $cc, true) && !in_array('e3@empresas.co', $cc, true), 'el seguimiento va a quien no respondió, no a clientes ni rebotados');
+ok(array_intersect(array_column($pd->candidatos('seguimiento_1', 50, col('2026-12-11 00:00')->format('Y-m-d H:i:s')), 'correo'), ['e1@empresas.co', 'e2@empresas.co']) === [], 'y no antes de 7 días después del primer correo');
+$r = $get($sb, ['vista' => 'calendario', 'mes' => '2026-12']);
+ok(str_contains($r['html'], 'Diciembre de 2026') && str_contains($r['html'], 'Festivo: sin envíos') && str_contains($r['html'], '10 enviados') && str_contains($r['html'], 'de la secuencia'), 'el calendario muestra festivos, enviados y la secuencia del sitio');
+ok(str_contains($get($sb, ['vista' => 'calendario', 'mes' => 'basura'])['html'], 'Diciembre de 2026'), 'un mes inválido muestra el actual');
+
+echo "Historial por correo\n";
+$r = $get($sb, ['vista' => 'historial', 'correo' => 'Suscrito@Delta.com']);
+ok(str_contains($r['html'], 'Secuencia: Bienvenida') && str_contains($r['html'], 'Secuencia: Oferta') && str_contains($r['html'], 'formulario del sitio'), 'muestra lo que recibió del sitio');
+$r = $get($sb, ['vista' => 'historial', 'correo' => 'gerencia@alfa.com']);
+ok(str_contains($r['html'], 'Correo de prospección: Primer contacto · Enviado') && str_contains($r['html'], 'Respuesta por correo') && str_contains($r['html'], 'respondió a la prospección'), 'y lo de prospección, respuestas y la suscripción');
+ok(str_contains($get($sb, ['vista' => 'historial', 'correo' => 'no es correo'])['html'], 'correo válido'), 'pide un correo válido');
+
+echo "Bitácora\n";
+$acc = $db->query('SELECT accion FROM registro_panel')->fetchAll(PDO::FETCH_COLUMN);
+foreach (['importar_prospectos', 'preparar_tanda', 'aprobar_tanda', 'aprobar_plantilla', 'respuesta_prospecto', 'suscribir_prospecto', 'prospecto_cliente', 'envio_manual', 'ver_historial'] as $a) {
+    ok(in_array($a, $acc, true), "registra {$a}");
+}
+ok(str_contains($get($sa, ['vista' => 'actividad'])['html'], 'Aprobó una tanda de prospección'), 'la actividad lo muestra con nombre');
+
+echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
+exit($fallas ? 1 : 0);

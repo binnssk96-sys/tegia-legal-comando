@@ -118,3 +118,41 @@ button.secundario:hover { background: var(--suave); }
 }
 .botones { white-space: nowrap; }
 .botones .en-linea { display: inline-block; margin: 0 6px 4px 0; }
+/* Prospección */
+.subnav { margin-bottom: 20px; }
+.cifras .verde { border-color: #cfe3d8; background: #f3f9f5; }
+.cifras .verde b { color: var(--verde); }
+.relato.correo { font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.6; color: #222; background: #fff; border: 1px solid var(--linea); margin-top: 10px; }
+.buscar select.auto { width: auto; background: #fff; }
+.acciones { margin-top: 14px; }
+.calendario { background: #fff; border: 1px solid var(--linea); border-radius: 12px; overflow: hidden; }
+.cal-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cal-cab div { font-size: 12px; font-weight: 600; color: var(--gris); padding: 8px 10px; border-bottom: 1px solid var(--linea); }
+.cal-dia { min-height: 96px; padding: 6px 8px; border-right: 1px solid var(--linea); border-bottom: 1px solid var(--linea); display: flex; flex-direction: column; gap: 3px; font-size: 12px; min-width: 0; }
+.cal-dia:nth-child(7n) { border-right: 0; }
+.cal-dia b { font-size: 13px; color: var(--tinta); }
+.cal-dia.cerrado { background: var(--suave); }
+.cal-dia.hoy { box-shadow: inset 0 0 0 2px var(--verde); }
+.vacio-dia { background: #fbfcfb; }
+.cal-nota { color: var(--gris); font-size: 11px; }
+.cal-p, .cal-s, .cal-g { display: block; border-radius: 6px; padding: 1px 6px; font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.cal-p { background: #e6f0ea; color: var(--verde); }
+.cal-p.prog { background: #fff6e5; color: #8a5a00; }
+.cal-p.pend { background: #fdf1f0; color: var(--alerta); }
+.cal-p.fallo { background: #fdf1f0; color: var(--alerta); font-weight: 600; }
+.cal-s { background: #eef1f0; color: var(--carbon); }
+.cal-g { background: #111312; color: #fff; }
+.leyenda { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.leyenda span { display: inline-block; }
+@media (max-width: 640px) {
+  .cal-cab { display: none; }
+  .cal-fila { grid-template-columns: 1fr; }
+  .cal-dia { min-height: 0; border-right: 0; flex-direction: row; flex-wrap: wrap; align-items: baseline; }
+  .vacio-dia, .cal-dia.cerrado:not(.hoy) { display: none; }
+  .cal-p, .cal-s, .cal-g { display: inline-block; }
+}
+.buscar select.auto { max-width: 100%; }
+.botones.acciones { white-space: normal; }
+.m { display: none; }
+@media (max-width: 640px) { .tabla .m { display: inline; color: var(--gris); font-size: 12.5px; } }
+.ficha > div.columna { background: none; border: 0; padding: 0; }

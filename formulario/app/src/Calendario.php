@@ -98,7 +98,7 @@ final class Calendario
     }
 
     /** @return array{0:?int,1:?int} minutos de apertura y cierre según el día (1 = lunes … 7 = domingo) */
-    private static function ventana(int $dow): array
+    public static function ventana(int $dow): array
     {
         return match (true) {
             $dow <= 5 => [7 * 60, 19 * 60],

@@ -36,7 +36,9 @@ final class Smtp
     public function transporte(): callable
     {
         return function (string $url, array $cabeceras, string $cuerpo): array {
-            $m = self::mensaje(json_decode($cuerpo, true, 512, JSON_THROW_ON_ERROR));
+            $c = json_decode($cuerpo, true, 512, JSON_THROW_ON_ERROR);
+            // 'message_id' es propio (no de SendGrid): la prospección guarda el Message-ID para cruzar respuestas.
+            $m = self::mensaje($c, null, isset($c['message_id']) && preg_match('/^[a-f0-9]{16,64}$/', (string) $c['message_id']) === 1 ? (string) $c['message_id'] : null);
             return $this->entregar($m['de'], $m['para'], $m['datos']);
         };
     }

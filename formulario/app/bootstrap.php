@@ -75,6 +75,20 @@ function secuencia(): Secuencia
     return new Secuencia(repositorio(), correo(), baja(), $cfg, null, __NAMESPACE__ . '\\registrar');
 }
 
+/**
+ * Prospección desde info@tegia-legal.com. Sin `prospeccion_clave` en config.php no hay transporte y nada sale solo;
+ * aun con clave, el envío automático exige `prospeccion_activa` = true y tandas aprobadas en el panel.
+ */
+function prospeccionEnvio(): ProspeccionEnvio
+{
+    $cfg = configuracion();
+    $transporte = !empty($cfg['prospeccion_clave']) ? (new Smtp([
+        'smtp_servidor' => $cfg['smtp_servidor'] ?? 'smtp.hostinger.com', 'smtp_puerto' => $cfg['smtp_puerto'] ?? 465,
+        'smtp_usuario' => $cfg['prospeccion_remitente'] ?? 'info@tegia-legal.com', 'smtp_clave' => $cfg['prospeccion_clave'],
+    ]))->transporte() : null;
+    return new ProspeccionEnvio(new ProspeccionDatos(pdo()), new Cifrado($cfg['clave_cifrado']), $cfg, $transporte, null, __NAMESPACE__ . '\\registrar');
+}
+
 function formulario(): Formulario
 {
     $cfg = configuracion();

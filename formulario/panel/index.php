@@ -4,8 +4,8 @@ declare(strict_types=1);
 // public_html/panel/index.php — panel privado de Tegia Legal. Toda la lógica está en formulario-app/src/Panel.php.
 require __DIR__ . '/../../formulario-app/bootstrap.php';
 
-use function Tegia\Formulario\{configuracion, pdo, registrar};
-use Tegia\Formulario\{Cifrado, Panel, PanelDatos};
+use function Tegia\Formulario\{configuracion, correo, pdo, registrar};
+use Tegia\Formulario\{CentroDatos, Cifrado, Panel, PanelDatos};
 
 header('Cache-Control: no-store, private');
 header('X-LiteSpeed-Cache-Control: no-cache');
@@ -25,7 +25,7 @@ session_start();
 
 try {
     $cfg = configuracion();
-    $panel = new Panel(new PanelDatos(pdo()), new Cifrado($cfg['clave_cifrado']), $cfg);
+    $panel = new Panel(new PanelDatos(pdo()), new Cifrado($cfg['clave_cifrado']), $cfg, null, new CentroDatos(pdo()), correo());
     $r = $panel->atender($_GET, $_POST, $_SESSION, (string) ($_SERVER['REMOTE_ADDR'] ?? ''), (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 } catch (\Throwable $e) {
     registrar('panel_error', ['clase' => $e::class]);

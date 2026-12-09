@@ -53,6 +53,12 @@ Estados: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 depende del usuario
 ## Sprint 5+ — Centralización (mar 2027 en adelante) ⏳
 - Bandejas de correo por cliente/caso; control de casos, plazos, entregables; recordatorios.
 
+## Centro de comandos (adelantado, dic 2026)
+- ✅ Fase 1 (09/12): equipo con permisos e invitaciones, clientes, casos, actuaciones, pendientes, facturación, inicio. En https://www.tegialegal.com/panel/
+- ⏳ Fase 2: portal de clientes.
+- ⏳ Fase 3: prospección (Cámara de Comercio 1 a 1, calendario, seguimiento, historial por correo).
+- ⏳ Fase 4: estadísticas.
+
 ## Agentes y "turnos" (tareas programadas)
 Las sesiones de Claude no están siempre encendidas; los "agentes" son tareas programadas que arrancan una sesión, hacen su trabajo y dejan resultados. Pocas tareas, bien definidas.
 - Diario (mañana): resumen de nuevos contactos/formularios y estado del warm-up.

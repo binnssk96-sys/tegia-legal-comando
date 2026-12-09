@@ -31,7 +31,7 @@ function bd(): PDO
         'CREATE TABLE intentos (id INTEGER PRIMARY KEY AUTOINCREMENT, ip_hmac TEXT NOT NULL, creado_en TEXT NOT NULL)',
         "CREATE TABLE envios (id INTEGER PRIMARY KEY AUTOINCREMENT, contacto_id INTEGER NOT NULL, paso TEXT NOT NULL, comercial INTEGER NOT NULL, programado_en TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'pendiente', intentos INTEGER NOT NULL DEFAULT 0, enviado_en TEXT, creado_en TEXT NOT NULL, UNIQUE (contacto_id, paso))",
         'CREATE TABLE eventos_correo (id INTEGER PRIMARY KEY AUTOINCREMENT, sg_event_id TEXT NOT NULL UNIQUE, sg_message_id TEXT, contacto_id INTEGER, evento TEXT NOT NULL, categoria TEXT, detalle TEXT, ocurrido_en TEXT NOT NULL, recibido_en TEXT NOT NULL)',
-        'CREATE TABLE usuarios_panel (id INTEGER PRIMARY KEY AUTOINCREMENT, correo TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, clave_hash TEXT NOT NULL, totp_cifrado TEXT NOT NULL, ultimo_paso_totp INTEGER, creado_en TEXT NOT NULL, ultimo_ingreso TEXT)',
+        "CREATE TABLE usuarios_panel (id INTEGER PRIMARY KEY AUTOINCREMENT, correo TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, clave_hash TEXT NOT NULL, totp_cifrado TEXT NOT NULL, ultimo_paso_totp INTEGER, creado_en TEXT NOT NULL, ultimo_ingreso TEXT, rol TEXT NOT NULL DEFAULT 'equipo', permisos TEXT NOT NULL DEFAULT '', activo INTEGER NOT NULL DEFAULT 1, invitacion_sha256 TEXT, invitacion_expira TEXT)",
         'CREATE TABLE registro_panel (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER, accion TEXT NOT NULL, objeto TEXT, ip_hmac TEXT NOT NULL, creado_en TEXT NOT NULL)',
     ] as $sql) { $db->exec($sql); }
     return $db;

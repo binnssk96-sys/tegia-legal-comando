@@ -38,14 +38,15 @@ final class PanelDatos
 
     public function usuario(int $id): ?array
     {
-        $st = $this->db->prepare('SELECT id, correo, nombre FROM usuarios_panel WHERE id = ?');
+        $st = $this->db->prepare('SELECT id, correo, nombre, rol, permisos, activo FROM usuarios_panel WHERE id = ?');
         $st->execute([$id]);
         return $st->fetch() ?: null;
     }
 
+    /** Primera cuenta (la cuenta madre): queda como administradora. */
     public function crearUsuario(string $correo, string $nombre, string $claveHash, string $totpCifrado, string $ahora): int
     {
-        $this->db->prepare('INSERT INTO usuarios_panel (correo, nombre, clave_hash, totp_cifrado, creado_en) VALUES (?, ?, ?, ?, ?)')
+        $this->db->prepare("INSERT INTO usuarios_panel (correo, nombre, clave_hash, totp_cifrado, creado_en, rol) VALUES (?, ?, ?, ?, ?, 'admin')")
             ->execute([mb_strtolower(trim($correo)), $nombre, $claveHash, $totpCifrado, $ahora]);
         return (int) $this->db->lastInsertId();
     }

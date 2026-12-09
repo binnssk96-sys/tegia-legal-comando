@@ -22,7 +22,8 @@ final class Panel
     /** @var callable():DateTimeImmutable */
     private $reloj;
 
-    public function __construct(private PanelDatos $datos, private Cifrado $cifrado, private array $cfg, ?callable $reloj = null)
+    public function __construct(private PanelDatos $datos, private Cifrado $cifrado, private array $cfg, ?callable $reloj = null,
+        private ?CentroDatos $centroDatos = null, private ?Correo $correo = null)
     {
         $this->reloj = $reloj ?? static fn(): DateTimeImmutable => new DateTimeImmutable('now', new DateTimeZone('UTC'));
     }
@@ -46,6 +47,9 @@ final class Panel
         if ($accion === 'configurar') {
             return $this->configurar($get, $post, $s, $ipH, $metodo, $ahora);
         }
+        if ($accion === 'invitacion') {
+            return $this->invitacion($get, $post, $s, $ipH, $metodo, $ahora);
+        }
         if (!$this->datos->hayUsuarios()) {
             return $this->pagina(200, 'Panel sin configurar', '<p>Usa el enlace de configuración que llegó a tu correo.</p>', null, $s);
         }
@@ -59,28 +63,55 @@ final class Panel
             return $this->login($s, null, isset($get['listo']));
         }
         $usuario = $this->datos->usuario($uid);
-        if ($usuario === null) {
-            $s = [];
+        if ($usuario === null || !(int) ($usuario['activo'] ?? 1)) {
+            $s = ['csrf' => bin2hex(random_bytes(32))];
             return $this->login($s, null);
         }
+        $centro = $this->centroDatos === null ? null : new Centro($this->centroDatos, $this->cifrado, $this->cfg, $this->correo, $ahora,
+            fn(string $a, ?string $o) => $this->datos->registrar($uid, $a, $o, $ipH, self::f($ahora)));
+        $verConsultas = Permisos::tiene($usuario, 'consultas');
+        $sinAcceso = fn(): array => $this->pagina(403, 'Sin acceso', '<p>No tienes permiso para ver esto. Si lo necesitas, pídeselo a la administradora.</p>', $usuario, $s);
 
         // 3. Acciones con sesión
         if ($metodo === 'POST') {
-            return match ((string) ($post['accion'] ?? '')) {
-                'salir' => $this->salir($s, $uid, $ipH, $ahora),
-                'guardar' => $this->guardar($post, $s, $uid, $ipH, $ahora),
-                default => $this->pagina(400, 'Acción no válida', '<p>Acción no reconocida.</p>', $usuario, $s),
-            };
+            $acc = (string) ($post['accion'] ?? '');
+            if ($acc === 'salir') {
+                return $this->salir($s, $uid, $ipH, $ahora);
+            }
+            if ($acc === 'guardar' || $acc === 'cliente_desde_consulta') {
+                if (!$verConsultas) {
+                    return $sinAcceso();
+                }
+                return $acc === 'guardar' ? $this->guardar($post, $s, $uid, $ipH, $ahora) : $this->clienteDesdeConsulta($post, $s, $usuario, $centro, $ahora);
+            }
+            $r = $centro?->accion($acc, $post, $usuario, (string) $s['csrf']);
+            if ($r === null) {
+                return $this->pagina(400, 'Acción no válida', '<p>Acción no reconocida.</p>', $usuario, $s);
+            }
+            return isset($r['redirigir']) ? ['codigo' => 303, 'html' => '', 'redirigir' => $r['redirigir'], 'regenerar' => false]
+                : $this->pagina($r['codigo'], $r['titulo'], $r['cuerpo'], $usuario, $s);
         }
-        $vista = (string) ($get['vista'] ?? 'consultas');
+        $vista = (string) ($get['vista'] ?? ($centro ? 'inicio' : 'consultas'));
         if (isset($get['ver']) && ctype_digit((string) $get['ver'])) {
-            return $this->verConsulta((int) $get['ver'], $s, $usuario, $ipH, $ahora, (string) ($get['ok'] ?? ''));
+            return $verConsultas ? $this->verConsulta((int) $get['ver'], $s, $usuario, $ipH, $ahora, (string) ($get['ok'] ?? ''), $centro !== null) : $sinAcceso();
         }
-        return match ($vista) {
-            'suscriptores' => $this->suscriptores($s, $usuario),
-            'actividad' => $this->actividad($s, $usuario),
-            default => $this->consultas($get, $s, $usuario),
-        };
+        if (in_array($vista, ['consultas', 'suscriptores'], true) && !$verConsultas) {
+            return $sinAcceso();
+        }
+        if ($vista === 'actividad') {
+            return Permisos::esAdmin($usuario) ? $this->actividad($s, $usuario) : $sinAcceso();
+        }
+        if ($vista === 'consultas') {
+            return $this->consultas($get, $s, $usuario);
+        }
+        if ($vista === 'suscriptores') {
+            return $this->suscriptores($s, $usuario);
+        }
+        $r = $centro?->vista($vista, $get, $usuario, (string) $s['csrf']);
+        if ($r === null) {
+            return $this->pagina(404, 'No encontrado', '<p>Esa página no existe. <a href="./">Ir al inicio</a></p>', $usuario, $s);
+        }
+        return $this->pagina($r['codigo'], $r['titulo'], $r['cuerpo'], $usuario, $s);
     }
 
     // ---------- Configuración inicial ----------
@@ -116,10 +147,53 @@ final class Panel
                 return ['codigo' => 303, 'html' => '', 'redirigir' => './?listo=1', 'regenerar' => true];
             }
         }
-        $sec = $s['config_secreto'];
+        return $this->pagina(200, 'Configura tu acceso', $this->formAcceso($s, $correo, $s['config_secreto'], $error), null, $s);
+    }
+
+    /** Equipo invitado por la administradora: crea su contraseña y su app de verificación con el enlace de 48 h. */
+    private function invitacion(array $get, array $post, array &$s, string $ipH, string $metodo, DateTimeImmutable $ahora): array
+    {
+        $token = (string) ($get['t'] ?? '');
+        $m = $this->centroDatos !== null && $token !== '' ? $this->centroDatos->usuarioPorInvitacion(hash('sha256', $token), self::f($ahora)) : null;
+        if ($m === null) {
+            return $this->pagina(404, 'Enlace no válido', '<p>Este enlace ya se usó o venció. Pide uno nuevo a la administradora.</p>', null, $s);
+        }
+        if (($s['inv']['id'] ?? null) !== (int) $m['id']) {
+            $s['inv'] = ['id' => (int) $m['id'], 'sec' => Totp::nuevoSecreto()];
+        }
+        $sec = (string) $s['inv']['sec'];
+        $error = null;
+        if ($metodo === 'POST') {
+            $error = $this->validarAcceso($post, $sec, $ahora, $paso);
+            if ($error === null) {
+                $this->centroDatos->completarInvitacion((int) $m['id'], password_hash((string) $post['clave'], PASSWORD_DEFAULT), $this->cifrado->cifrar($sec));
+                $this->datos->ingresoCorrecto((int) $m['id'], (int) $paso, self::f($ahora));
+                $this->datos->registrar((int) $m['id'], 'configuracion', null, $ipH, self::f($ahora));
+                unset($s['inv']);
+                return ['codigo' => 303, 'html' => '', 'redirigir' => './?listo=1', 'regenerar' => true];
+            }
+        }
+        return $this->pagina(200, 'Hola ' . explode(' ', (string) $m['nombre'])[0] . ', crea tu acceso', $this->formAcceso($s, (string) $m['correo'], $sec, $error), null, $s);
+    }
+
+    private function validarAcceso(array $post, string $sec, DateTimeImmutable $ahora, ?int &$paso): ?string
+    {
+        $c1 = (string) ($post['clave'] ?? '');
+        if (mb_strlen($c1) < 12) {
+            return 'La contraseña debe tener al menos 12 caracteres.';
+        }
+        if ($c1 !== (string) ($post['clave2'] ?? '')) {
+            return 'Las dos contraseñas no coinciden.';
+        }
+        $paso = Totp::verificar($sec, (string) ($post['codigo'] ?? ''), $ahora->getTimestamp(), null);
+        return $paso === null ? 'El código no coincide. Revisa que la hora de tu celular esté en automático y usa el código que aparece ahora.' : null;
+    }
+
+    private function formAcceso(array $s, string $correo, string $sec, ?string $error): string
+    {
         $uri = Totp::uri($sec, $correo);
         $grupos = trim(chunk_split($sec, 4, ' '));
-        $cuerpo = '<p class="lead">Vas a crear el acceso de <strong>' . self::e($correo) . '</strong>. Este enlace funciona una sola vez.</p>'
+        return '<p class="lead">Vas a crear el acceso de <strong>' . self::e($correo) . '</strong>. Este enlace funciona una sola vez.</p>'
             . ($error ? '<p class="alerta" role="alert">' . self::e($error) . '</p>' : '')
             . '<ol class="pasos"><li><strong>Instala una app de verificación</strong> en tu celular (Google Authenticator o Microsoft Authenticator).</li>'
             . '<li><strong>Escanea este código</strong> con la app, o escribe la clave a mano.</li></ol>'
@@ -130,7 +204,6 @@ final class Panel
             . '<label for="clave2">Repítela</label><input id="clave2" name="clave2" type="password" autocomplete="new-password" minlength="12" required>'
             . '<label for="codigo">Código de 6 dígitos que muestra la app</label><input id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required>'
             . '<button type="submit">Crear mi acceso</button></form>';
-        return $this->pagina(200, 'Configura tu acceso', $cuerpo, null, $s);
     }
 
     // ---------- Ingreso y sesión ----------
@@ -157,7 +230,7 @@ final class Panel
             return $this->login($s, 'Demasiados intentos fallidos. Espera 15 minutos e inténtalo de nuevo.');
         }
         $u = $this->datos->usuarioPorCorreo($correo);
-        $okClave = $u !== null && password_verify((string) ($post['clave'] ?? ''), (string) $u['clave_hash']);
+        $okClave = $u !== null && (string) $u['clave_hash'] !== '' && (int) ($u['activo'] ?? 1) === 1 && password_verify((string) ($post['clave'] ?? ''), (string) $u['clave_hash']);
         if (!$okClave) {
             password_verify('x', '$2y$10$' . str_repeat('a', 53));  // tiempo parecido aunque el correo no exista
         }
@@ -205,9 +278,9 @@ final class Panel
     {
         $estado = isset($get['estado']) && isset(PanelDatos::ESTADOS[(string) $get['estado']]) ? (string) $get['estado'] : null;
         $r = $this->datos->resumen();
-        $filtros = '<nav class="filtros" aria-label="Filtrar por estado"><a href="./"' . ($estado === null ? ' aria-current="page"' : '') . '>Todas</a>';
+        $filtros = '<nav class="filtros" aria-label="Filtrar por estado"><a href="?vista=consultas"' . ($estado === null ? ' aria-current="page"' : '') . '>Todas</a>';
         foreach (PanelDatos::ESTADOS as $k => $v) {
-            $filtros .= '<a href="?estado=' . $k . '"' . ($estado === $k ? ' aria-current="page"' : '') . '>' . self::e($v) . '</a>';
+            $filtros .= '<a href="?vista=consultas&amp;estado=' . $k . '"' . ($estado === $k ? ' aria-current="page"' : '') . '>' . self::e($v) . '</a>';
         }
         $filtros .= '</nav>';
         $filas = '';
@@ -225,7 +298,7 @@ final class Panel
         return $this->pagina(200, 'Consultas', $cifras . $filtros . $tabla, $usuario, $s);
     }
 
-    private function verConsulta(int $id, array &$s, array $usuario, string $ipH, DateTimeImmutable $ahora, string $ok): array
+    private function verConsulta(int $id, array &$s, array $usuario, string $ipH, DateTimeImmutable $ahora, string $ok, bool $conCentro = false): array
     {
         $q = $this->datos->consulta($id);
         if ($q === null) {
@@ -268,7 +341,11 @@ final class Panel
             $otras .= '<li><a href="?ver=' . (int) $o['id'] . '">' . self::e(self::local($o['creada_en'])) . ' · ' . self::e($o['area']) . '</a></li>';
         }
         $tel = preg_replace('/\D/', '', (string) $q['telefono']);
-        $cuerpo = '<p><a href="./" class="volver">← Todas las consultas</a></p>'
+        $cliente = $conCentro ? $this->centroDatos->clientePorContacto((int) $q['contacto_id']) : null;
+        $botonCliente = !$conCentro ? '' : ($cliente !== null ? '<p><a href="?vista=cliente&amp;id=' . $cliente . '">Ver la ficha de cliente →</a></p>'
+            : '<form method="post" class="en-linea">' . $this->csrf($s) . '<input type="hidden" name="accion" value="cliente_desde_consulta"><input type="hidden" name="id" value="' . $id . '">'
+            . '<button type="submit" class="secundario">Crear cliente con estos datos</button></form>');
+        $cuerpo = '<p><a href="?vista=consultas" class="volver">← Todas las consultas</a></p>'
             . ($ok === '1' ? '<p class="ok" role="status">Cambios guardados.</p>' : '')
             . '<div class="ficha"><div><h2>' . self::e($q['nombre']) . '</h2>'
             . '<p class="sub">' . self::e(self::local($q['creada_en'])) . ' · ' . self::e($q['area']) . ' · consulta #' . $id . '</p>'
@@ -281,7 +358,7 @@ final class Panel
             . '<input type="hidden" name="accion" value="guardar"><input type="hidden" name="id" value="' . $id . '">'
             . '<label for="estado">Estado</label><select id="estado" name="estado">' . $opts . '</select>'
             . '<label for="nota">Nota interna (cifrada)</label><textarea id="nota" name="nota" rows="6" maxlength="4000">' . self::e($nota) . '</textarea>'
-            . '<button type="submit">Guardar</button></form></div>'
+            . '<button type="submit">Guardar</button>' . '</form>' . $botonCliente . '</div>'
             . '<h3>Autorizaciones</h3><div class="tabla"><table><thead><tr><th scope="col">Autorización</th><th scope="col">Otorgada</th><th scope="col">Estado</th><th scope="col">Versión del texto</th></tr></thead><tbody>' . $auts . '</tbody></table></div>'
             . ($env ? '<h3>Secuencia de correos</h3><ul class="lista">' . $env . '</ul>' : '')
             . ($evs ? '<h3>Actividad de correos</h3><ul class="lista">' . $evs . '</ul>' : '')
@@ -302,6 +379,20 @@ final class Panel
         return ['codigo' => 303, 'html' => '', 'redirigir' => '?ver=' . $id . '&ok=1', 'regenerar' => false];
     }
 
+    private function clienteDesdeConsulta(array $post, array &$s, array $usuario, ?Centro $centro, DateTimeImmutable $ahora): array
+    {
+        $id = (string) ($post['id'] ?? '');
+        $q = ctype_digit($id) ? $this->datos->consulta((int) $id) : null;
+        if ($q === null || $centro === null) {
+            return $this->pagina(400, 'Datos no válidos', '<p>No se pudo crear el cliente.</p>', $usuario, $s);
+        }
+        $cliente = $centro->clienteDesdeConsulta($q, $usuario);
+        if ($q['estado'] !== 'cliente') {
+            $this->datos->actualizarConsulta((int) $id, 'cliente', $q['nota_cifrada'] ?: null, self::f($ahora));
+        }
+        return ['codigo' => 303, 'html' => '', 'redirigir' => '?vista=cliente&id=' . $cliente . '&ok=1', 'regenerar' => false];
+    }
+
     private function suscriptores(array &$s, array $usuario): array
     {
         $filas = '';
@@ -319,10 +410,15 @@ final class Panel
     private function actividad(array &$s, array $usuario): array
     {
         $nombres = ['ingreso' => 'Ingresó', 'salida' => 'Salió', 'ingreso_fallido' => 'Intento fallido de ingreso', 'ingreso_bloqueado' => 'Ingreso bloqueado por intentos',
-            'ver_consulta' => 'Vio una consulta', 'cambio_consulta' => 'Cambió una consulta', 'configuracion' => 'Creó el acceso'];
+            'ver_consulta' => 'Vio una consulta', 'cambio_consulta' => 'Cambió una consulta', 'configuracion' => 'Creó su acceso',
+            'ver_cliente' => 'Vio un cliente', 'crear_cliente' => 'Creó un cliente', 'cambio_cliente' => 'Cambió un cliente',
+            'ver_caso' => 'Vio un caso', 'crear_caso' => 'Creó un caso', 'cambio_caso' => 'Cambió un caso', 'crear_actuacion' => 'Registró una actuación',
+            'crear_pendiente' => 'Creó un pendiente', 'pendiente_hecho' => 'Cerró un pendiente', 'pendiente_reabierto' => 'Reabrió un pendiente',
+            'crear_cobro' => 'Creó una cuenta de cobro', 'crear_pago' => 'Registró un pago', 'anular_cobro' => 'Anuló una cuenta de cobro',
+            'invitar_usuario' => 'Invitó a alguien del equipo', 'cambio_usuario' => 'Cambió permisos del equipo', 'reinvitar_usuario' => 'Envió un enlace de acceso nuevo'];
         $filas = '';
         foreach ($this->datos->actividad() as $a) {
-            $obj = $a['objeto'] && str_starts_with((string) $a['objeto'], 'consulta:') ? '#' . explode(':', (string) $a['objeto'])[1] : '';
+            $obj = $a['objeto'] && preg_match('/^(consulta|cliente|caso|cobro|usuario):(\d+)/', (string) $a['objeto'], $mm) ? '#' . $mm[2] : '';
             $filas .= '<tr><td class="fecha">' . self::e(self::local($a['creado_en'])) . '</td><td>' . self::e($nombres[$a['accion']] ?? $a['accion']) . ' ' . self::e($obj) . '</td><td>' . self::e((string) ($a['nombre'] ?? '—')) . '</td></tr>';
         }
         $cuerpo = '<p class="lead">Últimos 100 movimientos del panel. Las direcciones IP se guardan cifradas.</p>'
@@ -334,11 +430,31 @@ final class Panel
 
     private function pagina(int $codigo, string $titulo, string $cuerpo, ?array $usuario, array &$s): array
     {
-        $nav = $usuario === null ? '' : '<nav class="menu" aria-label="Panel"><a href="./">Consultas</a><a href="?vista=suscriptores">Suscriptores</a><a href="?vista=actividad">Actividad</a>'
-            . '<form method="post" class="salir">' . $this->csrf($s) . '<input type="hidden" name="accion" value="salir"><button type="submit">Salir</button></form></nav>';
+        $nav = '';
+        if ($usuario !== null) {
+            $items = $this->centroDatos !== null ? ['./' => 'Inicio', '?vista=clientes' => 'Clientes', '?vista=pendientes' => 'Pendientes'] : [];
+            if ($this->centroDatos !== null && Permisos::tiene($usuario, 'facturacion')) {
+                $items['?vista=cobros'] = 'Facturación';
+            }
+            if (Permisos::tiene($usuario, 'consultas')) {
+                $items['?vista=consultas'] = 'Consultas';
+                $items['?vista=suscriptores'] = 'Suscriptores';
+            }
+            if (Permisos::esAdmin($usuario)) {
+                if ($this->centroDatos !== null) {
+                    $items['?vista=equipo'] = 'Equipo';
+                }
+                $items['?vista=actividad'] = 'Actividad';
+            }
+            $nav = '<nav class="menu" aria-label="Panel">';
+            foreach ($items as $href => $texto) {
+                $nav .= '<a href="' . self::e($href) . '">' . $texto . '</a>';
+            }
+            $nav .= '<form method="post" class="salir">' . $this->csrf($s) . '<input type="hidden" name="accion" value="salir"><button type="submit">Salir</button></form></nav>';
+        }
         $html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title>'
-            . '<link rel="stylesheet" href="panel.css"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head><body>'
+            . '<link rel="stylesheet" href="panel.css?v=20261209"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head><body>'
             . '<header class="barra"><span class="marca">TEGIA LEGAL <small>Panel</small></span>'
             . ($usuario ? '<span class="quien">' . self::e($usuario['nombre']) . '</span>' : '') . $nav . '</header>'
             . '<main><h1>' . self::e($titulo) . '</h1>' . $cuerpo . '</main>'

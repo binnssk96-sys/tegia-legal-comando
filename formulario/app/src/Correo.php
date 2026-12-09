@@ -140,6 +140,55 @@ final class Correo
         return $this->enviar($para, $nombre, 'Configura tu acceso al panel — Tegia Legal', $texto, $html, $this->cfg['responder_a'], 'panel-configuracion');
     }
 
+    // ---------- Portal de clientes (correos de servicio, no comerciales) ----------
+
+    private const MOTIVO_PORTAL = 'Correo de servicio para clientes de Tegia Legal. No es comercial.';
+
+    /** Enlace para crear la contraseña del portal (o cambiarla, si $recuperar). */
+    public function portalEnlace(string $para, string $nombre, string $cliente, string $enlace, string $vence, bool $recuperar = false): bool
+    {
+        $n = self::primerNombre($nombre);
+        $intro = $recuperar ? 'Pediste cambiar la contraseña de tu portal de clientes de Tegia Legal. Usa este enlace para crear una nueva:'
+            : 'Te damos acceso al portal de clientes de Tegia Legal' . ($cliente !== '' ? ' para ' . $cliente : '') . '. Allí puedes ver en qué va tu caso, lo que hemos hecho y los próximos pasos.';
+        $boton = $recuperar ? 'Crear una contraseña nueva' : 'Crear mi contraseña';
+        $texto = "Hola {$n}:\n\n{$intro}\n\n{$boton}: {$enlace}\n\nEl enlace funciona una sola vez y vence el {$vence} (hora de Colombia).\n"
+            . ($recuperar ? "Si no lo pediste, ignora este correo: tu contraseña actual sigue igual.\n" : "Cada vez que entres te enviaremos a este correo un código de 6 dígitos para confirmar que eres tú.\n")
+            . "\nEquipo Tegia Legal\n\n" . $this->pieTexto(self::MOTIVO_PORTAL);
+        $html = $this->html('<p style="margin:0 0 14px">' . self::e($intro) . '</p>'
+            . '<p style="margin:8px 0 10px"><a href="' . self::e($enlace) . '" style="display:inline-block;background:#2a5c44;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">' . self::e($boton) . '</a></p>'
+            . '<p style="margin:0 0 14px">El enlace funciona una sola vez y vence el ' . self::e($vence) . ' (hora de Colombia).</p>'
+            . '<p style="margin:0 0 14px">' . ($recuperar ? 'Si no lo pediste, ignora este correo: tu contraseña actual sigue igual.' : 'Cada vez que entres te enviaremos a este correo un código de 6 dígitos para confirmar que eres tú.') . '</p>'
+            . '<p style="margin:22px 0 0;color:#111312"><strong>Equipo Tegia Legal</strong></p>',
+            self::MOTIVO_PORTAL, null, 'PORTAL DE CLIENTES', $recuperar ? "Hola {$n}, cambia tu contraseña" : "Hola {$n}, este es tu acceso al portal");
+        return $this->enviar($para, $nombre, $recuperar ? 'Cambia tu contraseña del portal — Tegia Legal' : 'Tu acceso al portal de clientes — Tegia Legal',
+            $texto, $html, $this->cfg['responder_a'], $recuperar ? 'portal-recuperar' : 'portal-invitacion');
+    }
+
+    /** Código de 6 dígitos para entrar al portal. */
+    public function portalCodigo(string $para, string $nombre, string $codigo): bool
+    {
+        $n = self::primerNombre($nombre);
+        $texto = "Hola {$n}:\n\nTu código para entrar al portal de clientes de Tegia Legal es:\n\n{$codigo}\n\nVence en 10 minutos. Si no estabas entrando al portal, cambia tu contraseña y avísanos.\n\nEquipo Tegia Legal\n\n"
+            . $this->pieTexto(self::MOTIVO_PORTAL);
+        $html = $this->html('<p style="margin:0 0 14px">Tu código para entrar al portal de clientes es:</p>'
+            . '<p style="margin:6px 0 18px;font-size:32px;letter-spacing:8px;font-weight:700;color:#111312;font-family:Menlo,Consolas,monospace">' . self::e($codigo) . '</p>'
+            . '<p style="margin:0 0 14px">Vence en 10 minutos. Si no estabas entrando al portal, cambia tu contraseña y avísanos.</p>',
+            self::MOTIVO_PORTAL, null, 'PORTAL DE CLIENTES', 'Tu código de ingreso');
+        return $this->enviar($para, $nombre, "{$codigo} es tu código del portal — Tegia Legal", $texto, $html, $this->cfg['responder_a'], 'portal-codigo');
+    }
+
+    /** Aviso de novedad. No incluye el contenido (secreto profesional): solo invita a entrar al portal. */
+    public function portalNovedad(string $para, string $nombre, string $caso, string $enlace): bool
+    {
+        $n = self::primerNombre($nombre);
+        $texto = "Hola {$n}:\n\nHay una novedad en tu caso «{$caso}». Entra al portal para verla:\n\n{$enlace}\n\nEquipo Tegia Legal\n\n" . $this->pieTexto(self::MOTIVO_PORTAL);
+        $html = $this->html('<p style="margin:0 0 14px">Hay una novedad en tu caso <strong>' . self::e($caso) . '</strong>. Por confidencialidad no la incluimos en el correo: entra al portal para verla.</p>'
+            . '<p style="margin:8px 0 10px"><a href="' . self::e($enlace) . '" style="display:inline-block;background:#2a5c44;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">Ver mi caso</a></p>'
+            . '<p style="margin:22px 0 0;color:#111312"><strong>Equipo Tegia Legal</strong></p>',
+            self::MOTIVO_PORTAL, null, 'NOVEDAD EN TU CASO', "{$n}, hay una novedad en tu caso");
+        return $this->enviar($para, $nombre, 'Novedad en tu caso — Tegia Legal', $texto, $html, $this->cfg['responder_a'], 'portal-novedad');
+    }
+
     /** @param array<string,string> $cabeceras */
     private function enviar(string $para, string $paraNombre, string $asunto, string $texto, string $html, string $responderA, string $categoria,
         array $cabeceras = [], bool $medir = false): bool

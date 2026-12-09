@@ -169,7 +169,14 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
 - Cifrado en reposo: NIT/documento, notas del cliente, descripción del caso y actuaciones. Títulos de casos/pendientes en claro (para listar). Todo queda en la bitácora.
 - Consulta del sitio → botón "Crear cliente con estos datos" (marca la consulta como cliente, no duplica).
 - `visible_cliente` en actuaciones y pendientes ya existe para el portal de clientes.
-- Siguientes fases propuestas: 2) portal de clientes (acceso propio, ve solo lo marcado visible); 3) prospección (base Cámara de Comercio 1 a 1, calendario mensual Ley 2300, seguimiento de interesados, suscripción directa con evidencia, historial de comunicaciones por correo); 4) estadísticas (lo de SendGrid es histórico; desde 07/12 todo es Hostinger).
+- **FASE 2 — Portal de clientes DESPLEGADO el 09/12/2026: https://www.tegialegal.com/portal/** (`Portal.php`, `PortalDatos.php`, `public_html/portal/` con `.htaccess`, `index.php`, `portal.css`; sin JavaScript; cookie `tegia_portal` path /portal/). Migración 004 aplicada (tabla `portal_usuarios`, columna `clientes.portal_cobros`). Pruebas: `pruebas/pruebas-portal.php` (59); esquema común de pruebas en `pruebas/esquema-prueba.php`.
+  - Acceso: lo da la administradora o el responsable del cliente desde la ficha del cliente ("Portal del cliente" → "Dar acceso"). Correo desde info@ con enlace de 72 h para crear contraseña (mín. 10). Varias personas por cliente; un correo = una cuenta.
+  - Ingreso: correo + contraseña → código de 6 dígitos al correo (10 min, 5 intentos; se guarda solo su HMAC). Bloqueo: 5 fallos por cuenta u 8 por IP en 15 min. Mismo mensaje exista o no la cuenta. "Olvidé mi contraseña": enlace de 2 h; la clave vieja sirve hasta usarlo.
+  - El cliente ve: sus casos (estado, área, radicado, abogado, fechas), actuaciones y pendientes marcados "visible al cliente", y sus cuentas de cobro solo si el equipo activa "Mostrarlas". Nunca descripción interna, notas, honorarios ni casos de otros clientes.
+  - Aviso de novedad: casilla al registrar una actuación visible; el correo NO incluye el texto (solo enlace al caso).
+  - Quitar acceso cierra la sesión abierta de inmediato; "Enviar enlace nuevo" reactiva y anula la clave. Cliente inactivo = portal cerrado. Todo en la bitácora (Actividad) como "Portal: …".
+  - 09/12: probé en vivo "olvidé" y "entrar" con un correo inexistente (prueba-inexistente@example.com) → quedan 2 "Portal: intento fallido" en Actividad.
+- Siguientes fases propuestas: 2) ~~portal de clientes~~ (hecho) (acceso propio, ve solo lo marcado visible); 3) prospección (base Cámara de Comercio 1 a 1, calendario mensual Ley 2300, seguimiento de interesados, suscripción directa con evidencia, historial de comunicaciones por correo); 4) estadísticas (lo de SendGrid es histórico; desde 07/12 todo es Hostinger).
 
 ## Arquitectura objetivo (centro de comandos)
 - Base de datos de contactos/casos (con origen y prueba del consentimiento por contacto).

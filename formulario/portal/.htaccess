@@ -1,0 +1,17 @@
+# public_html/portal/ — portal de clientes. Solo se sirven la página y su hoja de estilos.
+Options -Indexes
+DirectoryIndex index.php
+<FilesMatch ".*">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^(index\.php|portal\.css)?$">
+    Require all granted
+</FilesMatch>
+<IfModule LiteSpeed>
+    CacheDisable public /
+    CacheDisable private /
+</IfModule>
+<IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex, nofollow"
+    Header always set Cache-Control "no-store, private"
+</IfModule>

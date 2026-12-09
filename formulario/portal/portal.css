@@ -1,0 +1,71 @@
+/* Portal de clientes de Tegia Legal: colores del manual (negro/gris, verde en acentos), lectura cómoda en celular. */
+:root { --tinta:#111312; --carbon:#3d4543; --verde:#2a5c44; --salvia:#b3c6be; --gris:#6f7673; --linea:#e2e8e4; --suave:#f5f8f6; --alerta:#a1261b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--suave); color: var(--carbon); font: 16px/1.6 Montserrat, -apple-system, "Segoe UI", Arial, sans-serif; }
+a { color: var(--verde); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+.barra { display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; background: var(--tinta); color: #fff; padding: 14px 20px; border-bottom: 4px solid var(--verde); }
+.marca { font-weight: 700; letter-spacing: .14em; font-size: 14px; }
+.marca small { font-weight: 500; letter-spacing: .04em; opacity: .65; margin-left: 8px; }
+.quien { opacity: .75; font-size: 13.5px; }
+.menu { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.menu a { color: #fff; text-decoration: none; padding: 7px 12px; border-radius: 8px; font-size: 14px; }
+.menu a:hover { background: rgba(255,255,255,.1); }
+.salir { margin: 0; }
+.salir button { margin: 0; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+main { max-width: 860px; margin: 0 auto; padding: 30px 20px 48px; }
+h1 { color: var(--tinta); font-size: 26px; line-height: 1.25; margin: 0 0 16px; letter-spacing: -.01em; }
+h2 { color: var(--tinta); font-size: 18px; margin: 32px 0 12px; }
+.lead { max-width: 60ch; font-size: 16.5px; }
+.sub { display: block; color: var(--gris); font-size: 13px; }
+.enlaces { margin: 14px 0; }
+.volver { text-decoration: none; font-size: 14px; }
+.tarjeta-form { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 6px; max-width: 440px; }
+label { font-size: 13.5px; font-weight: 600; color: var(--tinta); margin-top: 8px; }
+input { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border: 1.5px solid var(--linea); border-radius: 10px; background: var(--suave); color: var(--carbon); }
+#codigo { font-size: 24px; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+button { margin-top: 14px; background: var(--verde); color: #fff; border: 0; border-radius: 10px; padding: 13px 18px; font: 600 15.5px Montserrat, Arial, sans-serif; cursor: pointer; }
+button:hover { background: #1e4433; }
+button.secundario { background: #fff; color: var(--verde); border: 1.5px solid var(--verde); padding: 8px 14px; font-size: 14px; }
+.en-linea { margin: 12px 0 0; }
+.alerta { background: #fdf1f0; border: 1px solid #f1c8c3; color: var(--alerta); border-radius: 10px; padding: 10px 14px; max-width: 440px; }
+.ok { background: #eef6f1; border: 1px solid #cfe3d8; color: var(--verde); border-radius: 10px; padding: 10px 14px; max-width: 560px; }
+.vacio { background: #fff; border: 1px dashed var(--linea); border-radius: 12px; padding: 20px; color: var(--gris); }
+.casos { display: grid; gap: 12px; }
+.tarjeta-caso { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; background: #fff; border: 1px solid var(--linea); border-left: 5px solid var(--verde); border-radius: 12px; padding: 16px 18px; text-decoration: none; color: var(--carbon); }
+.tarjeta-caso:hover { border-color: var(--salvia); border-left-color: var(--verde); box-shadow: 0 2px 10px rgba(17,19,18,.06); }
+.tarjeta-caso strong { color: var(--tinta); font-size: 17px; }
+.estado { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
+.k-abierto { color: #8a5a00; } .k-en_curso { color: var(--verde); } .k-en_espera { color: var(--gris); } .k-cerrado { color: var(--tinta); }
+.resumen-caso { background: #fff; border: 1px solid var(--linea); border-radius: 14px; padding: 18px 20px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0 0; }
+dt { color: var(--gris); font-size: 13.5px; } dd { margin: 0; overflow-wrap: anywhere; }
+.pasos-lista { list-style: none; margin: 0 0 10px; padding: 0; background: #fff; border: 1px solid var(--linea); border-radius: 12px; }
+.pasos-lista li { padding: 12px 16px; border-bottom: 1px solid var(--linea); }
+.pasos-lista li:last-child { border-bottom: 0; }
+.pasos-lista .fecha { display: inline-block; min-width: 96px; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.pasos-lista .hecho { color: var(--gris); }
+.marca-ok { color: var(--verde); font-weight: 700; }
+.linea-tiempo { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--salvia); }
+.linea-tiempo li { position: relative; padding: 0 0 18px 14px; }
+.linea-tiempo li::before { content: ""; position: absolute; left: -25px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--verde); border: 2px solid var(--suave); }
+.linea-tiempo .fecha { font-size: 13px; font-weight: 600; color: var(--gris); }
+.linea-tiempo .texto { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 12px 14px; margin-top: 4px; overflow-wrap: anywhere; }
+.tabla { overflow-x: auto; background: #fff; border: 1px solid var(--linea); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+th { text-align: left; font-size: 12px; color: var(--gris); font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--linea); }
+td { padding: 10px 14px; border-bottom: 1px solid var(--linea); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.contacto { margin-top: 34px; background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 14px 18px; font-size: 14.5px; }
+.pie { max-width: 860px; margin: 0 auto; padding: 0 20px 32px; color: var(--gris); font-size: 12px; }
+@media (max-width: 640px) {
+  .menu { margin-left: 0; }
+  h1 { font-size: 22px; }
+  .tabla table, .tabla tbody, .tabla tr, .tabla td { display: block; }
+  .tabla thead { display: none; }
+  .tabla tr { padding: 10px 0; border-bottom: 1px solid var(--linea); }
+  .tabla tr:last-child { border-bottom: 0; }
+  .tabla td { border: 0; padding: 2px 16px; }
+  .tabla td.num { text-align: left; }
+}

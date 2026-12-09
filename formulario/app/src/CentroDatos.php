@@ -331,6 +331,62 @@ final class CentroDatos
         $this->db->prepare("UPDATE cobros SET estado = 'anulado' WHERE id = ? AND estado = 'pendiente'")->execute([$id]);
     }
 
+    // ---------- Portal de clientes (lado del equipo) ----------
+
+    public function accesosPortal(int $clienteId): array
+    {
+        $st = $this->db->prepare("SELECT id, correo, nombre, activo, ultimo_ingreso, invitacion_expira, CASE WHEN clave_hash = '' THEN 1 ELSE 0 END AS sin_clave
+            FROM portal_usuarios WHERE cliente_id = ? ORDER BY activo DESC, nombre");
+        $st->execute([$clienteId]);
+        return $st->fetchAll();
+    }
+
+    public function accesoPortal(int $id): ?array
+    {
+        $st = $this->db->prepare('SELECT pu.*, cl.nombre AS cliente FROM portal_usuarios pu JOIN clientes cl ON cl.id = pu.cliente_id WHERE pu.id = ?');
+        $st->execute([$id]);
+        return $st->fetch() ?: null;
+    }
+
+    public function correoPortalEnUso(string $correo): bool
+    {
+        $st = $this->db->prepare('SELECT COUNT(*) FROM portal_usuarios WHERE correo = ?');
+        $st->execute([mb_strtolower(trim($correo))]);
+        return (int) $st->fetchColumn() > 0;
+    }
+
+    public function invitarPortal(int $clienteId, string $correo, string $nombre, string $sha, string $expira, int $uid, string $ahora): int
+    {
+        $this->db->prepare("INSERT INTO portal_usuarios (cliente_id, correo, nombre, clave_hash, activo, invitacion_sha256, invitacion_expira, creado_por, creado_en) VALUES (?, ?, ?, '', 1, ?, ?, ?, ?)")
+            ->execute([$clienteId, mb_strtolower(trim($correo)), $nombre, $sha, $expira, $uid, $ahora]);
+        return (int) $this->db->lastInsertId();
+    }
+
+    /** Enlace nuevo enviado por el equipo: reactiva el acceso y anula la contraseña anterior. */
+    public function reinvitarPortal(int $id, string $sha, string $expira): void
+    {
+        $this->db->prepare("UPDATE portal_usuarios SET activo = 1, clave_hash = '', codigo_hmac = NULL, codigo_expira = NULL, invitacion_sha256 = ?, invitacion_expira = ? WHERE id = ?")
+            ->execute([$sha, $expira, $id]);
+    }
+
+    public function quitarPortal(int $id): void
+    {
+        $this->db->prepare('UPDATE portal_usuarios SET activo = 0, codigo_hmac = NULL, codigo_expira = NULL, invitacion_sha256 = NULL, invitacion_expira = NULL WHERE id = ?')->execute([$id]);
+    }
+
+    public function ponerPortalCobros(int $clienteId, bool $mostrar): void
+    {
+        $this->db->prepare('UPDATE clientes SET portal_cobros = ? WHERE id = ?')->execute([$mostrar ? 1 : 0, $clienteId]);
+    }
+
+    /** Personas que ya entran al portal (activas y con contraseña), para avisarles de novedades. */
+    public function destinatariosPortal(int $clienteId): array
+    {
+        $st = $this->db->prepare("SELECT correo, nombre FROM portal_usuarios WHERE cliente_id = ? AND activo = 1 AND clave_hash <> ''");
+        $st->execute([$clienteId]);
+        return $st->fetchAll();
+    }
+
     // ---------- Inicio ----------
 
     /** @return array{casos_activos:int,vencidos:int,semana:int,por_cobrar:int,cobros_vencidos:int} */

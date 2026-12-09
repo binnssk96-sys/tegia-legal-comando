@@ -415,10 +415,15 @@ final class Panel
             'ver_caso' => 'Vio un caso', 'crear_caso' => 'Creó un caso', 'cambio_caso' => 'Cambió un caso', 'crear_actuacion' => 'Registró una actuación',
             'crear_pendiente' => 'Creó un pendiente', 'pendiente_hecho' => 'Cerró un pendiente', 'pendiente_reabierto' => 'Reabrió un pendiente',
             'crear_cobro' => 'Creó una cuenta de cobro', 'crear_pago' => 'Registró un pago', 'anular_cobro' => 'Anuló una cuenta de cobro',
-            'invitar_usuario' => 'Invitó a alguien del equipo', 'cambio_usuario' => 'Cambió permisos del equipo', 'reinvitar_usuario' => 'Envió un enlace de acceso nuevo'];
+            'invitar_usuario' => 'Invitó a alguien del equipo', 'cambio_usuario' => 'Cambió permisos del equipo', 'reinvitar_usuario' => 'Envió un enlace de acceso nuevo',
+            'portal_dar_acceso' => 'Dio acceso al portal a un cliente', 'portal_reenviar' => 'Reenvió el acceso al portal', 'portal_quitar_acceso' => 'Quitó un acceso al portal',
+            'portal_cobros' => 'Cambió si el portal muestra cobros', 'aviso_portal' => 'Avisó al cliente de una novedad',
+            'portal_ingreso' => 'Portal: un cliente entró', 'portal_salida' => 'Portal: un cliente salió', 'portal_fallido' => 'Portal: intento fallido',
+            'portal_codigo_enviado' => 'Portal: se envió un código de ingreso', 'portal_codigo_fallido' => 'Portal: código equivocado', 'portal_bloqueado' => 'Portal: ingreso bloqueado por intentos',
+            'portal_clave' => 'Portal: un cliente creó su contraseña', 'portal_recuperar' => 'Portal: un cliente pidió cambiar su contraseña', 'portal_ver_caso' => 'Portal: un cliente vio su caso'];
         $filas = '';
         foreach ($this->datos->actividad() as $a) {
-            $obj = $a['objeto'] && preg_match('/^(consulta|cliente|caso|cobro|usuario):(\d+)/', (string) $a['objeto'], $mm) ? '#' . $mm[2] : '';
+            $obj = $a['objeto'] && preg_match('/^(consulta|cliente|caso|cobro|usuario|portal):(\d+)/', (string) $a['objeto'], $mm) ? '#' . $mm[2] : '';
             $filas .= '<tr><td class="fecha">' . self::e(self::local($a['creado_en'])) . '</td><td>' . self::e($nombres[$a['accion']] ?? $a['accion']) . ' ' . self::e($obj) . '</td><td>' . self::e((string) ($a['nombre'] ?? '—')) . '</td></tr>';
         }
         $cuerpo = '<p class="lead">Últimos 100 movimientos del panel. Las direcciones IP se guardan cifradas.</p>'
@@ -454,7 +459,7 @@ final class Panel
         }
         $html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title>'
-            . '<link rel="stylesheet" href="panel.css?v=20261209"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head><body>'
+            . '<link rel="stylesheet" href="panel.css?v=20261209b"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head><body>'
             . '<header class="barra"><span class="marca">TEGIA LEGAL <small>Panel</small></span>'
             . ($usuario ? '<span class="quien">' . self::e($usuario['nombre']) . '</span>' : '') . $nav . '</header>'
             . '<main><h1>' . self::e($titulo) . '</h1>' . $cuerpo . '</main>'

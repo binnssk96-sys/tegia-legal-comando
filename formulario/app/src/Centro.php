@@ -96,7 +96,7 @@ final class Centro
         ($this->registrar)('ver_cliente', 'cliente:' . $id);
         $doc = $this->descifrar($c['documento_cifrado']);
         $notas = $this->descifrar($c['notas_cifradas']);
-        $cuerpo = '<p><a href="?vista=clientes" class="volver">← Clientes</a></p>' . self::aviso($ok)
+        $cuerpo = '<p><a href="?vista=clientes" class="volver">← Clientes</a></p>' . self::aviso($ok, self::AVISOS_PORTAL)
             . '<div class="ficha"><div><p class="sub">' . ($c['tipo'] === 'persona' ? 'Persona' : 'Empresa') . ' · cliente #' . $id
             . ($c['estado'] === 'activo' ? '' : ' · inactivo') . '</p><dl>'
             . ($doc !== '' ? '<dt>' . ($c['tipo'] === 'persona' ? 'Documento' : 'NIT') . '</dt><dd>' . self::e($doc) . '</dd>' : '')
@@ -113,6 +113,7 @@ final class Centro
             $cuerpo .= '<div class="cabecera"><h2>Cobros</h2></div>' . $this->tablaCobros($this->d->cobros(null, $id), false)
                 . '<details class="desplegable"><summary>Nueva cuenta de cobro</summary>' . $this->formCobro($id, null, $this->d->casos($u, $id)) . '</details>';
         }
+        $cuerpo .= $this->seccionPortal($c, $u);
         return self::r((string) $c['nombre'], $cuerpo);
     }
 
@@ -126,7 +127,7 @@ final class Centro
         $desc = $this->descifrar($k['descripcion_cifrada']);
         $fact = Permisos::tiene($u, 'facturacion');
         $miembros = implode(', ', array_map(static fn(array $m): string => (string) $m['nombre'], $k['miembros']));
-        $cuerpo = '<p><a href="?vista=cliente&amp;id=' . (int) $k['cliente_id'] . '" class="volver">← ' . self::e($k['cliente']) . '</a></p>' . self::aviso($ok)
+        $cuerpo = '<p><a href="?vista=cliente&amp;id=' . (int) $k['cliente_id'] . '" class="volver">← ' . self::e($k['cliente']) . '</a></p>' . self::aviso($ok, self::AVISOS_PORTAL)
             . '<div class="ficha"><div><p class="sub">' . self::e($k['area']) . ' · caso #' . $id . '</p>'
             . '<p>' . self::estadoCaso((string) $k['estado']) . '</p><dl>'
             . '<dt>Cliente</dt><dd><a href="?vista=cliente&amp;id=' . (int) $k['cliente_id'] . '">' . self::e($k['cliente']) . '</a></dd>'
@@ -166,6 +167,7 @@ final class Centro
             . '<label for="a-fecha">Fecha</label><input id="a-fecha" name="fecha" type="date" value="' . $this->hoy . '" required>'
             . '<label for="a-desc">Qué se hizo</label><textarea id="a-desc" name="descripcion" rows="4" maxlength="4000" required></textarea>'
             . '<label class="check"><input type="checkbox" name="visible_cliente" value="1"> El cliente podrá verla en su portal</label>'
+            . '<label class="check"><input type="checkbox" name="avisar" value="1"> Avisar al cliente por correo que hay una novedad (solo si es visible; el correo no incluye el texto)</label>'
             . '<button type="submit">Registrar</button></form></details>';
 
         if ($fact) {
@@ -293,6 +295,9 @@ final class Centro
             'equipo_invitar' => Permisos::esAdmin($u) ? $this->invitar($post) : $this->prohibido(),
             'equipo_guardar' => Permisos::esAdmin($u) ? $this->guardarMiembro($post) : $this->prohibido(),
             'equipo_reinvitar' => Permisos::esAdmin($u) ? $this->reinvitar($post) : $this->prohibido(),
+            'portal_invitar' => $this->portalInvitar($post, $u),
+            'portal_reinvitar', 'portal_quitar' => $this->portalCambiar($accion, $post, $u),
+            'portal_cobros' => $this->portalCobros($post, $u),
             default => null,
         };
     }
@@ -385,9 +390,24 @@ final class Centro
         if ($desc === '' || $fecha === null) {
             return self::r('Datos no válidos', '<p>Escribe qué se hizo y una fecha válida. Usa el botón Atrás del navegador para corregirlo.</p>', 400);
         }
-        $this->d->crearActuacion($casoId, $fecha, $this->cif->cifrar($desc), isset($post['visible_cliente']), (int) $u['id'], $this->f());
+        $visible = isset($post['visible_cliente']);
+        $this->d->crearActuacion($casoId, $fecha, $this->cif->cifrar($desc), $visible, (int) $u['id'], $this->f());
         ($this->registrar)('crear_actuacion', 'caso:' . $casoId);
-        return ['redirigir' => '?vista=caso&id=' . $casoId . '&ok=1'];
+        $ok = '1';
+        if ($visible && isset($post['avisar'])) {
+            $caso = $this->d->caso($casoId, $u);
+            $dest = $this->d->destinatariosPortal((int) $caso['cliente_id']);
+            $enviados = 0;
+            foreach ($dest as $p) {
+                try {
+                    $enviados += $this->correo !== null && $this->correo->portalNovedad((string) $p['correo'], (string) $p['nombre'], (string) $caso['titulo'], $this->urlPortal() . '?vista=caso&id=' . $casoId) ? 1 : 0;
+                } catch (\Throwable) {
+                }
+            }
+            ($this->registrar)('aviso_portal', 'caso:' . $casoId);
+            $ok = $dest === [] ? 'sin_portal' : ($enviados === count($dest) ? 'avisado' : 'sin_correo');
+        }
+        return ['redirigir' => '?vista=caso&id=' . $casoId . '&ok=' . $ok];
     }
 
     private function crearPendiente(array $post, array $u): array
@@ -507,6 +527,130 @@ final class Centro
         $this->d->reinvitar((int) $m['id'], $sha, $expira);
         ($this->registrar)('reinvitar_usuario', 'usuario:' . $m['id']);
         return ['redirigir' => '?vista=equipo&ok=' . ($this->enviarInvitacion((string) $m['correo'], (string) $m['nombre'], $token, $expira) ? 'reinvitado' : 'sin_correo')];
+    }
+
+    // ---------- Portal de clientes ----------
+
+    private const AVISOS_PORTAL = [
+        'portal_invitado' => 'Acceso creado. Le enviamos un correo con el enlace para crear su contraseña (vence en 72 horas).',
+        'portal_reinvitado' => 'Enviamos un enlace nuevo. La contraseña anterior quedó anulada.',
+        'portal_quitado' => 'Acceso quitado. Esa persona ya no puede entrar al portal.',
+        'avisado' => 'Actuación registrada y aviso enviado al cliente.',
+        'sin_portal' => 'Actuación registrada. No se envió aviso: nadie de este cliente tiene acceso activo al portal todavía.',
+        'sin_correo' => 'Se guardó, pero algún correo no salió. Intenta de nuevo en unos minutos.',
+    ];
+
+    /** Dar o quitar acceso al portal: administradora o responsable del cliente. */
+    private static function gestionaPortal(array $c, array $u): bool
+    {
+        return Permisos::esAdmin($u) || (int) ($c['responsable_id'] ?? 0) === (int) $u['id'];
+    }
+
+    private function seccionPortal(array $c, array $u): string
+    {
+        $id = (int) $c['id'];
+        $gestiona = self::gestionaPortal($c, $u);
+        $filas = '';
+        foreach ($this->d->accesosPortal($id) as $a) {
+            $estado = !(int) $a['activo'] ? 'Sin acceso' : ((int) $a['sin_clave'] ? 'Esperando que cree su contraseña' : 'Activo');
+            $botones = '';
+            if ($gestiona) {
+                $botones = '<form method="post" class="en-linea">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="portal_reinvitar"><input type="hidden" name="id" value="' . (int) $a['id'] . '">'
+                    . '<button type="submit" class="secundario">' . ((int) $a['activo'] ? 'Enviar enlace nuevo' : 'Devolver acceso') . '</button></form>'
+                    . ((int) $a['activo'] ? '<form method="post" class="en-linea">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="portal_quitar"><input type="hidden" name="id" value="' . (int) $a['id'] . '">'
+                        . '<button type="submit" class="secundario">Quitar acceso</button></form>' : '');
+            }
+            $filas .= '<tr><td>' . self::e($a['nombre']) . '<span class="sub">' . self::e($a['correo']) . '</span></td><td>' . self::e($estado) . '</td>'
+                . '<td class="fecha">' . ($a['ultimo_ingreso'] ? self::local((string) $a['ultimo_ingreso']) : '—') . '</td><td class="botones">' . $botones . '</td></tr>';
+        }
+        $html = '<div class="cabecera"><h2>Portal del cliente</h2><a href="' . self::e($this->urlPortal()) . '" rel="noopener" target="_blank">Abrir el portal</a></div>'
+            . '<p class="sub">En el portal el cliente ve sus casos, el estado, el responsable y solo las actuaciones y pendientes marcados como «visible al cliente». Nunca ve la descripción interna, las notas ni los honorarios.</p>'
+            . ($filas === '' ? '<p class="vacio">Nadie de este cliente tiene acceso al portal todavía.</p>'
+                : '<div class="tabla"><table><thead><tr><th scope="col">Persona</th><th scope="col">Estado</th><th scope="col">Último ingreso</th><th scope="col"><span class="oculto">Acciones</span></th></tr></thead><tbody>' . $filas . '</tbody></table></div>');
+        if (!$gestiona) {
+            return $html . '<p class="sub">Solo la administradora o el responsable del cliente pueden dar o quitar acceso.</p>';
+        }
+        if (Permisos::tiene($u, 'facturacion')) {
+            $html .= '<form method="post" class="en-linea">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="portal_cobros"><input type="hidden" name="cliente_id" value="' . $id . '">'
+                . '<input type="hidden" name="mostrar" value="' . ((int) ($c['portal_cobros'] ?? 0) ? '0' : '1') . '">'
+                . '<p class="sub">Cuentas de cobro en el portal: <strong>' . ((int) ($c['portal_cobros'] ?? 0) ? 'se muestran' : 'no se muestran') . '</strong> '
+                . '<button type="submit" class="secundario">' . ((int) ($c['portal_cobros'] ?? 0) ? 'Ocultarlas' : 'Mostrarlas') . '</button></p></form>';
+        }
+        return $html . '<details class="desplegable"><summary>Dar acceso al portal</summary><form method="post" class="tarjeta-form ancho">' . $this->campoCsrf()
+            . '<input type="hidden" name="accion" value="portal_invitar"><input type="hidden" name="cliente_id" value="' . $id . '">'
+            . '<div class="fila"><div><label for="pt-nombre">Nombre de la persona</label><input id="pt-nombre" name="nombre" maxlength="120" required value="' . ($c['tipo'] === 'persona' ? self::e((string) $c['nombre']) : '') . '"></div>'
+            . '<div><label for="pt-correo">Su correo</label><input id="pt-correo" name="correo" type="email" maxlength="254" required value="' . self::e((string) ($c['correo'] ?? '')) . '"></div></div>'
+            . '<p class="sub">Le llegará un correo desde info@tegialegal.com con un enlace para crear su contraseña. Cada vez que entre recibirá un código en ese mismo correo.</p>'
+            . '<button type="submit">Dar acceso y enviar el correo</button></form></details>';
+    }
+
+    private function portalInvitar(array $post, array $u): array
+    {
+        $c = $this->d->cliente(self::id($post, 'cliente_id') ?? 0, $u);
+        if ($c === null || !self::gestionaPortal($c, $u)) {
+            return $this->prohibido();
+        }
+        $nombre = self::texto($post, 'nombre', 120);
+        $correo = mb_strtolower(self::texto($post, 'correo', 254));
+        if ($nombre === '' || !filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+            return self::r('Datos no válidos', '<p>Revisa el nombre y el correo. Usa el botón Atrás del navegador para corregirlo.</p>', 400);
+        }
+        if ($this->d->correoPortalEnUso($correo)) {
+            return self::r('Ese correo ya tiene acceso', '<p>Ese correo ya tiene una cuenta en el portal (de este u otro cliente). Usa «Enviar enlace nuevo» en su fila o escribe otro correo.</p>', 409);
+        }
+        [$token, $sha, $expira] = $this->nuevoToken(72);
+        $id = $this->d->invitarPortal((int) $c['id'], $correo, $nombre, $sha, $expira, (int) $u['id'], $this->f());
+        ($this->registrar)('portal_dar_acceso', 'cliente:' . $c['id']);
+        $ok = $this->enviarPortal($correo, $nombre, (string) $c['nombre'], $token, $expira);
+        return ['redirigir' => '?vista=cliente&id=' . $c['id'] . '&ok=' . ($ok ? 'portal_invitado' : 'sin_correo')];
+    }
+
+    private function portalCambiar(string $accion, array $post, array $u): array
+    {
+        $a = $this->d->accesoPortal(self::id($post, 'id') ?? 0);
+        $c = $a !== null ? $this->d->cliente((int) $a['cliente_id'], $u) : null;
+        if ($c === null || !self::gestionaPortal($c, $u)) {
+            return $this->prohibido();
+        }
+        if ($accion === 'portal_quitar') {
+            $this->d->quitarPortal((int) $a['id']);
+            ($this->registrar)('portal_quitar_acceso', 'cliente:' . $c['id']);
+            return ['redirigir' => '?vista=cliente&id=' . $c['id'] . '&ok=portal_quitado'];
+        }
+        [$token, $sha, $expira] = $this->nuevoToken(72);
+        $this->d->reinvitarPortal((int) $a['id'], $sha, $expira);
+        ($this->registrar)('portal_reenviar', 'cliente:' . $c['id']);
+        $ok = $this->enviarPortal((string) $a['correo'], (string) $a['nombre'], (string) $c['nombre'], $token, $expira);
+        return ['redirigir' => '?vista=cliente&id=' . $c['id'] . '&ok=' . ($ok ? 'portal_reinvitado' : 'sin_correo')];
+    }
+
+    private function portalCobros(array $post, array $u): array
+    {
+        $c = $this->d->cliente(self::id($post, 'cliente_id') ?? 0, $u);
+        if ($c === null || !self::gestionaPortal($c, $u) || !Permisos::tiene($u, 'facturacion')) {
+            return $this->prohibido();
+        }
+        $this->d->ponerPortalCobros((int) $c['id'], ($post['mostrar'] ?? '') === '1');
+        ($this->registrar)('portal_cobros', 'cliente:' . $c['id']);
+        return ['redirigir' => '?vista=cliente&id=' . $c['id'] . '&ok=1'];
+    }
+
+    private function enviarPortal(string $correo, string $nombre, string $cliente, string $token, string $expira): bool
+    {
+        if ($this->correo === null) {
+            return false;
+        }
+        $vence = (new DateTimeImmutable($expira, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Bogota'))->format('d/m/Y \a \l\a\s g:i a');
+        try {
+            return $this->correo->portalEnlace($correo, $nombre, $cliente, $this->urlPortal() . '?accion=clave&t=' . $token, $vence);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function urlPortal(): string
+    {
+        return rtrim((string) ($this->cfg['url_portal'] ?? 'https://www.tegialegal.com/portal/'), '/') . '/';
     }
 
     // =====================================================================
@@ -688,10 +832,10 @@ final class Centro
     }
 
     /** @return array{0:string,1:string,2:string} token, su huella y su vencimiento (UTC, 48 h) */
-    private function nuevoToken(): array
+    private function nuevoToken(int $horas = 48): array
     {
         $token = bin2hex(random_bytes(32));
-        return [$token, hash('sha256', $token), $this->ahora->setTimezone(new DateTimeZone('UTC'))->modify('+48 hours')->format('Y-m-d H:i:s')];
+        return [$token, hash('sha256', $token), $this->ahora->setTimezone(new DateTimeZone('UTC'))->modify('+' . $horas . ' hours')->format('Y-m-d H:i:s')];
     }
 
     private function enviarInvitacion(string $correo, string $nombre, string $token, string $expira): bool
@@ -746,7 +890,7 @@ final class Centro
             return '';
         }
         $m = $mensajes[$ok] ?? 'Cambios guardados.';
-        return '<p class="' . ($ok === 'sin_correo' ? 'alerta' : 'ok') . '" role="status">' . self::e($m) . '</p>';
+        return '<p class="' . (in_array($ok, ['sin_correo', 'sin_portal'], true) ? 'alerta' : 'ok') . '" role="status">' . self::e($m) . '</p>';
     }
 
     private static function estadoCaso(string $e): string

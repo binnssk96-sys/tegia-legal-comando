@@ -116,3 +116,5 @@ button.secundario:hover { background: var(--suave); }
   .tabla td.num { text-align: left; }
   .tabla td .en-linea { margin-top: 6px; }
 }
+.botones { white-space: nowrap; }
+.botones .en-linea { display: inline-block; margin: 0 6px 4px 0; }

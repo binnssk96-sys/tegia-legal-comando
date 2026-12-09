@@ -55,7 +55,7 @@ Estados: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 depende del usuario
 
 ## Centro de comandos (adelantado, dic 2026)
 - ✅ Fase 1 (09/12): equipo con permisos e invitaciones, clientes, casos, actuaciones, pendientes, facturación, inicio. En https://www.tegialegal.com/panel/
-- ⏳ Fase 2: portal de clientes.
+- ✅ Fase 2 (09/12): portal de clientes en https://www.tegialegal.com/portal/
 - ⏳ Fase 3: prospección (Cámara de Comercio 1 a 1, calendario, seguimiento, historial por correo).
 - ⏳ Fase 4: estadísticas.
 

@@ -137,6 +137,35 @@ final class Smtp
         }
     }
 
+    /** Comprueba usuario y contraseña sin enviar nada: true si el servidor acepta el inicio de sesión. */
+    public function probarAcceso(): bool
+    {
+        try {
+            [$escribir, $leer, $cerrar] = ($this->abrir)();
+        } catch (\Throwable $e) {
+            $this->ultimoError = $e->getMessage();
+            return false;
+        }
+        try {
+            $esperados = [[null, 220], ['EHLO tegialegal.com', 250], ['AUTH LOGIN', 334],
+                [base64_encode($this->cfg['smtp_usuario']), 334], [base64_encode($this->cfg['smtp_clave']), 235]];
+            foreach ($esperados as [$orden, $espera]) {
+                if ($orden !== null) {
+                    $escribir($orden . "\r\n");
+                }
+                [$codigo, $texto] = self::respuesta($leer);
+                if ($codigo !== $espera) {
+                    $this->ultimoError = "smtp {$codigo}: " . mb_substr($texto, 0, 120);
+                    return false;
+                }
+            }
+            $escribir("QUIT\r\n");
+            return true;
+        } finally {
+            $cerrar();
+        }
+    }
+
     /** Lee una respuesta (posiblemente de varias líneas "250-…") y devuelve [código, texto]. */
     private static function respuesta(callable $leer): array
     {

@@ -45,8 +45,8 @@ function servidor(array &$charla, array $fallar = []): callable
 
 function cfg(): array
 {
-    return ['smtp_servidor' => 'smtp.hostinger.com', 'smtp_puerto' => 465, 'smtp_usuario' => 'notificaciones@tegialegal.com', 'smtp_clave' => 'Clave-de-prueba-1',
-        'sendgrid_clave' => '', 'remitente_envio' => 'notificaciones@tegialegal.com', 'remitente' => 'info@tegialegal.com', 'remitente_nombre' => 'Tegia Legal',
+    return ['smtp_servidor' => 'smtp.hostinger.com', 'smtp_puerto' => 465, 'smtp_usuario' => 'info@tegialegal.com', 'smtp_clave' => 'Clave-de-prueba-1',
+        'sendgrid_clave' => '', 'remitente_envio' => 'info@tegialegal.com', 'remitente' => 'info@tegialegal.com', 'remitente_nombre' => 'Tegia Legal',
         'responder_a' => 'info@tegialegal.com', 'aviso_para' => 'mariaramirez@tegialegal.com', 'url_confirmar' => 'https://www.tegialegal.com/formulario/confirmar.php',
         'url_politica' => 'https://www.tegialegal.com/politica-de-tratamiento-de-datos', 'telefono' => '+57 304 683 0354', 'whatsapp' => 'https://wa.me/573046830354'];
 }
@@ -67,15 +67,15 @@ function partes(string $datos): array
 
 echo "Mensaje MIME\n";
 $cuerpo = ['personalizations' => [['to' => [['email' => 'laura@ejemplo.com', 'name' => 'Laura Gómez']]]],
-    'from' => ['email' => 'notificaciones@tegialegal.com', 'name' => 'Tegia Legal'], 'reply_to' => ['email' => 'info@tegialegal.com'],
+    'from' => ['email' => 'info@tegialegal.com', 'name' => 'Tegia Legal'], 'reply_to' => ['email' => 'info@tegialegal.com'],
     'subject' => 'Guía práctica: 5 puntos que tu empresa debe revisar por la Reforma Laboral',
     'content' => [['type' => 'text/plain', 'value' => "Hola Laura:\n.línea con punto"], ['type' => 'text/html', 'value' => '<p>Hola</p><a clicktracking="off" href="https://x">Darme de baja</a>']],
     'headers' => ['List-Unsubscribe' => '<https://www.tegialegal.com/formulario/baja.php?c=1&f=a>', 'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click', "X-Malo\r\nBcc" => 'x', 'X-Inyeccion' => "a\r\nBcc: otro@ejemplo.com"],
     'tracking_settings' => ['open_tracking' => ['enable' => true]], 'categories' => ['secuencia-guia']];
 $m = Smtp::mensaje($cuerpo, 'Sun, 06 Dec 2026 19:00:00 -0500', 'abc');
 $p = partes($m['datos']);
-ok($m['de'] === 'notificaciones@tegialegal.com' && $m['para'] === 'laura@ejemplo.com', 'remitente y destinatario del sobre');
-ok(str_contains($p['cabeceras'], "From: Tegia Legal <notificaciones@tegialegal.com>\r\n"), 'From con el nombre Tegia Legal');
+ok($m['de'] === 'info@tegialegal.com' && $m['para'] === 'laura@ejemplo.com', 'remitente y destinatario del sobre');
+ok(str_contains($p['cabeceras'], "From: Tegia Legal <info@tegialegal.com>\r\n"), 'From con el nombre Tegia Legal');
 ok(str_contains($p['cabeceras'], "Reply-To: <info@tegialegal.com>\r\n"), 'las respuestas van a info@');
 ok(str_contains($p['cabeceras'], 'To: =?UTF-8?B?' . base64_encode('Laura Gómez') . '?= <laura@ejemplo.com>'), 'nombre con tilde codificado (RFC 2047)');
 preg_match('/^Subject: (.*?)\r\n(?! )/ms', $p['cabeceras'], $s);
@@ -94,8 +94,8 @@ $enviado = $correo->secuencia(['contacto_id' => 7, 'nombre' => 'Laura Gómez', '
     'https://www.tegialegal.com/formulario/baja.php?c=7&f=0123', ['List-Unsubscribe' => '<https://www.tegialegal.com/formulario/baja.php?c=7&f=0123>', 'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click']);
 ok($enviado === true, 'la secuencia se envía por SMTP');
 ok($charla[0] === "EHLO tegialegal.com\r\n" && $charla[1] === "AUTH LOGIN\r\n", 'saluda y se autentica');
-ok($charla[2] === base64_encode('notificaciones@tegialegal.com') . "\r\n" && $charla[3] === base64_encode('Clave-de-prueba-1') . "\r\n", 'usuario y clave del buzón de envíos');
-ok($charla[4] === "MAIL FROM:<notificaciones@tegialegal.com>\r\n" && $charla[5] === "RCPT TO:<laura@ejemplo.com>\r\n", 'sobre: de notificaciones@ para la persona');
+ok($charla[2] === base64_encode('info@tegialegal.com') . "\r\n" && $charla[3] === base64_encode('Clave-de-prueba-1') . "\r\n", 'usuario y clave del buzón info@');
+ok($charla[4] === "MAIL FROM:<info@tegialegal.com>\r\n" && $charla[5] === "RCPT TO:<laura@ejemplo.com>\r\n", 'sobre: de info@ para la persona');
 $datos = $charla[7];
 ok(str_ends_with($datos, "\r\n.\r\n") && $charla[8] === "QUIT\r\n", 'termina DATA y cierra');
 $p = partes(substr($datos, 0, -3));
@@ -109,6 +109,12 @@ set_error_handler(static function (int $n, string $m): bool { throw new \ErrorEx
 try { $okSin = (new Correo($sinClave, (new Smtp($sinClave, servidor($charla)))->transporte()))->confirmacion(['nombre' => 'Laura', 'correo' => 'laura@ejemplo.com', 'token' => 't']); } catch (\ErrorException) { $okSin = false; }
 restore_error_handler();
 ok($okSin === true, 'funciona sin clave de SendGrid en la configuración (sin avisos de PHP)');
+
+$charla = [];
+ok((new Smtp(cfg(), servidor($charla)))->probarAcceso() === true && $charla[4] === "QUIT\r\n" && count($charla) === 5, 'probarAcceso: inicia sesión y sale sin enviar nada');
+$cola = ["220 listo\r\n", "250 hola\r\n", "334 u\r\n", "334 p\r\n", "535 credenciales\r\n"];
+$malo = new Smtp(cfg(), static function () use (&$cola): array { return [static function (string $d): void {}, static function () use (&$cola): string { return (string) array_shift($cola); }, static function (): void {}]; });
+ok($malo->probarAcceso() === false && str_starts_with((string) $malo->ultimoError, 'smtp 535'), 'probarAcceso: contraseña equivocada devuelve false');
 
 echo "Errores\n";
 foreach (['AUTH' => "535 credenciales\r\n", 'RCPT' => "550 no existe\r\n", 'DATOS' => "554 rechazado\r\n"] as $paso => $r) {

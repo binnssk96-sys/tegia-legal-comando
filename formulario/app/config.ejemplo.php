@@ -18,12 +18,12 @@ return [
     'envio'         => 'smtp',
     'smtp_servidor' => 'smtp.hostinger.com',
     'smtp_puerto'   => 465,
-    // Buzón SOLO para envíos (no se lee): si alguien entra al servidor no ve la bandeja de info@.
-    'smtp_usuario'  => 'notificaciones@tegialegal.com',
+    // Buzón que envía (decisión 09/12/2026: info@, sin buzones extra). Si cambia su contraseña en hPanel, actualizarla aquí.
+    'smtp_usuario'  => 'info@tegialegal.com',
     'smtp_clave'    => '',
     // Solo si envio = 'sendgrid': clave RESTRINGIDA a "Mail Send".
     'sendgrid_clave'   => '',
-    'remitente_envio'  => 'notificaciones@tegialegal.com', // From real (debe ser el buzón autenticado)
+    'remitente_envio'  => 'info@tegialegal.com',           // From real (debe ser el buzón autenticado)
     'remitente'        => 'info@tegialegal.com',           // dirección que muestra el pie
     'remitente_nombre' => 'Tegia Legal',
     'responder_a'      => 'info@tegialegal.com',

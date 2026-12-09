@@ -103,6 +103,13 @@ ok(str_contains($p['text/html'], 'GUÍA PRÁCTICA') && str_contains($p['text/htm
 ok(str_contains($p['text/html'], 'info@tegialegal.com · +57 304 683 0354') && str_contains($p['text/html'], 'Darme de baja'), 'pie aprobado con info@ y la baja');
 ok(str_contains($p['cabeceras'], "Reply-To: <info@tegialegal.com>"), 'responder lleva a info@');
 
+$charla = [];
+$sinClave = cfg(); unset($sinClave['sendgrid_clave']);
+set_error_handler(static function (int $n, string $m): bool { throw new \ErrorException($m, 0, $n); });
+try { $okSin = (new Correo($sinClave, (new Smtp($sinClave, servidor($charla)))->transporte()))->confirmacion(['nombre' => 'Laura', 'correo' => 'laura@ejemplo.com', 'token' => 't']); } catch (\ErrorException) { $okSin = false; }
+restore_error_handler();
+ok($okSin === true, 'funciona sin clave de SendGrid en la configuración (sin avisos de PHP)');
+
 echo "Errores\n";
 foreach (['AUTH' => "535 credenciales\r\n", 'RCPT' => "550 no existe\r\n", 'DATOS' => "554 rechazado\r\n"] as $paso => $r) {
     $charla = [];

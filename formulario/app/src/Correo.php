@@ -14,7 +14,7 @@ final class Correo
     private $transporte;
 
     /**
-     * @param array{sendgrid_clave:string,remitente:string,remitente_nombre:string,responder_a:string,
+     * @param array{sendgrid_clave?:string,remitente:string,remitente_nombre:string,responder_a:string,
      *   aviso_para:string,url_confirmar:string,url_politica:string,telefono:string,whatsapp:string} $cfg
      */
     public function __construct(private array $cfg, ?callable $transporte = null)
@@ -164,7 +164,7 @@ final class Correo
         try {
             [$estado] = ($this->transporte)(
                 'https://api.sendgrid.com/v3/mail/send',
-                ['Authorization: Bearer ' . $this->cfg['sendgrid_clave'], 'Content-Type: application/json'],
+                ['Authorization: Bearer ' . ($this->cfg['sendgrid_clave'] ?? ''), 'Content-Type: application/json'],
                 json_encode($cuerpo, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
             );
         } catch (\Throwable) {

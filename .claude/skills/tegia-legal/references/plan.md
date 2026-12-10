@@ -57,7 +57,7 @@ Estados: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 depende del usuario
 - ✅ Fase 1 (09/12): equipo con permisos e invitaciones, clientes, casos, actuaciones, pendientes, facturación, inicio. En https://www.tegialegal.com/panel/
 - ✅ Fase 2 (09/12): portal de clientes en https://www.tegialegal.com/portal/
 - ✅ Fase 3 (09/12): prospección (importar base, tandas con aprobación, calendario, calentamiento, seguimiento, suscripción con evidencia, historial por correo). Envío apagado hasta que el usuario apruebe.
-- 🟡 Fase 4 (10/12): CRM (renombra Prospección) con flujos de correo, analíticas de campañas y formularios, panel rediseñado con logo e íconos de ayuda, envío automático con página de un solo uso para la clave. Código listo y probado (460 pruebas); despliegue pendiente de reconectar Hostinger.
+- ✅ Fase 4 (10/12): CRM (renombra Prospección) con flujos de correo, analíticas de campañas y formularios, panel rediseñado con logo e íconos de ayuda, envío automático con página de un solo uso para la clave. 460 pruebas; desplegado y verificado el 10/12. Falta que el usuario guarde la clave de info@tegia-legal.com.
 
 ## Agentes y "turnos" (tareas programadas)
 Las sesiones de Claude no están siempre encendidas; los "agentes" son tareas programadas que arrancan una sesión, hacen su trabajo y dejan resultados. Pocas tareas, bien definidas.

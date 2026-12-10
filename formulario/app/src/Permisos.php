@@ -14,7 +14,7 @@ final class Permisos
         'todos_clientes' => 'Ver todos los clientes y casos (sin esto, solo los que tiene asignados)',
         'facturacion' => 'Ver y registrar cuentas de cobro y pagos',
         'consultas' => 'Ver las consultas del sitio web y los suscriptores',
-        'prospeccion' => 'Prospección: bases de la Cámara, tandas, seguimientos e historial por correo',
+        'prospeccion' => 'CRM: empresas, flujos de correo, envíos, seguimientos y analíticas',
     ];
 
     public static function esAdmin(array $u): bool

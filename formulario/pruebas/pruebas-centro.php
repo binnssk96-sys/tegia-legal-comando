@@ -55,7 +55,7 @@ ok($r['codigo'] === 303 && isset($sa['uid']), 'la cuenta madre entra');
 $r = $get($sa, []);
 ok(str_contains($r['html'], '<h1>Inicio</h1>') && str_contains($r['html'], 'Casos activos'), 'al entrar se ve el inicio del centro de comandos');
 foreach (['Clientes', 'Pendientes', 'Facturación', 'Consultas', 'Equipo', 'Actividad'] as $m) {
-    ok(str_contains($r['html'], '>' . $m . '</a>'), "la administradora ve «{$m}» en el menú");
+    ok(str_contains($r['html'], '<span>' . $m . '</span></a>'), "la administradora ve «{$m}» en el menú");
 }
 
 echo "Equipo e invitaciones\n";
@@ -94,7 +94,7 @@ ok(str_contains($get($sa, [])['html'], 'Ingresar al panel'), 'y la sesión de 8 
 [$sl, $r] = $entrar('laura@ejemplo.com', 'clave de laura 2026', $secLaura);
 ok($r['codigo'] === 303, 'Laura entra con su contraseña y su código');
 $r = $get($sl, []);
-ok(str_contains($r['html'], '>Facturación</a>') && !str_contains($r['html'], '>Equipo</a>') && !str_contains($r['html'], '>Consultas</a>') && !str_contains($r['html'], '>Actividad</a>'), 'Laura ve solo lo que le permiten');
+ok(str_contains($r['html'], '<span>Facturación</span></a>') && !str_contains($r['html'], '<span>Equipo</span></a>') && !str_contains($r['html'], '<span>Consultas</span></a>') && !str_contains($r['html'], '<span>Actividad</span></a>'), 'Laura ve solo lo que le permiten');
 foreach (['equipo', 'actividad', 'consultas', 'suscriptores'] as $v) {
     ok($get($sl, ['vista' => $v])['codigo'] === 403, "sin permiso, «{$v}» responde 403");
 }

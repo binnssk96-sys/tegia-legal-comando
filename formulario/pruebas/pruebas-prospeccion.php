@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Pruebas de la prospección (fase 3): php formulario/pruebas/pruebas-prospeccion.php
+// Pruebas del CRM (prospección, flujos, envíos y analíticas): php formulario/pruebas/pruebas-prospeccion.php
 // SQLite en memoria y transporte simulado: no se envía nada real.
 
 namespace Tegia\Formulario;
@@ -39,6 +39,7 @@ $envioApagado = new ProspeccionEnvio($pd, $cif, $cfg, $transporte, $reloj_f);   
 $envioAuto = new ProspeccionEnvio($pd, $cif, $cfgAuto, $transporte, $reloj_f);
 $suscritos = new \ArrayObject();
 $alSuscribir = static function (int $c) use ($suscritos): void { $suscritos[] = $c; };
+$flujos = new Flujos($pd, $cif, $reloj_f);
 $panel = new Panel(new PanelDatos($db), $cif, $cfg, $reloj_f, new CentroDatos($db), $correo, $pd, $envioManual, $alSuscribir);
 $panelAuto = new Panel(new PanelDatos($db), $cif, $cfgAuto, $reloj_f, new CentroDatos($db), $correo, $pd, $envioAuto, $alSuscribir);
 
@@ -89,11 +90,11 @@ ok(count(Prospeccion::leerCsv("RAZON SOCIAL,NIT,CORREO\nX,1,x@x.com\n", false)['
 ok(Prospeccion::leerCsv("NOMBRE;TELEFONO\nX;1\n")['error'] !== null, 'avisa si no hay columna de correo');
 
 echo "Permisos e importación\n";
-ok($get($sc, ['vista' => 'prospeccion'])['codigo'] === 403 && $post($sc, ['accion' => 'prospectos_importar'])['codigo'] === 403, 'sin el permiso de prospección no se ve ni se importa');
-ok(!str_contains($get($sc, ['vista' => 'inicio'])['html'], '?vista=prospeccion') && str_contains($get($sb, ['vista' => 'inicio'])['html'], '?vista=prospeccion'), 'el menú muestra Prospección solo a quien tiene el permiso');
+ok($get($sc, ['vista' => 'crm'])['codigo'] === 403 && $get($sc, ['vista' => 'prospeccion'])['codigo'] === 403 && $post($sc, ['accion' => 'prospectos_importar'])['codigo'] === 403, 'sin el permiso del CRM no se ve ni se importa');
+ok(!str_contains($get($sc, ['vista' => 'inicio'])['html'], '?vista=crm') && str_contains($get($sb, ['vista' => 'inicio'])['html'], '<span>CRM</span>'), 'el menú muestra CRM solo a quien tiene el permiso');
 $r = $post($sb, ['accion' => 'prospectos_importar', 'origen' => 'camara', 'detalle' => 'Cámara de Comercio Aburrá Sur, noviembre 2026', 'solo_sociedades' => '1'], ['archivo' => ['contenido' => $csvLatin]]);
 ok($r['codigo'] === 200 && str_contains($r['html'], 'No se envió nada'), 'importa y dice que no envió nada');
-ok(str_contains($r['html'], '<b>5</b><span>Prospectos nuevos') && str_contains($r['html'], '<b>1</b><span>Ya estaban') && str_contains($r['html'], '<b>1</b><span>Sin correo')
+ok(str_contains($r['html'], '<b>5</b><span>Empresas nuevas') && str_contains($r['html'], '<b>1</b><span>Ya estaban') && str_contains($r['html'], '<b>1</b><span>Sin correo')
     && str_contains($r['html'], '<b>1</b><span>Personas naturales') && str_contains($r['html'], '<b>1</b><span>Ya suscritos') && str_contains($r['html'], '<b>1</b><span>Se dieron de baja'), 'cuenta nuevos, repetidos, inválidos, omitidos, suscritos y bajas');
 $alfa = $pd->prospectoPorCorreo('gerencia@alfa.com');
 ok($alfa !== null && $alfa['estado'] === 'nuevo' && $alfa['origen'] === 'camara' && $alfa['origen_detalle'] === 'Cámara de Comercio Aburrá Sur, noviembre 2026' && $alfa['lote'] !== null, 'guarda el origen del dato y la base de la que vino');
@@ -106,58 +107,82 @@ $r = $post($sb, ['accion' => 'prospecto_crear', 'empresa' => 'Referida S.A.S.', 
 ok(str_contains((string) $r['redirigir'], 'vista=prospecto&id='), 'agrega un prospecto a mano');
 ok($post($sb, ['accion' => 'prospecto_crear', 'empresa' => 'Otra', 'correo' => 'gerencia@alfa.com'])['codigo'] === 409, 'no deja repetir un correo');
 
-echo "Plantillas\n";
-$r = $get($sb, ['vista' => 'plantillas']);
-ok(str_contains($r['html'], 'Reforma laboral: ¿ya revisaron su Reglamento Interno?') && str_contains($r['html'], 'Buenos días, equipo de Ejemplo S.A.S.:') && str_contains($r['html'], 'registro mercantil público'), 'muestra el primer contacto aprobado con la línea del origen del dato');
-ok(!str_contains($r['html'], 'plantilla_aprobar'), 'quien no es administradora no ve el botón de aprobar');
-$seg1 = $pd->plantilla('seguimiento_1');
-ok($post($sb, ['accion' => 'plantilla_aprobar', 'id' => (string) $seg1['id'], 'confirmo' => '1'])['codigo'] === 403, 'solo la administradora aprueba plantillas');
-$r = $post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'seguimiento_1', 'fecha' => '2026-12-11', 'cantidad' => '5']);
-ok($r['codigo'] === 400 && str_contains($r['html'], 'no está aprobada'), 'no se arma una tanda con una plantilla en borrador');
-$pri = $pd->plantilla('primer_contacto');
-$post($sb, ['accion' => 'plantilla_guardar', 'id' => (string) $pri['id'], 'asunto' => $pri['asunto'], 'cuerpo' => $pri['cuerpo'] . "\n\nCAMBIO"]);
-ok($pd->plantilla('primer_contacto')['estado'] === 'borrador', 'editar una plantilla la devuelve a borrador');
-ok($post($sa, ['accion' => 'plantilla_aprobar', 'id' => (string) $pri['id']])['codigo'] === 400, 'aprobar exige confirmar');
-$post($sa, ['accion' => 'plantilla_guardar', 'id' => (string) $pri['id'], 'asunto' => $pri['asunto'], 'cuerpo' => $pri['cuerpo']]);
-$post($sa, ['accion' => 'plantilla_aprobar', 'id' => (string) $pri['id'], 'confirmo' => '1']);
-ok($pd->plantilla('primer_contacto')['estado'] === 'aprobada' && $pd->plantilla('primer_contacto')['cuerpo'] === $pri['cuerpo'], 'la administradora la aprueba de nuevo');
+echo "Flujos\n";
+$fl = $pd->flujos()[0];
+$fid = (string) $fl['id'];
+$pasos = $pd->pasos((int) $fid);
+ok($fl['nombre'] === 'Reforma laboral (RIT)' && $fl['estado'] === 'borrador' && count($pasos) === 4, 'la migración deja el flujo inicial en borrador con 4 pasos');
+ok($pasos[0]['asunto'] === 'Reforma laboral: ¿ya revisaron su Reglamento Interno?' && (int) $pasos[1]['espera_dias'] === 7 && $pasos[1]['asunto'] === 'Seguimiento: Reglamento Interno de {{empresa}}'
+    && $pasos[3]['tipo'] === 'tarea' && (int) $pasos[3]['espera_dias'] === 3, 'los pasos salen de las plantillas: primer contacto, dos seguimientos a 7 días y una tarea de cierre');
+$r = $get($sb, ['vista' => 'flujo', 'id' => $fid]);
+ok(str_contains($r['html'], 'Buenos días, equipo de Ejemplo S.A.S.:') && str_contains($r['html'], 'registro mercantil público') && str_contains($r['html'], 'Día 14'), 'la página del flujo muestra el correo con un ejemplo, la línea del origen y los días');
+ok(!str_contains($r['html'], 'flujo_aprobar') && str_contains($r['html'], 'espera la aprobación'), 'quien no es administradora no ve el botón de aprobar');
+ok(str_contains($get($sb, ['vista' => 'flujos'])['html'], 'Reforma laboral (RIT)'), 'la lista de flujos lo muestra');
+ok($post($sb, ['accion' => 'flujo_aprobar', 'id' => $fid, 'confirmo' => '1'])['codigo'] === 403, 'solo la administradora aprueba flujos');
+$r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-11', 'cantidad' => '5']);
+ok($r['codigo'] === 400 && str_contains($r['html'], 'flujo aprobado'), 'no se inscribe a nadie en un flujo en borrador');
+$p1 = $pasos[0];
+$post($sb, ['accion' => 'paso_guardar', 'flujo' => $fid, 'id' => (string) $p1['id'], 'tipo' => 'correo', 'espera_dias' => '0', 'asunto' => $p1['asunto'], 'cuerpo' => $p1['cuerpo'] . "\n\nCAMBIO"]);
+ok(str_ends_with($pd->paso((int) $p1['id'])['cuerpo'], 'CAMBIO') && $pd->flujo((int) $fid)['estado'] === 'borrador', 'el equipo puede editar un paso y el flujo queda en borrador');
+ok($post($sb, ['accion' => 'paso_guardar', 'flujo' => $fid, 'tipo' => 'correo', 'espera_dias' => '7', 'asunto' => '', 'cuerpo' => 'x'])['codigo'] === 400, 'un correo sin asunto no se guarda');
+ok($post($sa, ['accion' => 'flujo_aprobar', 'id' => $fid])['codigo'] === 400, 'aprobar exige confirmar');
+$post($sa, ['accion' => 'paso_guardar', 'flujo' => $fid, 'id' => (string) $p1['id'], 'tipo' => 'correo', 'espera_dias' => '0', 'asunto' => $p1['asunto'], 'cuerpo' => $p1['cuerpo']]);
+$r = $post($sa, ['accion' => 'flujo_aprobar', 'id' => $fid, 'confirmo' => '1']);
+ok(str_contains((string) $r['redirigir'], 'ok=aprobado') && $pd->flujo((int) $fid)['estado'] === 'aprobado' && $pd->paso((int) $p1['id'])['cuerpo'] === $p1['cuerpo'], 'la administradora lo aprueba');
+$r = $post($sb, ['accion' => 'flujo_crear', 'nombre' => 'Datos personales', 'descripcion' => 'Prueba']);
+preg_match('/id=(\d+)/', (string) $r['redirigir'], $mf);
+$f2 = $mf[1] ?? '0';
+ok($pd->flujo((int) $f2)['estado'] === 'borrador', 'el equipo crea un flujo nuevo en borrador');
+ok(str_contains($post($sa, ['accion' => 'flujo_aprobar', 'id' => $f2, 'confirmo' => '1'])['html'], 'al menos un paso'), 'un flujo sin pasos no se aprueba');
+$post($sb, ['accion' => 'paso_guardar', 'flujo' => $f2, 'tipo' => 'tarea', 'espera_dias' => '0', 'tarea' => 'Llamar']);
+ok(str_contains($post($sa, ['accion' => 'flujo_aprobar', 'id' => $f2, 'confirmo' => '1'])['html'], 'tiene que ser un correo'), 'ni uno que empieza con una tarea');
+$post($sb, ['accion' => 'paso_borrar', 'flujo' => $f2, 'id' => (string) $pd->pasos((int) $f2)[0]['id']]);
+ok($pd->pasos((int) $f2) === [], 'se puede borrar un paso');
 
-echo "Tandas\n";
-ok(str_contains($post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-13', 'cantidad' => '5'])['html'], 'domingo o festivo'), 'no se programa un domingo');
-ok(str_contains($post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-25', 'cantidad' => '5'])['html'], 'domingo o festivo'), 'no se programa un festivo');
-ok($post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-09', 'cantidad' => '5'])['codigo'] === 400, 'no se programa en el pasado');
-// 10 prospectos más para probar el cupo del calentamiento (10 al día la primera semana).
+echo "Inscripción\n";
+ok(str_contains($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-13', 'cantidad' => '5'])['html'], 'domingo o festivo'), 'no se inscribe para un domingo');
+ok(str_contains($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-25', 'cantidad' => '5'])['html'], 'domingo o festivo'), 'no se inscribe para un festivo');
+ok($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-09', 'cantidad' => '5'])['codigo'] === 400, 'no se inscribe en el pasado');
+// 10 empresas más para probar el cupo del calentamiento (10 al día la primera semana).
 for ($i = 1; $i <= 10; $i++) {
     $pd->crear(['empresa' => "Empresa {$i} S.A.S.", 'nit' => null, 'correo' => "e{$i}@empresas.co", 'contacto' => null, 'cargo' => null, 'telefono' => null, 'ciudad' => 'Envigado',
         'sector' => null, 'origen' => 'camara', 'origen_detalle' => null, 'responsable_id' => 2, 'notas_cifradas' => null, 'creado_por' => 2], '2026-12-10 15:00:00');
 }
-$r = $post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-11', 'cantidad' => '50']);
-ok((bool) preg_match('/t=(T20261211-[a-f0-9]{6})/', (string) $r['redirigir'], $mt), 'prepara la tanda del viernes');
+ok(str_contains($get($sb, ['vista' => 'flujo', 'id' => $fid])['html'], '14 empresas disponibles'), 'el flujo dice cuántas empresas se pueden inscribir');
+$r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-11', 'cantidad' => '50']);
+ok((bool) preg_match('/t=(T20261211-[a-f0-9]{6})/', (string) $r['redirigir'], $mt), 'inscribe empresas desde el viernes');
 $tanda = $mt[1] ?? '';
 $items = $pd->tandaDetalle($tanda);
 ok(count($items) === 10, 'respeta el cupo de la primera semana (10 al día)');
 ok(count(array_filter($items, static fn($c) => $c['estado'] === 'por_aprobar')) === 10, 'todo queda por aprobar');
+$ins = $db->query("SELECT estado, esperando_id FROM inscripciones WHERE tanda = " . $db->quote($tanda))->fetchAll(PDO::FETCH_ASSOC);
+ok(count($ins) === 10 && count(array_filter($ins, static fn($x) => $x['estado'] === 'por_aprobar' && $x['esperando_id'] !== null)) === 10, 'cada empresa queda inscrita por aprobar, esperando su primer correo');
 $correos = array_column($items, 'correo');
 ok(!in_array('suscrito@delta.com', $correos, true) && !in_array('baja@epsilon.com', $correos, true), 'no incluye suscriptores ni bajas');
 $horas = array_map(static fn($c) => (new DateTimeImmutable($c['programado_en'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Bogota'))->format('H:i'), $items);
 ok(min($horas) >= '09:00' && max($horas) <= '17:30', 'reparte los correos entre 9:00 y 17:30 del día');
 ok(count(array_unique(array_column($items, 'programado_en'))) === 10, 'cada correo a una hora distinta');
 $it = $items[0];
-ok($it['asunto'] === 'Reforma laboral: ¿ya revisaron su Reglamento Interno?' && str_starts_with($cif->descifrar($it['texto_cifrado']), 'Buenos días, equipo de Alfa Ingeniería S.A.S.:'), 'arma el texto con el nombre de la empresa');
+ok($it['asunto'] === 'Reforma laboral: ¿ya revisaron su Reglamento Interno?' && str_starts_with($cif->descifrar($it['texto_cifrado']), 'Buenos días, equipo de Alfa Ingeniería S.A.S.:')
+    && $it['tipo'] === 'flujo' && (int) $it['paso_id'] === (int) $p1['id'], 'arma el texto del paso 1 con el nombre de la empresa');
 $r = $get($sb, ['vista' => 'tanda', 't' => $tanda]);
-ok(str_contains($r['html'], 'info@tegia-legal.com') && str_contains($r['html'], 'info@tegialegal.com') && str_contains($r['html'], 'espera la aprobación'), 'la vista muestra remitente, respuestas y que espera aprobación');
-ok(str_contains($post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-11', 'cantidad' => '5'])['html'], 'ya está completo'), 'el día queda lleno con el cupo');
-ok($post($sb, ['accion' => 'tanda_aprobar', 'tanda' => $tanda, 'confirmo' => '1'])['codigo'] === 403, 'solo la administradora aprueba tandas');
-ok($post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $tanda])['codigo'] === 400, 'aprobar una tanda exige confirmar');
+ok(str_contains($r['html'], 'info@tegia-legal.com') && str_contains($r['html'], 'info@tegialegal.com') && str_contains($r['html'], 'espera la aprobación') && str_contains($r['html'], 'Reforma laboral (RIT)'), 'la vista muestra remitente, respuestas, flujo y que espera aprobación');
+ok(str_contains($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-11', 'cantidad' => '5'])['html'], 'ya está completo'), 'el día queda lleno con el cupo');
+ok(str_contains($get($sb, ['vista' => 'flujo', 'id' => $fid])['html'], '4 empresas disponibles'), 'las inscritas ya no están disponibles');
+ok($post($sb, ['accion' => 'tanda_aprobar', 'tanda' => $tanda, 'confirmo' => '1'])['codigo'] === 403, 'solo la administradora aprueba el envío');
+ok($post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $tanda])['codigo'] === 400, 'aprobar el envío exige confirmar');
 $r = $get($sa, ['vista' => 'inicio']);
-ok(str_contains($r['html'], 'esperando aprobación'), 'el inicio avisa que hay una tanda por aprobar');
+ok(str_contains($r['html'], 'espera aprobación'), 'el inicio avisa que hay un envío por aprobar');
+$r = $get($sb, ['vista' => 'crm']);
+ok(str_contains($r['html'], 'class="hecho"') && str_contains($r['html'], 'Aprueba el envío') && str_contains($r['html'], '10 empresas esperan tu aprobación'), 'el inicio del CRM marca los pasos hechos y el siguiente');
 
 echo "Nada sale sin aprobación ni con el envío apagado\n";
 $reloj['t'] = col('2026-12-11 18:00');
 ok($envioAuto->procesar()['enviados'] === 0 && count($salidos) === 0, 'una tanda sin aprobar no sale aunque el envío esté encendido');
 [$sa, $sb, $sc] = $sesiones();
 $post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $tanda, 'confirmo' => '1']);
-ok(count(array_filter($pd->tandaDetalle($tanda), static fn($c) => $c['estado'] === 'programado' && (int) $c['aprobada_por'] === 1)) === 10, 'al aprobar queda programada y se guarda quién aprobó');
+ok(count(array_filter($pd->tandaDetalle($tanda), static fn($c) => $c['estado'] === 'programado' && (int) $c['aprobada_por'] === 1)) === 10, 'al aprobar queda programado y se guarda quién aprobó');
+ok((int) $db->query("SELECT COUNT(*) FROM inscripciones WHERE estado = 'activa' AND aprobado_por = 1")->fetchColumn() === 10, 'y las inscripciones quedan en curso');
 $r = $envioApagado->procesar();
 ok($r['activa'] === false && count($salidos) === 0, 'con prospeccion_activa apagada no sale nada aunque haya clave');
 ok($envioManual->procesar()['activa'] === false, 'sin clave no hay envío automático');
@@ -209,7 +234,7 @@ ok($v['accion'] === 'cancelar', 'a quien está en conversación no le salen corr
 echo "Envío manual\n";
 $reloj['t'] = col('2026-12-14 10:00');
 [$sa, $sb, $sc] = $sesiones();
-$r = $post($sb, ['accion' => 'tanda_preparar', 'plantilla' => 'primer_contacto', 'fecha' => '2026-12-14', 'cantidad' => '2']);
+$r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-14', 'cantidad' => '2']);
 preg_match('/t=(T20261214-[a-f0-9]{6})/', (string) $r['redirigir'], $mt);
 $t2 = $mt[1] ?? '';
 $post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $t2, 'confirmo' => '1']);
@@ -244,7 +269,10 @@ $reloj['t'] = col('2026-12-16 09:00');
 [$sa, $sb, $sc] = $sesiones();
 $r = $get($sb, ['vista' => 'inicio']);
 ok(str_contains($r['html'], 'Alfa Ingeniería S.A.S.') && str_contains($r['html'], 'class="vencido"'), 'el inicio muestra el seguimiento vencido');
-ok(str_contains($get($sb, ['vista' => 'prospeccion'])['html'], 'Seguimientos para hoy o vencidos'), 'el resumen de prospección lista los seguimientos');
+ok(str_contains($get($sb, ['vista' => 'crm'])['html'], 'Para atender hoy') && str_contains($get($sb, ['vista' => 'crm'])['html'], 'Alfa Ingeniería S.A.S.'), 'el inicio del CRM lista lo que hay que atender');
+$fa = $flujos->avanzar();
+$ia = $db->query("SELECT estado, motivo_fin FROM inscripciones WHERE prospecto_id = " . (int) $alfa['id'])->fetch(PDO::FETCH_ASSOC);
+ok($ia['estado'] === 'terminada' && $ia['motivo_fin'] === 'respondio' && $fa['terminadas'] >= 1, 'al responder, su flujo se detiene solo');
 
 echo "Suscripción directa con evidencia\n";
 $beta = $pd->prospectoPorCorreo('contacto@beta.co');
@@ -292,13 +320,75 @@ $pd->registrar(['correo' => 'r0@x.co', 'direccion' => 'recibido', 'tipo' => 'reb
 $k = ProspeccionEnvio::cupo($pd, col('2026-12-18 10:00'));
 ok($k['cupo'] === 0 && str_contains($k['alerta'], 'pausa'), 'con más del 5 % de rebotes se pausa');
 
-echo "Seguimiento 1 y calendario\n";
-$s1 = $pd->plantilla('seguimiento_1');
-$post($sa, ['accion' => 'plantilla_aprobar', 'id' => (string) $s1['id'], 'confirmo' => '1']);
-$cand = $pd->candidatos('seguimiento_1', 50, col('2026-12-12 00:00')->format('Y-m-d H:i:s'));   // tanda del 18/12
-$cc = array_column($cand, 'correo');
-ok(in_array('e1@empresas.co', $cc, true) && !in_array('gerencia@alfa.com', $cc, true) && !in_array('e3@empresas.co', $cc, true), 'el seguimiento va a quien no respondió, no a clientes ni rebotados');
-ok(array_intersect(array_column($pd->candidatos('seguimiento_1', 50, col('2026-12-11 00:00')->format('Y-m-d H:i:s')), 'correo'), ['e1@empresas.co', 'e2@empresas.co']) === [], 'y no antes de 7 días después del primer correo');
+echo "Motor de los flujos\n";
+$e1 = $pd->prospectoPorCorreo('e1@empresas.co');
+$insE1 = static fn() => $db->query('SELECT * FROM inscripciones WHERE prospecto_id = ' . (int) $e1['id'])->fetch(PDO::FETCH_ASSOC);
+$enviado1 = $db->query('SELECT ocurrido_en FROM comunicaciones WHERE paso_id = ' . (int) $p1['id'] . ' AND prospecto_id = ' . (int) $e1['id'])->fetchColumn();
+ok($insE1()['paso_orden'] == 2 && $insE1()['esperando_id'] === null && $insE1()['proximo_en'] === utc($enviado1)->modify('+7 days')->format('Y-m-d H:i:s'), 'enviado el primer correo, el paso 2 queda para 7 días después');
+$reloj['t'] = col('2026-12-18 10:00');
+ok($flujos->avanzar()['programados'] === 0, 'antes de los 7 días no se programa el seguimiento');
+ok($db->query('SELECT motivo_fin FROM inscripciones WHERE prospecto_id = ' . (int) $beta['id'])->fetchColumn() === 'suscrito', 'quien se suscribió sale del flujo');
+ok($db->query('SELECT motivo_fin FROM inscripciones WHERE prospecto_id = ' . (int) $e3['id'])->fetchColumn() === 'rebote', 'quien rebotó sale del flujo');
+$reloj['t'] = col('2026-12-18 18:00');
+$fa = $flujos->avanzar();
+$c2 = $pd->comunicacion((int) $insE1()['esperando_id']);
+ok($fa['programados'] >= 5 && $c2 !== null && $c2['estado'] === 'programado' && $c2['asunto'] === 'Seguimiento: Reglamento Interno de Empresa 1 S.A.S.' && (int) $c2['paso_id'] === (int) $pasos[1]['id'],
+    'a los 7 días deja programado el seguimiento 1 (ya aprobado con el envío), con el nombre de la empresa');
+ok($c2['programado_en'] === col('2026-12-19 09:00')->format('Y-m-d H:i:s'), 'después de las 5:30 p. m. lo deja para el siguiente día hábil a las 9:00');
+ok($flujos->avanzar()['programados'] === 0, 'no lo duplica en la siguiente pasada');
+ok(!in_array('gerencia@alfa.com', $db->query("SELECT correo FROM comunicaciones WHERE paso_id = " . (int) $pasos[1]['id'])->fetchAll(PDO::FETCH_COLUMN), true), 'a quien respondió no le llega el seguimiento');
+$c2v = $c2 + ['estado_prospecto' => 'contactado', 'contacto_id' => null, 'cliente_id' => null];
+ok($envioAuto->verificar($c2v, col('2026-12-19 09:00'))['accion'] === 'enviar' && $envioAuto->verificar($c2v, col('2026-12-20 10:00'))['accion'] === 'esperar', 'al enviar se aplican las mismas reglas (sale el sábado, el domingo no)');
+// Pausa: los correos del flujo esperan
+[$sa, $sb, $sc] = $sesiones();
+$post($sb, ['accion' => 'flujo_pausar', 'id' => $fid]);
+ok($pd->flujo((int) $fid)['estado'] === 'pausado' && !in_array((int) $c2['id'], array_map('intval', array_column($pd->porEnviar('2027-01-01 00:00:00'), 'id')), true), 'con el flujo en pausa sus correos no salen');
+$post($sa, ['accion' => 'flujo_aprobar', 'id' => $fid, 'confirmo' => '1']);
+ok(in_array((int) $c2['id'], array_map('intval', array_column($pd->porEnviar('2027-01-01 00:00:00'), 'id')), true), 'al aprobarlo de nuevo siguen');
+// Seguimiento 1 enviado → seguimiento 2 → tarea → fin
+$pd->marcar((int) $c2['id'], 'enviado', col('2026-12-19 09:00')->format('Y-m-d H:i:s'));
+$flujos->avanzar();
+ok($insE1()['paso_orden'] == 3 && $insE1()['proximo_en'] === col('2026-12-26 09:00')->format('Y-m-d H:i:s'), 'enviado el seguimiento 1, el 2 queda para 7 días después');
+$reloj['t'] = col('2026-12-26 09:10');
+$flujos->avanzar();
+$c3 = $pd->comunicacion((int) $insE1()['esperando_id']);
+ok($c3['asunto'] === 'Último mensaje sobre el Reglamento Interno de Empresa 1 S.A.S.', 'programa el seguimiento 2');
+$pd->marcar((int) $c3['id'], 'enviado', col('2026-12-26 09:20')->format('Y-m-d H:i:s'));
+$flujos->avanzar();
+ok($insE1()['paso_orden'] == 4 && $insE1()['proximo_en'] === col('2026-12-29 09:20')->format('Y-m-d H:i:s'), 'la tarea de cierre queda para 3 días después');
+$reloj['t'] = col('2026-12-29 10:00');
+$fa = $flujos->avanzar();
+$e1 = $pd->prospecto((int) $e1['id']);
+ok($fa['tareas'] >= 1 && $e1['proximo_seguimiento'] === '2026-12-29' && $insE1()['estado'] === 'terminada' && $insE1()['motivo_fin'] === 'completo', 'la tarea pone a la empresa en "para atender hoy" y el flujo termina');
+ok((int) $db->query("SELECT COUNT(*) FROM comunicaciones WHERE tipo = 'tarea' AND prospecto_id = " . (int) $e1['id'])->fetchColumn() === 1, 'la tarea queda en el historial de la empresa');
+// Editar un paso devuelve el flujo a borrador y detiene el avance
+[$sa, $sb, $sc] = $sesiones();
+$post($sb, ['accion' => 'paso_guardar', 'flujo' => $fid, 'id' => (string) $pasos[3]['id'], 'tipo' => 'tarea', 'espera_dias' => '4', 'tarea' => 'Revisar y cerrar']);
+$e2 = $pd->prospectoPorCorreo('e2@empresas.co');
+$antes = $db->query('SELECT paso_orden, esperando_id FROM inscripciones WHERE prospecto_id = ' . (int) $e2['id'])->fetch(PDO::FETCH_ASSOC);
+$pd->marcar((int) $antes['esperando_id'], 'enviado', col('2026-12-19 09:30')->format('Y-m-d H:i:s'));
+$flujos->avanzar();
+$flujos->avanzar();
+ok($pd->flujo((int) $fid)['estado'] === 'borrador' && (int) $db->query('SELECT paso_orden FROM inscripciones WHERE prospecto_id = ' . (int) $e2['id'])->fetchColumn() === 3
+    && $db->query('SELECT esperando_id FROM inscripciones WHERE prospecto_id = ' . (int) $e2['id'])->fetchColumn() === null, 'con el flujo en borrador nadie recibe el siguiente correo');
+$post($sa, ['accion' => 'flujo_aprobar', 'id' => $fid, 'confirmo' => '1']);
+// Detener a mano desde la ficha
+$e4 = $pd->prospectoPorCorreo('e4@empresas.co');
+$i4 = $db->query('SELECT * FROM inscripciones WHERE prospecto_id = ' . (int) $e4['id'])->fetch(PDO::FETCH_ASSOC);
+$r = $get($sb, ['vista' => 'prospecto', 'id' => (string) $e4['id']]);
+ok(str_contains($r['html'], 'Reforma laboral (RIT)') && str_contains($r['html'], 'inscripcion_detener'), 'la ficha muestra el flujo en curso y el botón para detenerlo');
+$post($sb, ['accion' => 'inscripcion_detener', 'id' => (string) $i4['id']]);
+$i4 = $pd->inscripcion((int) $i4['id']);
+ok($i4['estado'] === 'detenida' && $i4['motivo_fin'] === 'manual' && (int) $db->query("SELECT COUNT(*) FROM comunicaciones WHERE inscripcion_id = " . (int) $i4['id'] . " AND estado IN ('programado', 'por_aprobar')")->fetchColumn() === 0, 'detenerlo cancela lo que tenía pendiente');
+ok($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'prospecto' => (string) $e4['id'], 'fecha' => '2026-12-30', 'cantidad' => '1'])['codigo'] === 400, 'no se vuelve a inscribir en el mismo flujo');
+// Inscribir una sola empresa desde su ficha, y cancelar ese envío
+$e9 = $pd->prospectoPorCorreo('e9@empresas.co');
+ok(str_contains($get($sb, ['vista' => 'prospecto', 'id' => (string) $e9['id']])['html'], 'Inscribir en un flujo'), 'la ficha ofrece inscribirla');
+$r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'prospecto' => (string) $e9['id'], 'fecha' => '2026-12-30', 'cantidad' => '1']);
+preg_match('/t=(T20261230-[a-f0-9]{6})/', (string) $r['redirigir'], $mt);
+ok(count($pd->tandaDetalle($mt[1] ?? '')) === 1, 'inscribe solo esa empresa, también por aprobar');
+$post($sb, ['accion' => 'tanda_cancelar', 'tanda' => $mt[1] ?? '']);
+ok($db->query('SELECT motivo_fin FROM inscripciones WHERE prospecto_id = ' . (int) $e9['id'])->fetchColumn() === 'cancelada', 'cancelar el envío detiene la inscripción');
 $r = $get($sb, ['vista' => 'calendario', 'mes' => '2026-12']);
 ok(str_contains($r['html'], 'Diciembre de 2026') && str_contains($r['html'], 'Festivo: sin envíos') && str_contains($r['html'], '10 enviados') && str_contains($r['html'], 'de la secuencia'), 'el calendario muestra festivos, enviados y la secuencia del sitio');
 ok(str_contains($get($sb, ['vista' => 'calendario', 'mes' => 'basura'])['html'], 'Diciembre de 2026'), 'un mes inválido muestra el actual');
@@ -307,15 +397,33 @@ echo "Historial por correo\n";
 $r = $get($sb, ['vista' => 'historial', 'correo' => 'Suscrito@Delta.com']);
 ok(str_contains($r['html'], 'Secuencia: Bienvenida') && str_contains($r['html'], 'Secuencia: Oferta') && str_contains($r['html'], 'formulario del sitio'), 'muestra lo que recibió del sitio');
 $r = $get($sb, ['vista' => 'historial', 'correo' => 'gerencia@alfa.com']);
-ok(str_contains($r['html'], 'Correo de prospección: Primer contacto · Enviado') && str_contains($r['html'], 'Respuesta por correo') && str_contains($r['html'], 'respondió a la prospección'), 'y lo de prospección, respuestas y la suscripción');
+ok(str_contains($r['html'], 'Correo: flujo «Reforma laboral (RIT)», paso 1 · Enviado') && str_contains($r['html'], 'Respuesta por correo') && str_contains($r['html'], 'respondió a la prospección'), 'y lo del CRM, respuestas y la suscripción');
+
+echo "Analíticas y diseño\n";
+$r = $get($sb, ['vista' => 'analiticas']);
+ok($r['codigo'] === 200 && str_contains($r['html'], 'Correos enviados por semana') && str_contains($r['html'], 'Cuándo respondieron') && str_contains($r['html'], 'Reforma laboral (RIT)'), 'analíticas del CRM por semana y por flujo');
+ok(str_contains($r['html'], 'Cámara de Comercio Aburrá Sur, noviembre 2026') && !str_contains($r['html'], 'Formularios del sitio'), 'por base, y sin la pestaña del sitio para quien no ve consultas');
+ok(!str_contains($get($sb, ['vista' => 'analiticas', 'de' => 'sitio'])['html'], 'Consultas por mes'), 'quien no ve consultas no ve las analíticas del sitio');
+$r = $get($sc, ['vista' => 'analiticas']);
+ok($r['codigo'] === 200 && str_contains($r['html'], 'Consultas por mes') && !str_contains($r['html'], 'Campañas del CRM'), 'quien ve consultas ve las de los formularios');
+$r = $get($sa, ['vista' => 'analiticas', 'de' => 'sitio']);
+ok(str_contains($r['html'], 'Campañas del CRM') && str_contains($r['html'], 'Secuencia de correos a suscriptores'), 'la administradora ve las dos');
+$paginas = [];
+foreach ([['vista' => 'crm'], ['vista' => 'flujo', 'id' => $fid], ['vista' => 'flujos'], ['vista' => 'tandas'], ['vista' => 'prospectos'], ['vista' => 'analiticas'], ['vista' => 'calendario'], ['vista' => 'bases']] as $q) {
+    $paginas[] = $get($sa, $q)['html'];
+}
+ok(count(array_filter($paginas, static fn($h) => str_contains($h, 'src="logo.svg"') && str_contains($h, 'class="ayuda"') && preg_match('/\sstyle=/', $h) === 0)) === count($paginas), 'todas las páginas llevan el logo, la ayuda ⓘ y ningún estilo en línea (CSP)');
+ok(str_contains($paginas[1], 'aria-current="page"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle'), 'en un flujo el menú marca CRM como activo');
+$s0 = [];
+ok(str_contains($panel->atender([], [], $s0, '9.9.9.9', 'GET')['html'], 'class="acceso-logo"'), 'la página de ingreso lleva el logo');
 ok(str_contains($get($sb, ['vista' => 'historial', 'correo' => 'no es correo'])['html'], 'correo válido'), 'pide un correo válido');
 
 echo "Bitácora\n";
 $acc = $db->query('SELECT accion FROM registro_panel')->fetchAll(PDO::FETCH_COLUMN);
-foreach (['importar_prospectos', 'preparar_tanda', 'aprobar_tanda', 'aprobar_plantilla', 'respuesta_prospecto', 'suscribir_prospecto', 'prospecto_cliente', 'envio_manual', 'ver_historial'] as $a) {
+foreach (['importar_prospectos', 'inscribir_flujo', 'aprobar_tanda', 'aprobar_flujo', 'cambio_flujo', 'pausar_flujo', 'detener_inscripcion', 'respuesta_prospecto', 'suscribir_prospecto', 'prospecto_cliente', 'envio_manual', 'ver_historial'] as $a) {
     ok(in_array($a, $acc, true), "registra {$a}");
 }
-ok(str_contains($get($sa, ['vista' => 'actividad'])['html'], 'Aprobó una tanda de prospección'), 'la actividad lo muestra con nombre');
+ok(str_contains($get($sa, ['vista' => 'actividad'])['html'], 'Aprobó un envío del CRM') && str_contains($get($sa, ['vista' => 'actividad'])['html'], 'Aprobó un flujo del CRM'), 'la actividad lo muestra con nombre');
 
 echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
 exit($fallas ? 1 : 0);

@@ -89,6 +89,13 @@ function prospeccionEnvio(): ProspeccionEnvio
     return new ProspeccionEnvio(new ProspeccionDatos(pdo()), new Cifrado($cfg['clave_cifrado']), $cfg, $transporte, null, __NAMESPACE__ . '\\registrar');
 }
 
+/** Motor de los flujos del CRM: deja programados los pasos que tocan (no envía). */
+function flujos(): Flujos
+{
+    $cfg = configuracion();
+    return new Flujos(new ProspeccionDatos(pdo()), new Cifrado($cfg['clave_cifrado']));
+}
+
 function formulario(): Formulario
 {
     $cfg = configuracion();

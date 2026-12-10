@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Esquema completo en SQLite para las pruebas del centro de comandos y del portal (equivalente a las migraciones 001–005).
+// Esquema completo en SQLite para las pruebas del centro de comandos y del portal (equivalente a las migraciones 001–006).
 
 namespace Tegia\Formulario;
 
@@ -29,11 +29,21 @@ function bd(): PDO
         'CREATE TABLE pagos (id INTEGER PRIMARY KEY AUTOINCREMENT, cobro_id INTEGER NOT NULL, fecha TEXT NOT NULL, valor INTEGER NOT NULL, medio TEXT NOT NULL, registrado_por INTEGER, creado_en TEXT NOT NULL)',
         "CREATE TABLE prospectos (id INTEGER PRIMARY KEY AUTOINCREMENT, empresa TEXT NOT NULL, nit TEXT, correo TEXT NOT NULL UNIQUE, contacto TEXT, cargo TEXT, telefono TEXT, ciudad TEXT, sector TEXT, origen TEXT NOT NULL DEFAULT 'camara', origen_detalle TEXT, lote TEXT, estado TEXT NOT NULL DEFAULT 'nuevo', responsable_id INTEGER, proximo_seguimiento TEXT, notas_cifradas TEXT, contacto_id INTEGER, cliente_id INTEGER, creado_por INTEGER, creado_en TEXT NOT NULL, actualizado_en TEXT NOT NULL)",
         "CREATE TABLE plantillas_prospeccion (id INTEGER PRIMARY KEY AUTOINCREMENT, clave TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, asunto TEXT NOT NULL, cuerpo TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'borrador', aprobada_por INTEGER, aprobada_en TEXT, actualizado_en TEXT NOT NULL)",
-        'CREATE TABLE comunicaciones (id INTEGER PRIMARY KEY AUTOINCREMENT, prospecto_id INTEGER, correo TEXT NOT NULL, direccion TEXT NOT NULL, tipo TEXT NOT NULL, comercial INTEGER NOT NULL DEFAULT 0, asunto TEXT, plantilla_id INTEGER, estado TEXT NOT NULL, tanda TEXT, programado_en TEXT, ocurrido_en TEXT, message_id TEXT, texto_cifrado TEXT, intentos INTEGER NOT NULL DEFAULT 0, usuario_id INTEGER, aprobada_por INTEGER, aprobada_en TEXT, creado_en TEXT NOT NULL)',
+        'CREATE TABLE comunicaciones (id INTEGER PRIMARY KEY AUTOINCREMENT, prospecto_id INTEGER, correo TEXT NOT NULL, direccion TEXT NOT NULL, tipo TEXT NOT NULL, comercial INTEGER NOT NULL DEFAULT 0, asunto TEXT, plantilla_id INTEGER, estado TEXT NOT NULL, tanda TEXT, programado_en TEXT, ocurrido_en TEXT, message_id TEXT, texto_cifrado TEXT, intentos INTEGER NOT NULL DEFAULT 0, usuario_id INTEGER, aprobada_por INTEGER, aprobada_en TEXT, creado_en TEXT NOT NULL, inscripcion_id INTEGER, paso_id INTEGER)',
+        "CREATE TABLE flujos (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, descripcion TEXT, estado TEXT NOT NULL DEFAULT 'borrador', aprobado_por INTEGER, aprobado_en TEXT, creado_por INTEGER, creado_en TEXT NOT NULL, actualizado_en TEXT NOT NULL)",
+        'CREATE TABLE flujo_pasos (id INTEGER PRIMARY KEY AUTOINCREMENT, flujo_id INTEGER NOT NULL, orden INTEGER NOT NULL, tipo TEXT NOT NULL, espera_dias INTEGER NOT NULL DEFAULT 0, asunto TEXT, cuerpo TEXT, tarea TEXT, actualizado_en TEXT NOT NULL)',
+        'CREATE TABLE inscripciones (id INTEGER PRIMARY KEY AUTOINCREMENT, flujo_id INTEGER NOT NULL, prospecto_id INTEGER NOT NULL, estado TEXT NOT NULL, paso_orden INTEGER NOT NULL DEFAULT 1, esperando_id INTEGER, proximo_en TEXT, motivo_fin TEXT, tanda TEXT, inscrito_por INTEGER, aprobado_por INTEGER, aprobado_en TEXT, creado_en TEXT NOT NULL, actualizado_en TEXT NOT NULL, UNIQUE (flujo_id, prospecto_id))',
     ] as $sql) { $db->exec($sql); }
     // Plantillas iniciales: el mismo INSERT de la migración 005, adaptado a SQLite.
     $m = (string) file_get_contents(__DIR__ . '/../app/sql/migracion-005-prospeccion.sql');
     $ins = substr($m, (int) strpos($m, 'INSERT IGNORE INTO plantillas_prospeccion'));
     $db->exec(str_replace(['INSERT IGNORE', 'UTC_TIMESTAMP()'], ['INSERT OR IGNORE', "'2026-12-06 20:00:00'"], rtrim(trim($ins), ';')));
+    // Flujo inicial: los INSERT de la migración 006 (mismo SQL, con la hora fija).
+    $m = (string) file_get_contents(__DIR__ . '/../app/sql/migracion-006-flujos.sql');
+    foreach (array_filter(array_map('trim', explode(';', (string) preg_replace('/^--.*$/m', '', $m)))) as $sql) {
+        if (str_starts_with($sql, 'INSERT INTO')) {
+            $db->exec(str_replace('UTC_TIMESTAMP()', "'2026-12-10 12:00:00'", $sql));
+        }
+    }
     return $db;
 }

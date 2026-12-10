@@ -6,8 +6,8 @@ namespace Tegia\Formulario;
 use PDO;
 
 /**
- * Datos de la prospección (fase 3): prospectos de la Cámara de Comercio, comunicaciones con cada correo,
- * plantillas con aprobación y tandas. Fechas en UTC ('Y-m-d H:i:s'); proximo_seguimiento es fecha local (Y-m-d).
+ * Datos del CRM: empresas (prospectos) de la Cámara de Comercio, comunicaciones con cada correo,
+ * flujos de comunicación con aprobación, inscripciones y tandas. Fechas en UTC ('Y-m-d H:i:s'); proximo_seguimiento es fecha local (Y-m-d).
  */
 final class ProspeccionDatos
 {
@@ -219,17 +219,18 @@ final class ProspeccionDatos
     public function registrar(array $d): int
     {
         $this->db->prepare('INSERT INTO comunicaciones (prospecto_id, correo, direccion, tipo, comercial, asunto, plantilla_id, estado, tanda, programado_en,
-                ocurrido_en, message_id, texto_cifrado, usuario_id, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                ocurrido_en, message_id, texto_cifrado, usuario_id, creado_en, inscripcion_id, paso_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
             ->execute([$d['prospecto_id'] ?? null, $d['correo'], $d['direccion'], $d['tipo'], (int) ($d['comercial'] ?? 0), $d['asunto'] ?? null,
                 $d['plantilla_id'] ?? null, $d['estado'], $d['tanda'] ?? null, $d['programado_en'] ?? null, $d['ocurrido_en'] ?? null,
-                $d['message_id'] ?? null, $d['texto_cifrado'] ?? null, $d['usuario_id'] ?? null, $d['creado_en']]);
+                $d['message_id'] ?? null, $d['texto_cifrado'] ?? null, $d['usuario_id'] ?? null, $d['creado_en'], $d['inscripcion_id'] ?? null, $d['paso_id'] ?? null]);
         return (int) $this->db->lastInsertId();
     }
 
     /** @return list<array<string,mixed>> todo lo cruzado con ese correo (o ese prospecto) */
     public function comunicaciones(string $correo, ?int $prospectoId = null): array
     {
-        $st = $this->db->prepare('SELECT c.*, u.nombre AS usuario FROM comunicaciones c LEFT JOIN usuarios_panel u ON u.id = c.usuario_id
+        $st = $this->db->prepare('SELECT c.*, u.nombre AS usuario, f.nombre AS flujo, fp.orden AS paso_orden FROM comunicaciones c
+            LEFT JOIN usuarios_panel u ON u.id = c.usuario_id LEFT JOIN flujo_pasos fp ON fp.id = c.paso_id LEFT JOIN flujos f ON f.id = fp.flujo_id
             WHERE c.correo = ? OR (? IS NOT NULL AND c.prospecto_id = ?)
             ORDER BY COALESCE(c.ocurrido_en, c.programado_en, c.creado_en) DESC, c.id DESC');
         $st->execute([mb_strtolower($correo), $prospectoId, $prospectoId]);
@@ -268,51 +269,24 @@ final class ProspeccionDatos
 
     // ---------- Tandas ----------
 
-    /**
-     * Prospectos a los que se les puede escribir con esa plantilla.
-     * primer_contacto: sin contactar; seguimiento_N: contactados con exactamente N correos, el último hace 7 días o más y sin respuesta.
-     * @return list<array<string,mixed>>
-     */
-    public function candidatos(string $plantilla, int $limite, string $haceSieteDias, ?string $lote = null): array
-    {
-        $base = "p.contacto_id IS NULL AND p.cliente_id IS NULL
-            AND NOT EXISTS (SELECT 1 FROM comunicaciones x WHERE x.correo = p.correo AND x.estado IN ('por_aprobar', 'programado'))"
-            . ($lote !== null && $lote !== '' ? ' AND p.lote = ?' : '');
-        $p = $lote !== null && $lote !== '' ? [$lote] : [];
-        if ($plantilla === 'primer_contacto') {
-            $sql = "SELECT p.* FROM prospectos p WHERE p.estado = 'nuevo' AND {$base} ORDER BY p.id LIMIT " . max(0, $limite);
-        } elseif (preg_match('/^seguimiento_(\d)$/', $plantilla, $m) === 1) {
-            $previos = (int) $m[1];
-            $sql = "SELECT p.* FROM prospectos p WHERE p.estado = 'contactado' AND {$base}
-                AND (SELECT COUNT(*) FROM comunicaciones c WHERE c.correo = p.correo AND c.direccion = 'enviado' AND c.estado = 'enviado' AND c.comercial = 1) = {$previos}
-                AND (SELECT MAX(c.ocurrido_en) FROM comunicaciones c WHERE c.correo = p.correo AND c.direccion = 'enviado' AND c.estado = 'enviado') <= ?
-                AND NOT EXISTS (SELECT 1 FROM comunicaciones r WHERE r.correo = p.correo AND r.direccion = 'recibido')
-                ORDER BY p.id LIMIT " . max(0, $limite);
-            $p[] = $haceSieteDias;
-        } else {
-            return [];
-        }
-        $st = $this->db->prepare($sql);
-        $st->execute($p);
-        return $st->fetchAll(PDO::FETCH_ASSOC);
-    }
-
     /** @return list<array<string,mixed>> */
     public function tandas(int $limite = 30): array
     {
-        return $this->db->query("SELECT tanda, tipo, COUNT(*) AS total, MIN(programado_en) AS desde, MAX(programado_en) AS hasta, MIN(creado_en) AS creada,
-                SUM(CASE WHEN estado = 'por_aprobar' THEN 1 ELSE 0 END) AS por_aprobar,
-                SUM(CASE WHEN estado = 'programado' THEN 1 ELSE 0 END) AS programados,
-                SUM(CASE WHEN estado = 'enviado' THEN 1 ELSE 0 END) AS enviados,
-                SUM(CASE WHEN estado = 'fallido' THEN 1 ELSE 0 END) AS fallidos,
-                SUM(CASE WHEN estado = 'cancelado' THEN 1 ELSE 0 END) AS cancelados
-            FROM comunicaciones WHERE tanda IS NOT NULL GROUP BY tanda, tipo ORDER BY creada DESC LIMIT " . max(1, $limite))->fetchAll(PDO::FETCH_ASSOC);
+        return $this->db->query("SELECT c.tanda, c.tipo, MAX(f.nombre) AS flujo, MAX(fp.orden) AS paso, COUNT(*) AS total, MIN(c.programado_en) AS desde, MAX(c.programado_en) AS hasta, MIN(c.creado_en) AS creada,
+                SUM(CASE WHEN c.estado = 'por_aprobar' THEN 1 ELSE 0 END) AS por_aprobar,
+                SUM(CASE WHEN c.estado = 'programado' THEN 1 ELSE 0 END) AS programados,
+                SUM(CASE WHEN c.estado = 'enviado' THEN 1 ELSE 0 END) AS enviados,
+                SUM(CASE WHEN c.estado = 'fallido' THEN 1 ELSE 0 END) AS fallidos,
+                SUM(CASE WHEN c.estado = 'cancelado' THEN 1 ELSE 0 END) AS cancelados
+            FROM comunicaciones c LEFT JOIN flujo_pasos fp ON fp.id = c.paso_id LEFT JOIN flujos f ON f.id = fp.flujo_id
+            WHERE c.tanda IS NOT NULL GROUP BY c.tanda, c.tipo ORDER BY creada DESC LIMIT " . max(1, $limite))->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /** @return list<array<string,mixed>> */
     public function tandaDetalle(string $tanda): array
     {
-        $st = $this->db->prepare('SELECT c.*, p.empresa FROM comunicaciones c LEFT JOIN prospectos p ON p.id = c.prospecto_id WHERE c.tanda = ? ORDER BY c.programado_en, c.id');
+        $st = $this->db->prepare('SELECT c.*, p.empresa, p.origen, f.nombre AS flujo, f.id AS flujo_id FROM comunicaciones c LEFT JOIN prospectos p ON p.id = c.prospecto_id
+            LEFT JOIN flujo_pasos fp ON fp.id = c.paso_id LEFT JOIN flujos f ON f.id = fp.flujo_id WHERE c.tanda = ? ORDER BY c.programado_en, c.id');
         $st->execute([$tanda]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -321,13 +295,17 @@ final class ProspeccionDatos
     {
         $st = $this->db->prepare("UPDATE comunicaciones SET estado = 'programado', aprobada_por = ?, aprobada_en = ? WHERE tanda = ? AND estado = 'por_aprobar'");
         $st->execute([$usuario, $ahora, $tanda]);
+        $this->db->prepare("UPDATE inscripciones SET estado = 'activa', aprobado_por = ?, aprobado_en = ?, actualizado_en = ? WHERE tanda = ? AND estado = 'por_aprobar'")
+            ->execute([$usuario, $ahora, $ahora, $tanda]);
         return $st->rowCount();
     }
 
-    public function cancelarTanda(string $tanda): int
+    public function cancelarTanda(string $tanda, string $ahora): int
     {
         $st = $this->db->prepare("UPDATE comunicaciones SET estado = 'cancelado' WHERE tanda = ? AND estado IN ('por_aprobar', 'programado')");
         $st->execute([$tanda]);
+        $this->db->prepare("UPDATE inscripciones SET estado = 'detenida', motivo_fin = 'cancelada', esperando_id = NULL, actualizado_en = ? WHERE tanda = ? AND estado = 'por_aprobar'")
+            ->execute([$ahora, $tanda]);
         return $st->rowCount();
     }
 
@@ -344,12 +322,13 @@ final class ProspeccionDatos
         return (int) $st->fetchColumn();
     }
 
-    /** @return list<array<string,mixed>> aprobados cuya hora ya llegó (o llega antes de $hasta) */
+    /** @return list<array<string,mixed>> aprobados cuya hora ya llegó (o llega antes de $hasta); los de un flujo en pausa esperan */
     public function porEnviar(string $hasta, int $limite = 50): array
     {
         $st = $this->db->prepare("SELECT c.*, p.empresa, p.origen, p.estado AS estado_prospecto, p.contacto_id, p.cliente_id FROM comunicaciones c
-            LEFT JOIN prospectos p ON p.id = c.prospecto_id
-            WHERE c.estado = 'programado' AND c.programado_en <= ? ORDER BY c.programado_en, c.id LIMIT " . max(1, $limite));
+            LEFT JOIN prospectos p ON p.id = c.prospecto_id LEFT JOIN inscripciones i ON i.id = c.inscripcion_id LEFT JOIN flujos f ON f.id = i.flujo_id
+            WHERE c.estado = 'programado' AND c.programado_en <= ? AND (c.inscripcion_id IS NULL OR f.estado = 'aprobado')
+            ORDER BY c.programado_en, c.id LIMIT " . max(1, $limite));
         $st->execute([$hasta]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -431,39 +410,194 @@ final class ProspeccionDatos
         return ['prospeccion' => $pro, 'secuencia' => $sec, 'seguimientos' => $st->fetchAll(PDO::FETCH_ASSOC)];
     }
 
-    // ---------- Plantillas ----------
+    // ---------- Flujos de comunicación ----------
+
+    public const ESTADOS_FLUJO = ['borrador' => 'Borrador: falta aprobar', 'aprobado' => 'Activo', 'pausado' => 'En pausa'];
+    public const ESTADOS_INSCRIPCION = ['por_aprobar' => 'Por aprobar', 'activa' => 'En curso', 'terminada' => 'Terminó', 'detenida' => 'Detenida'];
+    public const MOTIVOS = ['completo' => 'Recibió todo el flujo sin responder', 'respondio' => 'Respondió', 'cliente' => 'Se volvió cliente', 'suscrito' => 'Se suscribió a los contenidos',
+        'baja' => 'Pidió no más correos', 'rebote' => 'Correo inválido', 'cerrado' => 'Se cerró', 'cancelada' => 'Se canceló el envío', 'fallo' => 'El envío falló', 'manual' => 'Detenido a mano'];
 
     /** @return list<array<string,mixed>> */
-    public function plantillas(): array
+    public function flujos(): array
     {
-        return $this->db->query('SELECT p.*, u.nombre AS aprobada_por_nombre FROM plantillas_prospeccion p LEFT JOIN usuarios_panel u ON u.id = p.aprobada_por ORDER BY p.id')
+        return $this->db->query("SELECT f.*, u.nombre AS aprobado_por_nombre,
+                (SELECT COUNT(*) FROM flujo_pasos p WHERE p.flujo_id = f.id) AS pasos,
+                (SELECT COUNT(*) FROM inscripciones i WHERE i.flujo_id = f.id) AS inscritas,
+                (SELECT COUNT(*) FROM inscripciones i WHERE i.flujo_id = f.id AND i.estado = 'activa') AS activas,
+                (SELECT COUNT(*) FROM inscripciones i WHERE i.flujo_id = f.id AND i.estado = 'por_aprobar') AS por_aprobar,
+                (SELECT COUNT(*) FROM inscripciones i WHERE i.flujo_id = f.id AND i.motivo_fin IN ('respondio', 'cliente', 'suscrito')) AS respondieron
+            FROM flujos f LEFT JOIN usuarios_panel u ON u.id = f.aprobado_por ORDER BY CASE f.estado WHEN 'aprobado' THEN 0 WHEN 'borrador' THEN 1 ELSE 2 END, f.id")
             ->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function plantilla(string $clave): ?array
+    public function flujo(int $id): ?array
     {
-        $st = $this->db->prepare('SELECT * FROM plantillas_prospeccion WHERE clave = ?');
-        $st->execute([$clave]);
-        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        foreach ($this->flujos() as $f) {
+            if ((int) $f['id'] === $id) {
+                return $f;
+            }
+        }
+        return null;
     }
 
-    public function plantillaPorId(int $id): ?array
+    /** @return list<array<string,mixed>> */
+    public function pasos(int $flujoId): array
     {
-        $st = $this->db->prepare('SELECT * FROM plantillas_prospeccion WHERE id = ?');
+        $st = $this->db->prepare('SELECT p.*, (SELECT COUNT(*) FROM comunicaciones c WHERE c.paso_id = p.id AND c.estado = \'enviado\') AS enviados
+            FROM flujo_pasos p WHERE p.flujo_id = ? ORDER BY p.orden, p.id');
+        $st->execute([$flujoId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function paso(int $id): ?array
+    {
+        $st = $this->db->prepare('SELECT * FROM flujo_pasos WHERE id = ?');
         $st->execute([$id]);
         return $st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
-    /** Cualquier cambio deja la plantilla en borrador hasta que la administradora la apruebe de nuevo. */
-    public function guardarPlantilla(int $id, string $asunto, string $cuerpo, string $ahora): void
+    public function crearFlujo(string $nombre, ?string $descripcion, int $usuario, string $ahora): int
     {
-        $this->db->prepare("UPDATE plantillas_prospeccion SET asunto = ?, cuerpo = ?, estado = 'borrador', aprobada_por = NULL, aprobada_en = NULL, actualizado_en = ? WHERE id = ?")
-            ->execute([$asunto, $cuerpo, $ahora, $id]);
+        $this->db->prepare("INSERT INTO flujos (nombre, descripcion, estado, creado_por, creado_en, actualizado_en) VALUES (?, ?, 'borrador', ?, ?, ?)")
+            ->execute([$nombre, $descripcion, $usuario, $ahora, $ahora]);
+        return (int) $this->db->lastInsertId();
     }
 
-    public function aprobarPlantilla(int $id, int $usuario, string $ahora): void
+    public function renombrarFlujo(int $id, string $nombre, ?string $descripcion, string $ahora): void
     {
-        $this->db->prepare("UPDATE plantillas_prospeccion SET estado = 'aprobada', aprobada_por = ?, aprobada_en = ? WHERE id = ?")->execute([$usuario, $ahora, $id]);
+        $this->db->prepare('UPDATE flujos SET nombre = ?, descripcion = ?, actualizado_en = ? WHERE id = ?')->execute([$nombre, $descripcion, $ahora, $id]);
+    }
+
+    /**
+     * Crea o cambia un paso. Cualquier cambio en los pasos deja el flujo en borrador: no avanza ni envía hasta que la administradora lo apruebe de nuevo.
+     * @param array{tipo:string,espera_dias:int,asunto:?string,cuerpo:?string,tarea:?string} $d
+     */
+    public function guardarPaso(int $flujoId, ?int $id, array $d, string $ahora): int
+    {
+        if ($id === null) {
+            $st = $this->db->prepare('SELECT COALESCE(MAX(orden), 0) + 1 FROM flujo_pasos WHERE flujo_id = ?');
+            $st->execute([$flujoId]);
+            $this->db->prepare('INSERT INTO flujo_pasos (flujo_id, orden, tipo, espera_dias, asunto, cuerpo, tarea, actualizado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$flujoId, (int) $st->fetchColumn(), $d['tipo'], $d['espera_dias'], $d['asunto'], $d['cuerpo'], $d['tarea'], $ahora]);
+            $id = (int) $this->db->lastInsertId();
+        } else {
+            $this->db->prepare('UPDATE flujo_pasos SET tipo = ?, espera_dias = ?, asunto = ?, cuerpo = ?, tarea = ?, actualizado_en = ? WHERE id = ? AND flujo_id = ?')
+                ->execute([$d['tipo'], $d['espera_dias'], $d['asunto'], $d['cuerpo'], $d['tarea'], $ahora, $id, $flujoId]);
+        }
+        $this->aBorrador($flujoId, $ahora);
+        return $id;
+    }
+
+    public function borrarPaso(int $flujoId, int $id, string $ahora): void
+    {
+        $this->db->prepare('DELETE FROM flujo_pasos WHERE id = ? AND flujo_id = ?')->execute([$id, $flujoId]);
+        $n = 0;
+        $up = $this->db->prepare('UPDATE flujo_pasos SET orden = ? WHERE id = ?');
+        foreach ($this->pasos($flujoId) as $p) {
+            $up->execute([++$n, (int) $p['id']]);
+        }
+        $this->aBorrador($flujoId, $ahora);
+    }
+
+    private function aBorrador(int $flujoId, string $ahora): void
+    {
+        $this->db->prepare("UPDATE flujos SET estado = 'borrador', aprobado_por = NULL, aprobado_en = NULL, actualizado_en = ? WHERE id = ?")->execute([$ahora, $flujoId]);
+    }
+
+    public function aprobarFlujo(int $id, int $usuario, string $ahora): void
+    {
+        $this->db->prepare("UPDATE flujos SET estado = 'aprobado', aprobado_por = ?, aprobado_en = ?, actualizado_en = ? WHERE id = ?")->execute([$usuario, $ahora, $ahora, $id]);
+    }
+
+    public function pausarFlujo(int $id, string $ahora): void
+    {
+        $this->db->prepare("UPDATE flujos SET estado = 'pausado', actualizado_en = ? WHERE id = ? AND estado = 'aprobado'")->execute([$ahora, $id]);
+    }
+
+    /**
+     * Empresas que se pueden inscribir: sin contactar o contactadas sin respuesta, sin suscripción ni cliente, sin otro flujo en curso,
+     * sin correos pendientes y que nunca hayan estado en este flujo.
+     * @return list<array<string,mixed>>
+     */
+    public function inscribibles(int $flujoId, int $limite, ?string $lote = null, ?int $prospectoId = null): array
+    {
+        $p = [$flujoId];
+        $extra = '';
+        if ($lote !== null && $lote !== '') {
+            $extra .= ' AND p.lote = ?';
+            $p[] = $lote;
+        }
+        if ($prospectoId !== null) {
+            $extra .= ' AND p.id = ?';
+            $p[] = $prospectoId;
+        }
+        $st = $this->db->prepare("SELECT p.* FROM prospectos p WHERE p.estado IN ('nuevo', 'contactado') AND p.contacto_id IS NULL AND p.cliente_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM inscripciones i WHERE i.prospecto_id = p.id AND (i.flujo_id = ? OR i.estado IN ('por_aprobar', 'activa')))
+            AND NOT EXISTS (SELECT 1 FROM comunicaciones x WHERE x.correo = p.correo AND x.estado IN ('por_aprobar', 'programado')){$extra}
+            ORDER BY CASE p.estado WHEN 'nuevo' THEN 0 ELSE 1 END, p.id LIMIT " . max(0, $limite));
+        $st->execute($p);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function contarInscribibles(int $flujoId): int
+    {
+        return count($this->inscribibles($flujoId, 100000));
+    }
+
+    public function inscribir(int $flujoId, int $prospectoId, string $tanda, int $usuario, string $ahora): int
+    {
+        $this->db->prepare("INSERT INTO inscripciones (flujo_id, prospecto_id, estado, paso_orden, tanda, inscrito_por, creado_en, actualizado_en)
+            VALUES (?, ?, 'por_aprobar', 1, ?, ?, ?, ?)")->execute([$flujoId, $prospectoId, $tanda, $usuario, $ahora, $ahora]);
+        return (int) $this->db->lastInsertId();
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function inscripciones(int $flujoId, int $limite = 200): array
+    {
+        $st = $this->db->prepare('SELECT i.*, p.empresa, p.correo, p.estado AS estado_prospecto FROM inscripciones i JOIN prospectos p ON p.id = i.prospecto_id
+            WHERE i.flujo_id = ? ORDER BY CASE i.estado WHEN \'activa\' THEN 0 WHEN \'por_aprobar\' THEN 1 ELSE 2 END, i.actualizado_en DESC, i.id DESC LIMIT ' . max(1, $limite));
+        $st->execute([$flujoId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function inscripcionesDe(int $prospectoId): array
+    {
+        $st = $this->db->prepare('SELECT i.*, f.nombre AS flujo, f.estado AS flujo_estado, (SELECT COUNT(*) FROM flujo_pasos x WHERE x.flujo_id = i.flujo_id) AS pasos
+            FROM inscripciones i JOIN flujos f ON f.id = i.flujo_id WHERE i.prospecto_id = ? ORDER BY i.id DESC');
+        $st->execute([$prospectoId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function inscripcion(int $id): ?array
+    {
+        $st = $this->db->prepare('SELECT * FROM inscripciones WHERE id = ?');
+        $st->execute([$id]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** @return list<array<string,mixed>> inscripciones en curso con lo que el motor necesita para decidir */
+    public function enCurso(int $limite = 2000): array
+    {
+        return $this->db->query("SELECT i.*, f.estado AS flujo_estado, p.estado AS estado_prospecto, p.contacto_id, p.cliente_id, p.correo, p.empresa, p.contacto, p.ciudad, p.origen,
+                c.estado AS com_estado, c.ocurrido_en AS com_ocurrido,
+                (SELECT MAX(r.ocurrido_en) FROM comunicaciones r WHERE r.prospecto_id = i.prospecto_id AND r.direccion = 'recibido' AND r.tipo IN ('respuesta', 'whatsapp')) AS ultima_respuesta
+            FROM inscripciones i JOIN flujos f ON f.id = i.flujo_id JOIN prospectos p ON p.id = i.prospecto_id LEFT JOIN comunicaciones c ON c.id = i.esperando_id
+            WHERE i.estado = 'activa' ORDER BY i.id LIMIT " . max(1, $limite))->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function moverInscripcion(int $id, int $pasoOrden, ?int $esperando, ?string $proximo, string $ahora): void
+    {
+        $this->db->prepare('UPDATE inscripciones SET paso_orden = ?, esperando_id = ?, proximo_en = ?, actualizado_en = ? WHERE id = ?')
+            ->execute([$pasoOrden, $esperando, $proximo, $ahora, $id]);
+    }
+
+    /** Termina o detiene una inscripción y cancela lo que tenga pendiente. */
+    public function terminarInscripcion(int $id, string $estado, string $motivo, string $ahora): void
+    {
+        $this->db->prepare('UPDATE inscripciones SET estado = ?, motivo_fin = ?, esperando_id = NULL, proximo_en = NULL, actualizado_en = ? WHERE id = ?')
+            ->execute([$estado, $motivo, $ahora, $id]);
+        $this->db->prepare("UPDATE comunicaciones SET estado = 'cancelado' WHERE inscripcion_id = ? AND estado IN ('por_aprobar', 'programado')")->execute([$id]);
     }
 
     // ---------- Suscripción directa y bases ----------

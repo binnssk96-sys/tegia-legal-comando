@@ -908,7 +908,7 @@ final class Centro
 
     private static function corto(string $p): string
     {
-        return ['todos_clientes' => 'Todos los clientes', 'facturacion' => 'Facturación', 'consultas' => 'Consultas del sitio', 'prospeccion' => 'Prospección'][$p] ?? $p;
+        return ['todos_clientes' => 'Todos los clientes', 'facturacion' => 'Facturación', 'consultas' => 'Consultas del sitio', 'prospeccion' => 'CRM'][$p] ?? $p;
     }
 
     private static function id(array $post, string $k): ?int

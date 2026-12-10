@@ -1,10 +1,10 @@
-# public_html/panel/ — panel privado. Solo se sirven la página y sus tres archivos de apoyo.
+# public_html/panel/ — panel privado. Solo se sirven la página, sus archivos de apoyo y los dos logos.
 Options -Indexes
 DirectoryIndex index.php
 <FilesMatch ".*">
     Require all denied
 </FilesMatch>
-<FilesMatch "^(index\.php|panel\.css|panel\.js|qrcode\.js)?$">
+<FilesMatch "^(index\.php|panel\.css|panel\.js|qrcode\.js|logo\.svg|caballo\.svg)?$">
     Require all granted
 </FilesMatch>
 <IfModule LiteSpeed>

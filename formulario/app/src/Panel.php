@@ -21,6 +21,51 @@ final class Panel
 
     /** @var callable():DateTimeImmutable */
     private $reloj;
+    /** Vista que se está mostrando: decide el ítem activo del menú y el texto de ayuda (ⓘ). */
+    private string $vista = '';
+
+    /** Qué es cada página, para el ícono ⓘ junto al título. */
+    private const AYUDA = [
+        'inicio' => 'Tu resumen del día: casos activos, pendientes que vencen y lo que hay que atender del CRM.',
+        'clientes' => 'Todos los clientes de la firma. Entra a uno para ver sus casos, pendientes, cobros y el acceso al portal.',
+        'cliente' => 'La ficha del cliente: datos, casos, cuentas de cobro y acceso al portal de clientes.',
+        'caso' => 'Un caso: actuaciones (las marcadas como visibles las ve el cliente en el portal), pendientes y honorarios.',
+        'pendientes' => 'Las tareas con fecha de los casos. En rojo las vencidas. Márcalas como hechas cuando termines.',
+        'cobros' => 'Cuentas de cobro emitidas, pagos registrados y lo que está por cobrar.',
+        'crm' => 'El CRM en 5 pasos: carga la base, aprueba el flujo, inscribe empresas, aprueba el envío y atiende a quien responde. El embudo muestra en qué etapa está cada empresa.',
+        'prospectos' => 'Todas las empresas del CRM. Filtra por etapa o por base. Entra a una para registrar su respuesta, cambiar su etapa o inscribirla en un flujo.',
+        'prospecto' => 'La ficha de la empresa: datos, etapa, flujos en los que está y todo lo que se ha cruzado con su correo. Si respondió, regístralo aquí: el flujo se detiene solo.',
+        'flujos' => 'Un flujo es la serie de correos (y tareas del equipo) que recibe una empresa, con los días de espera entre uno y otro. Se detiene solo cuando la empresa responde.',
+        'flujo' => 'Los pasos del flujo, quién está inscrito y en qué paso va. Cualquier cambio en los pasos lo devuelve a borrador hasta que la administradora lo apruebe.',
+        'tandas' => 'Los envíos: lo que espera aprobación, lo que hay que enviar hoy a mano (si el envío automático está apagado) y el ritmo del calentamiento.',
+        'tanda' => 'Un envío: así llega el correo y a quiénes. Nada sale hasta que la administradora lo aprueba.',
+        'calendario' => 'Qué sale cada día: correos del CRM, de la secuencia del sitio y seguimientos. Domingos y festivos no se envía nada (Ley 2300).',
+        'bases' => 'Las bases importadas y los suscriptores del sitio. Busca un correo para ver todo lo que ha recibido por cualquier vía.',
+        'historial' => 'Todo lo que se ha cruzado con un correo: CRM, formularios del sitio, secuencia y bajas.',
+        'importar' => 'Sube el CSV de la Cámara de Comercio. No envía nada: solo agrega empresas al CRM.',
+        'analiticas' => 'Cifras de las campañas del CRM y de los formularios del sitio. No medimos aperturas ni clics: la señal que cuenta es la respuesta.',
+        'consultas' => 'Lo que llega por el formulario de diagnóstico del sitio. Entra a una para leer el relato y cambiar su estado.',
+        'ver' => 'Una consulta del sitio: relato (cifrado), autorizaciones con su evidencia y correos que ha recibido.',
+        'suscriptores' => 'Quienes pidieron recibir correos desde el sitio y en qué va su secuencia.',
+        'equipo' => 'Las personas con acceso al panel y sus permisos. Solo la administradora invita y cambia permisos.',
+        'actividad' => 'Bitácora de seguridad: quién entró y qué cambió. Las direcciones IP se guardan cifradas.',
+    ];
+
+    /** Íconos del menú (trazos de 24×24, sin estilos en línea). */
+    private const ICONOS = [
+        'inicio' => '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+        'clientes' => '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
+        'pendientes' => '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+        'cobros' => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+        'crm' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+        'analiticas' => '<path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>',
+        'consultas' => '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
+        'suscriptores' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+        'equipo' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
+        'actividad' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        'salir' => '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+        'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    ];
 
     public function __construct(private PanelDatos $datos, private Cifrado $cifrado, private array $cfg, ?callable $reloj = null,
         private ?CentroDatos $centroDatos = null, private ?Correo $correo = null,
@@ -72,7 +117,8 @@ final class Panel
         $centro = $this->centroDatos === null ? null : new Centro($this->centroDatos, $this->cifrado, $this->cfg, $this->correo, $ahora,
             fn(string $a, ?string $o) => $this->datos->registrar($uid, $a, $o, $ipH, self::f($ahora)));
         $prosp = $this->centroDatos === null || $this->prospeccionDatos === null || $this->prospeccionEnvio === null ? null
-            : new Prospeccion($this->prospeccionDatos, $this->prospeccionEnvio, $this->centroDatos, $this->cifrado, $this->cfg, $ahora,
+            : new Prospeccion($this->prospeccionDatos, $this->prospeccionEnvio, new Flujos($this->prospeccionDatos, $this->cifrado, static fn(): DateTimeImmutable => $ahora),
+                $this->centroDatos, $this->cifrado, $this->cfg, $ahora,
                 fn(string $a, ?string $o) => $this->datos->registrar($uid, $a, $o, $ipH, self::f($ahora)), is_callable($this->alSuscribir) ? $this->alSuscribir : null);
         $verConsultas = Permisos::tiene($usuario, 'consultas');
         $sinAcceso = fn(): array => $this->pagina(403, 'Sin acceso', '<p>No tienes permiso para ver esto. Si lo necesitas, pídeselo a la administradora.</p>', $usuario, $s);
@@ -97,6 +143,7 @@ final class Panel
                 : $this->pagina($r['codigo'], $r['titulo'], $r['cuerpo'], $usuario, $s);
         }
         $vista = (string) ($get['vista'] ?? ($centro ? 'inicio' : 'consultas'));
+        $this->vista = isset($get['ver']) ? 'ver' : ($vista === 'prospeccion' ? 'crm' : $vista);
         if (isset($get['ver']) && ctype_digit((string) $get['ver'])) {
             return $verConsultas ? $this->verConsulta((int) $get['ver'], $s, $usuario, $ipH, $ahora, (string) ($get['ok'] ?? ''), $centro !== null) : $sinAcceso();
         }
@@ -111,6 +158,10 @@ final class Panel
         }
         if ($vista === 'suscriptores') {
             return $this->suscriptores($s, $usuario);
+        }
+        if ($vista === 'analiticas' && $this->prospeccionDatos !== null) {
+            $r = (new Analiticas(new AnaliticasDatos($this->prospeccionDatos->bd()), $ahora))->vista($get, $usuario);
+            return $this->pagina($r['codigo'], $r['titulo'], $r['cuerpo'], $usuario, $s);
         }
         $r = $prosp?->vista($vista, $get, $usuario, (string) $s['csrf']) ?? $centro?->vista($vista, $get, $usuario, (string) $s['csrf']);
         if ($r === null) {
@@ -429,14 +480,16 @@ final class Panel
             'portal_ingreso' => 'Portal: un cliente entró', 'portal_salida' => 'Portal: un cliente salió', 'portal_fallido' => 'Portal: intento fallido',
             'portal_codigo_enviado' => 'Portal: se envió un código de ingreso', 'portal_codigo_fallido' => 'Portal: código equivocado', 'portal_bloqueado' => 'Portal: ingreso bloqueado por intentos',
             'portal_clave' => 'Portal: un cliente creó su contraseña', 'portal_recuperar' => 'Portal: un cliente pidió cambiar su contraseña', 'portal_ver_caso' => 'Portal: un cliente vio su caso',
-            'ver_prospecto' => 'Vio un prospecto', 'importar_prospectos' => 'Importó una base de prospectos', 'crear_prospecto' => 'Agregó un prospecto', 'cambio_prospecto' => 'Cambió un prospecto',
+            'ver_prospecto' => 'Vio una empresa del CRM', 'importar_prospectos' => 'Importó una base al CRM', 'crear_prospecto' => 'Agregó una empresa al CRM', 'cambio_prospecto' => 'Cambió una empresa del CRM',
             'respuesta_prospecto' => 'Registró una respuesta o contacto', 'suscribir_prospecto' => 'Suscribió a un prospecto con su respuesta', 'prospecto_cliente' => 'Convirtió un prospecto en cliente',
-            'preparar_tanda' => 'Preparó una tanda de prospección', 'aprobar_tanda' => 'Aprobó una tanda de prospección', 'cancelar_tanda' => 'Canceló una tanda de prospección',
-            'envio_manual' => 'Marcó un correo de prospección como enviado', 'cambio_plantilla' => 'Cambió una plantilla de prospección', 'aprobar_plantilla' => 'Aprobó una plantilla de prospección',
-            'ver_historial' => 'Consultó el historial de un correo'];
+            'preparar_tanda' => 'Preparó una tanda de prospección', 'aprobar_tanda' => 'Aprobó un envío del CRM', 'cancelar_tanda' => 'Canceló un envío del CRM',
+            'envio_manual' => 'Marcó un correo del CRM como enviado', 'cambio_plantilla' => 'Cambió una plantilla de prospección', 'aprobar_plantilla' => 'Aprobó una plantilla de prospección',
+            'ver_historial' => 'Consultó el historial de un correo',
+            'crear_flujo' => 'Creó un flujo del CRM', 'cambio_flujo' => 'Cambió un flujo del CRM', 'aprobar_flujo' => 'Aprobó un flujo del CRM', 'pausar_flujo' => 'Pausó un flujo del CRM',
+            'inscribir_flujo' => 'Inscribió empresas en un flujo', 'detener_inscripcion' => 'Detuvo el flujo de una empresa'];
         $filas = '';
         foreach ($this->datos->actividad() as $a) {
-            $obj = $a['objeto'] && preg_match('/^(consulta|cliente|caso|cobro|usuario|portal|prospecto|plantilla):(\d+)/', (string) $a['objeto'], $mm) ? '#' . $mm[2] : '';
+            $obj = $a['objeto'] && preg_match('/^(consulta|cliente|caso|cobro|usuario|portal|prospecto|plantilla|flujo):(\d+)/', (string) $a['objeto'], $mm) ? '#' . $mm[2] : '';
             $filas .= '<tr><td class="fecha">' . self::e(self::local($a['creado_en'])) . '</td><td>' . self::e($nombres[$a['accion']] ?? $a['accion']) . ' ' . self::e($obj) . '</td><td>' . self::e((string) ($a['nombre'] ?? '—')) . '</td></tr>';
         }
         $cuerpo = '<p class="lead">Últimos 100 movimientos del panel. Las direcciones IP se guardan cifradas.</p>'
@@ -448,39 +501,62 @@ final class Panel
 
     private function pagina(int $codigo, string $titulo, string $cuerpo, ?array $usuario, array &$s): array
     {
-        $nav = '';
-        if ($usuario !== null) {
-            $items = $this->centroDatos !== null ? ['./' => 'Inicio', '?vista=clientes' => 'Clientes', '?vista=pendientes' => 'Pendientes'] : [];
-            if ($this->centroDatos !== null && Permisos::tiene($usuario, 'facturacion')) {
-                $items['?vista=cobros'] = 'Facturación';
-            }
-            if ($this->prospeccionDatos !== null && Permisos::tiene($usuario, 'prospeccion')) {
-                $items['?vista=prospeccion'] = 'Prospección';
-            }
-            if (Permisos::tiene($usuario, 'consultas')) {
-                $items['?vista=consultas'] = 'Consultas';
-                $items['?vista=suscriptores'] = 'Suscriptores';
-            }
-            if (Permisos::esAdmin($usuario)) {
-                if ($this->centroDatos !== null) {
-                    $items['?vista=equipo'] = 'Equipo';
-                }
-                $items['?vista=actividad'] = 'Actividad';
-            }
-            $nav = '<nav class="menu" aria-label="Panel">';
-            foreach ($items as $href => $texto) {
-                $nav .= '<a href="' . self::e($href) . '">' . $texto . '</a>';
-            }
-            $nav .= '<form method="post" class="salir">' . $this->csrf($s) . '<input type="hidden" name="accion" value="salir"><button type="submit">Salir</button></form></nav>';
+        $cabeza = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title><link rel="icon" href="caballo.svg" type="image/svg+xml">'
+            . '<link rel="stylesheet" href="panel.css?v=20261210a"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
+        $pie = '<footer class="pie">Información confidencial: secreto profesional y Ley 1581 de 2012. La sesión se cierra tras 30 minutos sin uso.</footer>';
+        if ($usuario === null) {
+            $html = $cabeza . '<body class="acceso"><main class="acceso-caja"><img src="logo.svg" alt="Tegia Legal" class="acceso-logo" width="220" height="34">'
+                . '<h1>' . self::e($titulo) . '</h1>' . $cuerpo . '</main>' . $pie . '</body></html>';
+            return ['codigo' => $codigo, 'html' => $html, 'redirigir' => null, 'regenerar' => false];
         }
-        $html = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title>'
-            . '<link rel="stylesheet" href="panel.css?v=20261209c"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head><body>'
-            . '<header class="barra"><span class="marca">TEGIA LEGAL <small>Panel</small></span>'
-            . ($usuario ? '<span class="quien">' . self::e($usuario['nombre']) . '</span>' : '') . $nav . '</header>'
-            . '<main><h1>' . self::e($titulo) . '</h1>' . $cuerpo . '</main>'
-            . '<footer class="pie">Información confidencial: secreto profesional y Ley 1581 de 2012. La sesión se cierra tras 30 minutos sin uso.</footer></body></html>';
+        $items = $this->centroDatos !== null ? ['inicio' => ['./', 'Inicio'], 'clientes' => ['?vista=clientes', 'Clientes'], 'pendientes' => ['?vista=pendientes', 'Pendientes']] : [];
+        if ($this->centroDatos !== null && Permisos::tiene($usuario, 'facturacion')) {
+            $items['cobros'] = ['?vista=cobros', 'Facturación'];
+        }
+        $crm = $this->prospeccionDatos !== null && Permisos::tiene($usuario, 'prospeccion');
+        if ($crm) {
+            $items['crm'] = ['?vista=crm', 'CRM'];
+        }
+        if ($this->prospeccionDatos !== null && ($crm || Permisos::tiene($usuario, 'consultas'))) {
+            $items['analiticas'] = ['?vista=analiticas', 'Analíticas'];
+        }
+        if (Permisos::tiene($usuario, 'consultas')) {
+            $items['consultas'] = ['?vista=consultas', 'Consultas'];
+            $items['suscriptores'] = ['?vista=suscriptores', 'Suscriptores'];
+        }
+        if (Permisos::esAdmin($usuario)) {
+            if ($this->centroDatos !== null) {
+                $items['equipo'] = ['?vista=equipo', 'Equipo'];
+            }
+            $items['actividad'] = ['?vista=actividad', 'Actividad'];
+        }
+        $grupo = match (true) {
+            in_array($this->vista, Prospeccion::VISTAS, true) => 'crm',
+            in_array($this->vista, ['cliente', 'caso'], true) => 'clientes',
+            $this->vista === 'ver' => 'consultas',
+            in_array($this->vista, ['cobro'], true) => 'cobros',
+            default => $this->vista,
+        };
+        $nav = '<nav class="menu" aria-label="Panel">';
+        foreach ($items as $k => [$href, $texto]) {
+            $nav .= '<a href="' . self::e($href) . '"' . ($k === $grupo ? ' aria-current="page"' : '') . '>' . self::icono($k) . '<span>' . $texto . '</span></a>';
+        }
+        $nav .= '</nav>';
+        $ayuda = self::AYUDA[$this->vista] ?? null;
+        $ayudaHtml = $ayuda === null ? '' : '<details class="ayuda"><summary title="¿Qué es esta página?">' . self::icono('info') . '<span class="oculto">¿Qué es esta página?</span></summary>'
+            . '<div class="ayuda-texto" role="note">' . self::e($ayuda) . '</div></details>';
+        $html = $cabeza . '<body class="app"><a class="saltar" href="#contenido">Saltar al contenido</a>'
+            . '<aside class="barra-lateral"><a class="logo" href="./"><img src="logo.svg" alt="Tegia Legal" width="164" height="25"></a>' . $nav
+            . '<div class="usuario"><span class="quien">' . self::e((string) $usuario['nombre']) . '</span>'
+            . '<form method="post" class="salir">' . $this->csrf($s) . '<input type="hidden" name="accion" value="salir"><button type="submit">' . self::icono('salir') . '<span>Salir</span></button></form></div></aside>'
+            . '<div class="principal"><main id="contenido"><div class="titulo"><h1>' . self::e($titulo) . '</h1>' . $ayudaHtml . '</div>' . $cuerpo . '</main>' . $pie . '</div></body></html>';
         return ['codigo' => $codigo, 'html' => $html, 'redirigir' => null, 'regenerar' => false];
+    }
+
+    private static function icono(string $k): string
+    {
+        return '<svg class="icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . (self::ICONOS[$k] ?? self::ICONOS['inicio']) . '</svg>';
     }
 
     private function csrf(array $s): string

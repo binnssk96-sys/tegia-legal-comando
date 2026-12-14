@@ -26,21 +26,17 @@ transcribiendo cada clip con Whisper y comparando la primera frase con el hook y
 - Tomas de apoyo opcionales del guion (calculadora o Excel): no venían; no son necesarias.
 - **R02, R03 y R04**: sin clips.
 
-## Qué se hizo en R01 (versión 3, estilo editorial sobrio, 14/12/2026)
+## Qué se hizo en R01 (versión 4, 14/12/2026)
 
 - **Archivo:** `R01/R01_salario-minimo-2027.mp4` — 62,6 s · 1080 × 1920 · 30 fps · H.264 + AAC · −14,2 LUFS.
-  Versión anterior con cajas: `R01/R01_salario-minimo-2027_v2-cajas.mp4` (para comparar). **Portada:** `R01/R01_portada.jpg`.
-- **Duración:** el brief pide 30–50 s; con la clave 2 y la frase de los «dos tips» queda en 62,6 s (el guion decía 60 s).
-- **Cortes:** 15 tramos, empieza en la primera palabra, pausas de más de 0,3 s fuera, acercamiento suave en los cortes dentro de un mismo clip.
-- **Color y audio:** HDR (HLG) → SDR BT.709; filtro de graves, reducción de ruido y normalización. Sin música.
-- **Estilo para que no se note «hecho con IA»:** sin cajas negras ni píldoras; texto directo sobre el vídeo con un
-  degradado oscuro suave arriba que solo aparece cuando hay texto; Montserrat Bold (no Black); rótulos pequeños con una
-  línea verde; entradas con fundido lento, sin rebotes; menos momentos de texto (se quitaron «presupuéstalo» y «Revisa tus contratos», que repetían el subtítulo);
-  subtítulos más pequeños, blancos, sin el resaltado verde palabra por palabra (es la marca típica de los subtítulos automáticos).
-- **Textos:** «El mínimo *no solo* sube la nómina» · $1.750.905 · 30 dic. · lista «Cifras atadas al mínimo» · 1,5 SMMLV ·
-  «¿Tus tarifas tienen *cláusula de reajuste*?» · «Más nómina, *menos ingresos*» · «No esperes *el decreto*» · barras finas +8 / +12 / +16 %.
+  Versiones anteriores para comparar: `_v2-cajas.mp4` (cajas originales) y `_v3-sobrio.mp4` (sin cajas). **Portada:** `R01/R01_portada.jpg`.
+- **Mezcla pedida por el usuario:** cajas y subtítulos de la versión con cajas + tarjeta final de la versión sobria + la frase «Te voy a dar dos tips».
+- **Ajustes a las cajas:** más pequeñas (terminan hacia y ≈ 540 px, lejos de la cabeza); degradado horizontal (70 % de opacidad a la izquierda → 30 % a la derecha);
+  bordes difuminados; línea verde lateral que se desvanece en los extremos; sombra más ligera; entran con fundido y subida corta (sin rebote) y salen con fundido.
+- **Subtítulos:** mismo estilo (Montserrat ExtraBold con la palabra activa en verde), un poco más pequeños (60 px) y con el resaltado algo transparente y de bordes suaves.
 - **Tarjeta final:** vídeo desenfocado de fondo, logo, «¿Quieres nuestra lista de chequeo?», **ESCRÍBENOS** pequeño en un contorno fino, «y te la enviamos por mensaje», @tegialegal.
-- **Verificación:** transcripción del MP4 final con Whisper: continuo, sin palabras cortadas.
+- **Cortes, color y audio:** 15 tramos, sin silencios de más de 0,3 s; HDR → SDR; voz limpia y normalizada; sin música.
+- **Duración:** 62,6 s (el brief pide 30–50 s; el guion, 60 s).
 - **Copy para Instagram:** «¿Tu empresa ya hizo cuentas para 2027? El salario mínimo mueve mucho más que la nómina: auxilio de
   transporte, salario integral, cuota SENA y tus contratos. Escríbenos y te enviamos la lista de chequeo. #SalarioMínimo2027 #DerechoLaboral
   #Empresas #TegiaLegal #Medellín #RecursosHumanos»

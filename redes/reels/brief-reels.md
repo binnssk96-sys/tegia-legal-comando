@@ -10,8 +10,8 @@ manual de marca de Tegia Legal y los «Guiones Instagram Tegia Legal — 4 video
 | Color de fondo | `#000000` negro (paneles al 78 % sobre el vídeo y tarjeta final) |
 | Color del texto | `#FFFFFF` blanco |
 | Color de acento | `#2A5C44` verde Tegia (píldoras, palabra activa del subtítulo, barras). Acento claro para cursivas y cifras: salvia `#B3C6BE`. Gris de apoyo `#3D4543` / `#919191`. La paleta principal (negro y gris) predomina, como pide el manual. |
-| Tipografía de titulares | Montserrat Bold (700) y Bold Italic en salvia para la palabra destacada; rótulos Montserrat Bold 26 px espaciados con línea verde |
-| Tipografía de subtítulos | Montserrat Bold (700), 54 px, blancos, sombra suave, sin resaltado por palabra |
+| Tipografía de titulares | Montserrat Black (900) y Black Italic en salvia para la palabra destacada, dentro de cajas suaves; píldora verde pequeña como rótulo |
+| Tipografía de subtítulos | Montserrat ExtraBold (800), 60 px, palabra activa resaltada en verde semitransparente de bordes suaves |
 | Logo | `sitio/marca/logo-tegia-blanco.svg` (vectorial del manual, sin deformar ni recolorear; ≥ 200 px de ancho) y caballo `icono-caballo-blanco.svg` |
 | Usuario de Instagram | **@tegialegal** |
 | Cómo hablamos | Cercano, claro y directo, con tuteo («tú»). Profesional de firma jurídica, sin tecnicismos innecesarios; cifras exactas. |
@@ -23,8 +23,8 @@ manual de marca de Tegia Legal y los «Guiones Instagram Tegia Legal — 4 video
 3. Cortes limpios: fuera silencios de más de 0,3 s, muletillas y tomas repetidas o fallidas.
 4. Duración: 30–50 s.
 5. Audio: voz normalizada (−14 LUFS), filtro de graves y reducción de ruido. Sin música (se pone en Instagram).
-6. Subtítulos: máximo 2 líneas, corregidos con el guion, blancos y sin resaltado (estilo sobrio).
-10. Estilo editorial sobrio (decisión del 14/12): sin cajas ni píldoras, texto sobre el vídeo con degradado suave arriba, fundidos lentos, pocos textos y sin repetir lo que ya dice el subtítulo.
+6. Subtítulos: máximo 2 líneas, corregidos con el guion, palabra activa en verde suave.
+10. Estilo aprobado (14/12): cajas negras suaves (degradado de izquierda a derecha, bordes difuminados, más pequeñas y lejos de la cabeza, banda 262–540 px), entradas con fundido sin rebote; tarjeta final con el vídeo desenfocado y «ESCRÍBENOS» pequeño en contorno fino.
 7. Tarjeta final: últimos 3 s con la llamada a la acción y la palabra clave.
 8. Vídeo del iPhone en HDR (HLG): se convierte a SDR (BT.709) para que no se vea lavado en Instagram.
 9. En los planos con jump cut se alterna un acercamiento suave (punch-in) para disimular el corte.

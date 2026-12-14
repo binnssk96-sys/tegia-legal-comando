@@ -59,6 +59,7 @@ CORR = {
     "IMG_5739": {10: "2027.", 11: "Si", 14: "acuerdo,", 16: "Gobierno", 26: "Pero", 30: "suba,"},
     "IMG_5744": {13: "Hay", 33: "cuota", 34: "del", 35: "SENA,"},
     "IMG_5748": {5: "al", 6: "aprendiz,", 10: "1,5", 11: None},
+    "IMG_5754": {0: "Dos."},
     "IMG_5756": {2: "ñapa:", 6: "decreto.", 7: "Haz", 19: "16 %", 20: None},
 }
 
@@ -251,6 +252,28 @@ for k, (num, txt, t0) in enumerate(items):
 capas.append(Capa(tarjeta_numero("SI NO CONTRATAS APRENDICES", "1,5 SMMLV", "Por cada cupo, cada mes", tam=128),
                   X0, BANDA_Y0, T("1,5", "D"), seg_fin("D"), entra="pop"))
 
+# ---------------------------------------------------------------- 4b · CLAVE 2 · contratos (efecto 03, titular editorial)
+def titular(etiqueta, normal1, cursiva, normal2="", tam=70):
+    f1 = F(900, tam); fi = F(900, tam, True)
+    pl = pildora(etiqueta, F(700, 28))
+    a = texto_img(normal1, f1) if normal1 else None
+    b = texto_img(cursiva, fi, SALVIA); c = texto_img(normal2, f1) if normal2 else None
+    lh = int(tam * 1.12); y0 = 34 + pl.height + 22
+    im = panel(840, y0 + (lh if a else 0) + b.height + 40)
+    im.alpha_composite(pl, (44, 34)); y = y0
+    if a: im.alpha_composite(a, (44, y)); y += lh
+    im.alpha_composite(b, (44, y))
+    if c: im.alpha_composite(c, (44 + b.width, y))
+    return im
+
+
+capas.append(Capa(titular("CLAVE 2 · CONTRATOS", "Revisa tus contratos", "y tus tarifas", tam=66),
+                  X0, BANDA_Y0, seg_ini("G1"), T("si", "G2"), entra="sube"))
+capas.append(Capa(titular("CLAVE 2 · CONTRATOS", "¿Tienen cláusula", "de reajuste", "?", tam=66),
+                  X0, BANDA_Y0, T("si", "G2"), seg_fin("G2"), entra="nada", dur=0, sale=0))
+capas.append(Capa(titular("SI NO LA TIENEN", "Más nómina,", "menos ingresos", tam=66),
+                  X0, BANDA_Y0, seg_ini("G3"), seg_fin("G3"), entra="pop"))
+
 # ---------------------------------------------------------------- 5 · LA ÑAPA · barras que suben (efecto 05)
 def tarjeta_napa():
     pl = pildora("LA ÑAPA", F(800, 40), px=34, py=18)
@@ -318,17 +341,15 @@ def tarjeta_final(t):
     poner(logo, 430, 0.10)
     poner(LINEA, 560, 0.20)
     poner(PREG, 650, 0.30)
-    poner(COMENTA, 790, 0.45)
-    poner(CLAVE, 880, 0.60, pop=True)
-    poner(DM, 1110, 0.85)
+    poner(CLAVE, 800, 0.50, pop=True)
+    poner(DM, 1010, 0.80)
     poner(USUARIO, 1380, 1.00)
     return capa
 
 
 LINEA = Image.new("RGBA", (120, 6), VERDE + (255,))
 PREG = texto_img("¿Quieres nuestra lista de chequeo?", F(700, 44))
-COMENTA = texto_img("Comenta", F(600, 54), SALVIA)
-_k = texto_img("MÍNIMO", F(900, 140))
+_k = texto_img("ESCRÍBENOS", F(900, 104))
 CLAVE = Image.new("RGBA", (_k.width + 110, _k.height + 70), (0, 0, 0, 0))
 ImageDraw.Draw(CLAVE).rounded_rectangle((0, 0, CLAVE.width - 1, CLAVE.height - 1), 28, fill=VERDE + (255,))
 CLAVE.alpha_composite(_k, (55, 35))

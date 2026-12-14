@@ -11,7 +11,7 @@ transcribiendo cada clip con Whisper y comparando la primera frase con el hook y
 |---|---|---|---|
 | IMG_5738.MOV | «Si crees que el aumento del salario mínimo solo afecta…» | Hook | Sí |
 | IMG_5739.MOV | «Ya arrancó la negociación para el aumento del mínimo del 2027…» | Contexto | Sí (3 partes, sin pausas) |
-| IMG_5744.MOV | «Te voy a dar dos tips… Primero, hay muchas cifras…» | Clave 1 | Sí, desde «Primero,» hasta «la cuota del SENA» |
+| IMG_5744.MOV | «Te voy a dar dos tips… Primero, hay muchas cifras…» | Clave 1 | Sí, desde «Te voy a dar dos tips» hasta «la cuota del SENA» |
 | IMG_5748.MOV | «Ya que si no contratas al aprendiz…» | Clave 1 (final repetido) | Sí, reemplaza el final fallido de 5744 |
 | IMG_5751.MOV | «Dos. Revisar tus contratos… Si tus contratos no tienen…» | Clave 2, toma 1 | No |
 | IMG_5754.MOV | «Dos. Revisa tus contratos… Si tus tarifas no tienen…» | Clave 2, toma 2 | **Sí** (la mejor: dice «Revisa» y «tarifas» como el guion, no repite «contratos», más ágil) |
@@ -21,25 +21,27 @@ transcribiendo cada clip con Whisper y comparando la primera frase con el hook y
 
 ## Planos que faltan
 
-- Ninguno para R01. La frase «Te voy a dar dos tips para que los tengas en cuenta» sigue fuera para ganar ritmo; la
-  numeración queda «Primero… Dos… Y la ñapa».
+- Ninguno para R01. Incluye «Te voy a dar dos tips para que los tengas en cuenta» (pedido del 14/12); la
+  numeración queda «dos tips: Primero… Dos… Y la ñapa».
 - Tomas de apoyo opcionales del guion (calculadora o Excel): no venían; no son necesarias.
 - **R02, R03 y R04**: sin clips.
 
-## Qué se hizo en R01 (versión 2, 14/12/2026)
+## Qué se hizo en R01 (versión 3, estilo editorial sobrio, 14/12/2026)
 
-- **Archivo:** `R01/R01_salario-minimo-2027.mp4` — 59,9 s · 1080 × 1920 · 30 fps · H.264 + AAC · −14,2 LUFS.
-  **Portada:** `R01/R01_portada.jpg` (sin cambios).
-- **Duración:** el brief pide 30–50 s; con la clave 2 queda en 59,9 s, como la duración del guion (60 s).
-- **Cortes:** 14 tramos, empieza en la primera palabra, pausas de más de 0,3 s fuera, punch-in en los cortes dentro de un clip.
+- **Archivo:** `R01/R01_salario-minimo-2027.mp4` — 62,6 s · 1080 × 1920 · 30 fps · H.264 + AAC · −14,2 LUFS.
+  Versión anterior con cajas: `R01/R01_salario-minimo-2027_v2-cajas.mp4` (para comparar). **Portada:** `R01/R01_portada.jpg`.
+- **Duración:** el brief pide 30–50 s; con la clave 2 y la frase de los «dos tips» queda en 62,6 s (el guion decía 60 s).
+- **Cortes:** 15 tramos, empieza en la primera palabra, pausas de más de 0,3 s fuera, acercamiento suave en los cortes dentro de un mismo clip.
 - **Color y audio:** HDR (HLG) → SDR BT.709; filtro de graves, reducción de ruido y normalización. Sin música.
-- **Subtítulos:** Montserrat ExtraBold, 2 líneas máx., palabra activa en verde; corregidos con el guion («cuota del SENA», «1,5», «Gobierno», «Dos.»).
-- **Textos y efectos:** «El mínimo *no solo* sube la nómina» · $1.750.905 · «30 dic.» · «Sea lo que suba, *presupuéstalo* ya» ·
-  lista «Cifras atadas al mínimo» · «1,5 SMMLV» · **clave 2:** «Revisa tus contratos *y tus tarifas*» → «¿Tienen cláusula *de reajuste*?» →
-  «Más nómina, *menos ingresos*» · «LA ÑAPA» + barras +8 / +12 / +16 % · **tarjeta final: «¿Quieres nuestra lista de chequeo? ESCRÍBENOS y te la
-  enviamos por mensaje · @tegialegal»**.
-- **Verificación:** transcripción del MP4 final con Whisper: continuo, sin palabras cortadas, orden hook → contexto → clave 1 → clave 2 → ñapa → cierre.
-- **Copy para Instagram (ajustado al cierre):** «¿Tu empresa ya hizo cuentas para 2027? El salario mínimo mueve mucho más que la nómina: auxilio de
+- **Estilo para que no se note «hecho con IA»:** sin cajas negras ni píldoras; texto directo sobre el vídeo con un
+  degradado oscuro suave arriba que solo aparece cuando hay texto; Montserrat Bold (no Black); rótulos pequeños con una
+  línea verde; entradas con fundido lento, sin rebotes; menos momentos de texto (se quitaron «presupuéstalo» y «Revisa tus contratos», que repetían el subtítulo);
+  subtítulos más pequeños, blancos, sin el resaltado verde palabra por palabra (es la marca típica de los subtítulos automáticos).
+- **Textos:** «El mínimo *no solo* sube la nómina» · $1.750.905 · 30 dic. · lista «Cifras atadas al mínimo» · 1,5 SMMLV ·
+  «¿Tus tarifas tienen *cláusula de reajuste*?» · «Más nómina, *menos ingresos*» · «No esperes *el decreto*» · barras finas +8 / +12 / +16 %.
+- **Tarjeta final:** vídeo desenfocado de fondo, logo, «¿Quieres nuestra lista de chequeo?», **ESCRÍBENOS** pequeño en un contorno fino, «y te la enviamos por mensaje», @tegialegal.
+- **Verificación:** transcripción del MP4 final con Whisper: continuo, sin palabras cortadas.
+- **Copy para Instagram:** «¿Tu empresa ya hizo cuentas para 2027? El salario mínimo mueve mucho más que la nómina: auxilio de
   transporte, salario integral, cuota SENA y tus contratos. Escríbenos y te enviamos la lista de chequeo. #SalarioMínimo2027 #DerechoLaboral
   #Empresas #TegiaLegal #Medellín #RecursosHumanos»
 
@@ -52,4 +54,4 @@ transcribiendo cada clip con Whisper y comparando la primera frase con el hook y
 Scripts en `herramientas/`: `base.py` (cortes, encuadre, HDR→SDR, audio) con `r01_segmentos.json`;
 `r01_graficos.py` (subtítulos, efectos, tarjeta final); `portada.py`. La transcripción de los clips está en
 `R01/transcripcion-clips.json`. Fuente Montserrat: paquete npm `@fontsource/montserrat` convertido a TTF.
-El MP4 no se sube a GitHub (pesa 96 MB): está en la carpeta del proyecto y se entregó en el chat.
+Los MP4 no se suben a GitHub (pesan ~100 MB): está en la carpeta del proyecto y se entregó en el chat.

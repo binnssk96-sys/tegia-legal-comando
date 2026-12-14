@@ -1,4 +1,4 @@
-"""R01 · Salario mínimo 2027 — subtítulos, textos en pantalla, efectos y tarjeta final.
+"""R01 · Salario mínimo 2027 (estilo editorial sobrio, v3) — subtítulos, textos en pantalla, efectos y tarjeta final.
 
 Dibuja cada fotograma (RGBA 1080x1920) y lo pasa a ffmpeg, que lo pone sobre base.mov.
 Uso:
@@ -170,196 +170,183 @@ class Capa:
 
 capas = []
 
-# ---------------------------------------------------------------- 1 · HOOK · titular editorial (efecto 03)
-def titular_hook():
-    f1 = F(900, 80); fi = F(900, 80, True)
-    l1 = texto_img("El mínimo", f1)
-    l2a = texto_img("no solo", fi, SALVIA); l2b = texto_img(" sube", f1)
-    l3 = texto_img("la nómina", f1)
-    pl = pildora("SALARIO MÍNIMO 2027", F(700, 30))
-    lh = 90; y0 = 34 + pl.height + 24
-    im = panel(840, y0 + 2 * lh + l3.height + 40)
-    im.alpha_composite(pl, (44, 34))
-    y = y0
-    im.alpha_composite(l1, (44, y)); y += lh
-    im.alpha_composite(l2a, (44, y)); im.alpha_composite(l2b, (44 + l2a.width, y)); y += lh
-    im.alpha_composite(l3, (44, y))
+# ================================================================ ESTILO EDITORIAL SOBRIO (v3)
+# Sin cajas ni píldoras: tipografía directa sobre el vídeo, un degradado suave arriba para que se lea,
+# rótulos pequeños con una línea verde, entradas con fundido lento y pocos momentos de texto.
+MX = 76                    # margen izquierdo del texto
+TOP = 300                  # primera línea de texto (debajo de los 250 px de Instagram)
+
+
+def rotulo(txt):
+    """— RÓTULO pequeño, espaciado, color salvia, con una línea verde delante."""
+    t = texto_img(txt, F(700, 26), SALVIA, track=5)
+    im = Image.new("RGBA", (54 + t.width, max(t.height, 4)), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rectangle((0, im.height // 2 - 1, 38, im.height // 2 + 1), fill=VERDE + (255,))
+    im.alpha_composite(t, (54, 0)); return im
+
+
+def bloque(etq, lineas_, tam=58, sep=26):
+    """Rótulo + líneas de titular. Cada línea es una lista de (texto, cursiva)."""
+    r = rotulo(etq) if etq else None
+    f1, fi = F(700, tam), F(700, tam, True)
+    filas = []
+    for ln in lineas_:
+        partes = [texto_img(tx, fi if it else f1, SALVIA if it else BLANCO) for tx, it in ln]
+        filas.append(partes)
+    lh = int(tam * 1.18)
+    h = (r.height + sep if r else 0) + lh * len(filas) + 10
+    im = Image.new("RGBA", (W - MX - 120, h), (0, 0, 0, 0))
+    y = 0
+    if r: im.alpha_composite(r, (0, 0)); y = r.height + sep
+    for partes in filas:
+        x = 0
+        for p in partes:
+            im.alpha_composite(p, (x, y)); x += p.width
+        y += lh
     return im
 
 
-A1 = seg_fin("A")
-capas.append(Capa(titular_hook(), X0, BANDA_Y0, 0.0, A1, entra="nada", dur=0))
-
-# ---------------------------------------------------------------- 2 · CONTEXTO · números que aparecen (efecto 02)
-def tarjeta_numero(etiqueta, numero, nota, tam=150, ancho=840):
-    fn = F(900, tam); n = texto_img(numero, fn)
-    e = pildora(etiqueta, F(700, 28)); no = texto_img(nota, F(600, 38), SALVIA)
-    h = 34 + e.height + 18 + n.height + 16 + no.height + 34
-    im = panel(ancho, h)
-    im.alpha_composite(e, (44, 34)); y = 34 + e.height + 18
-    im.alpha_composite(n, (44, y)); y += n.height + 16
-    im.alpha_composite(no, (44, y))
-    return im
+def cifra(etq, numero, nota, tam=104):
+    r = rotulo(etq); n = texto_img(numero, F(700, tam)); no = texto_img(nota, F(500, 34))
+    im = Image.new("RGBA", (W - MX - 120, r.height + 24 + n.height + 18 + no.height + 6), (0, 0, 0, 0))
+    im.alpha_composite(r, (0, 0)); y = r.height + 24
+    im.alpha_composite(n, (0, y)); y += n.height + 18
+    im.alpha_composite(no, (0, y)); return im
 
 
-t_neg = T("negociación", "B1")
-capas.append(Capa(tarjeta_numero("HOY", "$1.750.905", "Salario mínimo 2026", tam=120),
-                  X0, BANDA_Y0, t_neg, seg_fin("B1"), entra="pop"))
-t_30 = T("30", "B2")
-capas.append(Capa(tarjeta_numero("SIN ACUERDO, DECRETO", "30 dic.", "Fecha límite para fijar el mínimo 2027", tam=150),
-                  X0, BANDA_Y0, t_30, seg_fin("B2"), entra="pop"))
+class Suave(Capa):
+    """Fundido + subida corta (18 px) en 0,45 s; salida en 0,3 s. Sombra suave, sin bordes."""
+    def __init__(self, img, t0, t1, y=TOP, x=MX, retraso=0.0):
+        img, pad = sombra(img, radio=18, op=0.45, dy=3)
+        self.img, self.x, self.y, self.t0, self.t1 = img, x - pad, y - pad, t0 + retraso, t1
+        self.entra, self.sale, self.dur = "suave", 0.3, 0.45
+
+    def dibujar(self, lienzo, t):
+        if t < self.t0 or t >= self.t1:
+            return
+        p = ease_out((t - self.t0) / self.dur); q = min(1, (self.t1 - t) / self.sale)
+        a = min(p, q); img = self.img
+        if a < 1:
+            img = img.copy(); img.putalpha(img.getchannel("A").point(lambda v: int(v * a)))
+        lienzo.alpha_composite(img, (int(self.x), int(self.y + 18 * (1 - p))))
 
 
-def titular_presupuesto():
-    f1 = F(900, 76); fi = F(900, 76, True)
-    l1 = texto_img("Sea lo que suba,", f1)
-    l2 = texto_img("presupuéstalo", fi, SALVIA); l2b = texto_img(" ya", f1)
-    im = panel(840, 34 + l1.height + 14 + l2.height + 40)
-    im.alpha_composite(l1, (44, 36)); y = 36 + l1.height + 14
-    im.alpha_composite(l2, (44, y)); im.alpha_composite(l2b, (44 + l2.width, y))
-    return im
+tramos_texto = []          # (t0, t1) en que hay texto arriba → degradado
 
 
-capas.append(Capa(titular_presupuesto(), X0, BANDA_Y0, T("pero", "B3"), seg_fin("B3"), entra="sube"))
+def poner(img, t0, t1, **kw):
+    capas.append(Suave(img, t0, t1, **kw)); tramos_texto.append((t0, t1))
 
-# ---------------------------------------------------------------- 3 · CLAVE 1 · lista numerada (efecto 06, sin captura)
+
+# 1 · Hook (visible desde el primer fotograma)
+hook = bloque("SALARIO MÍNIMO 2027", [[("El mínimo ", False), ("no solo", True)], [("sube la nómina", False)]], tam=66)
+capas.append(Suave(hook, -1, seg_fin("A"))); tramos_texto.append((-1, seg_fin("A")))
+
+# 2 · Contexto: dos cifras
+poner(cifra("HOY", "$1.750.905", "Salario mínimo 2026"), T("negociación", "B1"), seg_fin("B1"))
+poner(cifra("SIN ACUERDO, DECRETO", "30 dic.", "Fecha límite para fijar el mínimo 2027"), T("30", "B2"), seg_fin("B2"))
+
+# 3 · Clave 1: lista que se va completando
 items = [("01", "Auxilio de transporte", T("auxilio", "C")),
          ("02", "Salario integral · 13 SMMLV", T("integral", "C")),
          ("03", "Cuota de aprendices SENA", T("cuota", "C"))]
-t_lista = T("cifras", "C")
-
-
-def cabecera_lista():
-    im = panel(840, 384)
-    pl = pildora("CIFRAS ATADAS AL MÍNIMO", F(700, 28)); im.alpha_composite(pl, (44, 32))
-    return im
-
-
-def item_lista(num, txt):
-    n = texto_img(num, F(900, 58), SALVIA); tx = texto_img(txt, F(700, 40))
-    im = Image.new("RGBA", (760, 76), (0, 0, 0, 0))
-    im.alpha_composite(n, (0, (76 - n.height) // 2)); im.alpha_composite(tx, (110, (76 - tx.height) // 2))
-    ImageDraw.Draw(im).line((110, 74, 740, 74), fill=GRIS2 + (120,), width=2)
-    return im
-
-
 fin_C = seg_fin("C")
-capas.append(Capa(cabecera_lista(), X0, BANDA_Y0, t_lista, fin_C, entra="sube"))
+poner(rotulo("CIFRAS ATADAS AL MÍNIMO"), T("cifras", "C"), fin_C)
 for k, (num, txt, t0) in enumerate(items):
-    capas.append(Capa(item_lista(num, txt), X0 + 44, BANDA_Y0 + 108 + k * 86, t0, fin_C, entra="sube", sombra_=False))
+    n = texto_img(num, F(600, 30), SALVIA); tx = texto_img(txt, F(600, 42))
+    fila = Image.new("RGBA", (760, 60), (0, 0, 0, 0))
+    fila.alpha_composite(n, (0, (60 - n.height) // 2 + 3)); fila.alpha_composite(tx, (64, (60 - tx.height) // 2))
+    poner(fila, t0, fin_C, y=TOP + 58 + k * 74)
 
-# ---------------------------------------------------------------- 4 · CUOTA SENA · número grande (efecto 02)
-capas.append(Capa(tarjeta_numero("SI NO CONTRATAS APRENDICES", "1,5 SMMLV", "Por cada cupo, cada mes", tam=128),
-                  X0, BANDA_Y0, T("1,5", "D"), seg_fin("D"), entra="pop"))
+# 4 · Cuota SENA
+poner(cifra("SI NO CONTRATAS APRENDICES", "1,5 SMMLV", "Por cada cupo, cada mes"), T("1,5", "D"), seg_fin("D"))
 
-# ---------------------------------------------------------------- 4b · CLAVE 2 · contratos (efecto 03, titular editorial)
-def titular(etiqueta, normal1, cursiva, normal2="", tam=70):
-    f1 = F(900, tam); fi = F(900, tam, True)
-    pl = pildora(etiqueta, F(700, 28))
-    a = texto_img(normal1, f1) if normal1 else None
-    b = texto_img(cursiva, fi, SALVIA); c = texto_img(normal2, f1) if normal2 else None
-    lh = int(tam * 1.12); y0 = 34 + pl.height + 22
-    im = panel(840, y0 + (lh if a else 0) + b.height + 40)
-    im.alpha_composite(pl, (44, 34)); y = y0
-    if a: im.alpha_composite(a, (44, y)); y += lh
-    im.alpha_composite(b, (44, y))
-    if c: im.alpha_composite(c, (44 + b.width, y))
-    return im
+# 5 · Clave 2: contratos
+poner(bloque("CLAVE 2 · CONTRATOS", [[("¿Tus tarifas tienen", False)], [("cláusula de reajuste", True), ("?", False)]], tam=56),
+      T("si", "G2"), seg_fin("G2"))
+poner(bloque("SI NO LA TIENEN", [[("Más nómina,", False)], [("menos ingresos", True)]], tam=56), seg_ini("G3"), seg_fin("G3"))
 
-
-capas.append(Capa(titular("CLAVE 2 · CONTRATOS", "Revisa tus contratos", "y tus tarifas", tam=66),
-                  X0, BANDA_Y0, seg_ini("G1"), T("si", "G2"), entra="sube"))
-capas.append(Capa(titular("CLAVE 2 · CONTRATOS", "¿Tienen cláusula", "de reajuste", "?", tam=66),
-                  X0, BANDA_Y0, T("si", "G2"), seg_fin("G2"), entra="nada", dur=0, sale=0))
-capas.append(Capa(titular("SI NO LA TIENEN", "Más nómina,", "menos ingresos", tam=66),
-                  X0, BANDA_Y0, seg_ini("G3"), seg_fin("G3"), entra="pop"))
-
-# ---------------------------------------------------------------- 5 · LA ÑAPA · barras que suben (efecto 05)
-def tarjeta_napa():
-    pl = pildora("LA ÑAPA", F(800, 40), px=34, py=18)
-    tx = texto_img("No esperes el decreto", F(800, 56))
-    im = panel(840, 40 + pl.height + 22 + tx.height + 44)
-    im.alpha_composite(pl, (44, 40)); im.alpha_composite(tx, (44, 40 + pl.height + 22))
-    return im
-
-
-capas.append(Capa(tarjeta_napa(), X0, BANDA_Y0, T("ñapa", "E1"), seg_fin("E1"), entra="pop"))
-
+# 6 · La ñapa: titular y barras finas
+poner(bloque("LA ÑAPA", [[("No esperes ", False), ("el decreto", True)]], tam=56), T("ñapa", "E1"), seg_fin("E1"))
 barras = [("+8 %", 8, T("8", "E2")), ("+12 %", 12, T("12", "E2")), ("+16 %", 16, T("16 %", "E2"))]
-t_bar0 = T("proyección", "E2")
-fin_barras = seg_fin("E3")
-FONDO_BARRAS = panel(840, 384)
-pl = pildora("PROYECTA TU NÓMINA 2027", F(700, 28)); FONDO_BARRAS.alpha_composite(pl, (44, 30))
-FONDO_BARRAS, PAD_B = sombra(FONDO_BARRAS)
-ETQ = {e: texto_img(e, F(900, 46)) for e, _, _ in barras}
+t_bar0 = T("proyección", "E2"); fin_barras = seg_fin("E3")
+poner(rotulo("PROYECTA TU NÓMINA 2027"), t_bar0, fin_barras)
+ETQ = {e: texto_img(e, F(600, 34)) for e, _, _ in barras}
 
 
 def dibujar_barras(lienzo, t):
     if t < t_bar0 or t >= fin_barras:
         return
-    a = min(ease_out((t - t_bar0) / 0.3), (fin_barras - t) / 0.22, 1)
-    capa = Image.new("RGBA", FONDO_BARRAS.size, (0, 0, 0, 0))
-    capa.alpha_composite(FONDO_BARRAS)
-    d = ImageDraw.Draw(capa)
-    base_y = PAD_B + 384 - 34; hmax = 200; bw = 170; gap = 70; x = PAD_B + 70
+    a = min(ease_out((t - t_bar0) / 0.45), (fin_barras - t) / 0.3, 1)
+    capa = Image.new("RGBA", (W, 340), (0, 0, 0, 0)); d = ImageDraw.Draw(capa)
+    base_y = 300; hmax = 150; bw = 84; gap = 130; x = MX + 10
+    d.line((MX, base_y + 1, MX + 640, base_y + 1), fill=BLANCO + (110,), width=2)
     for etq, v, t0 in barras:
-        p = ease_out((t - t0) / 0.55) if t >= t0 else 0
+        p = ease_out((t - t0) / 0.7) if t >= t0 else 0
         h = int(hmax * v / 16 * p)
-        d.rounded_rectangle((x, base_y - max(h, 6), x + bw, base_y), 10, fill=(VERDE if v != 16 else SALVIA) + (255 if p > 0 else 60,))
-        if p > 0:
-            e = ETQ[etq]; ea = e.copy(); ea.putalpha(e.getchannel("A").point(lambda q: int(q * min(1, p * 1.6))))
-            capa.alpha_composite(ea, (x + (bw - e.width) // 2, base_y - h - e.height - 12))
+        if h > 0:
+            d.rectangle((x, base_y - h, x + bw, base_y), fill=(SALVIA if v == 16 else BLANCO) + (235 if v == 16 else 200,))
+            e = ETQ[etq]; ea = e.copy(); ea.putalpha(e.getchannel("A").point(lambda q: int(q * min(1, p * 1.4))))
+            capa.alpha_composite(ea, (x + (bw - e.width) // 2, base_y - h - e.height - 14))
         x += bw + gap
-    d.line((PAD_B + 50, base_y + 2, PAD_B + 790, base_y + 2), fill=GRIS2 + (200,), width=3)
+    capa, pad = sombra(capa, radio=16, op=0.35, dy=2)
     if a < 1:
         capa.putalpha(capa.getchannel("A").point(lambda q: int(q * a)))
-    lienzo.alpha_composite(capa, (X0 - PAD_B, BANDA_Y0 - PAD_B))
+    lienzo.alpha_composite(capa, (-pad, TOP + 10 - pad))
 
 
-# ---------------------------------------------------------------- 6 · TARJETA FINAL · palabra clave (efecto 14)
+# Degradado superior: solo mientras hay texto arriba (entra y sale con fundido)
+DEGRADADO = Image.new("RGBA", (W, 980), (0, 0, 0, 0))
+_dd = ImageDraw.Draw(DEGRADADO)
+for y in range(980):
+    _dd.line((0, y, W, y), fill=(0, 0, 0, int(185 * (1 - y / 980) ** 1.3)))
+
+
+def dibujar_degradado(lienzo, t):
+    a = 0
+    for t0, t1 in tramos_texto:
+        if t0 - 0.4 <= t < t1 + 0.4:
+            a = max(a, min(1, (t - (t0 - 0.4)) / 0.5 if t0 > 0 else 1, (t1 + 0.4 - t) / 0.5))
+    if a > 0:
+        g = DEGRADADO if a >= 1 else DEGRADADO.copy()
+        if a < 1: g.putalpha(g.getchannel("A").point(lambda v: int(v * a)))
+        lienzo.alpha_composite(g, (0, 0))
+
+
+# 7 · Tarjeta final: vídeo desenfocado (lo hace ffmpeg) + texto pequeño y centrado
 T_CARD = seg_ini("F")
 logo = Image.open(os.path.join(MARCA, "logo-blanco.png")).convert("RGBA")
-logo = logo.crop(logo.getbbox()); logo = logo.resize((560, int(logo.height * 560 / logo.width)), Image.LANCZOS)
+logo = logo.crop(logo.getbbox()); logo = logo.resize((440, int(logo.height * 440 / logo.width)), Image.LANCZOS)
 caballo = Image.open(os.path.join(MARCA, "caballo-blanco.png")).convert("RGBA")
-caballo = caballo.crop(caballo.getbbox()); caballo = caballo.resize((int(caballo.width * 64 / caballo.height), 64), Image.LANCZOS)
+caballo = caballo.crop(caballo.getbbox()); caballo = caballo.resize((int(caballo.width * 46 / caballo.height), 46), Image.LANCZOS)
+LINEA = Image.new("RGBA", (64, 3), VERDE + (255,))
+PREG = texto_img("¿Quieres nuestra lista de chequeo?", F(500, 40))
+_k = texto_img("ESCRÍBENOS", F(600, 30), BLANCO, track=7)
+CLAVE = Image.new("RGBA", (_k.width + 72, _k.height + 40), (0, 0, 0, 0))
+ImageDraw.Draw(CLAVE).rounded_rectangle((0, 0, CLAVE.width - 1, CLAVE.height - 1), CLAVE.height // 2,
+                                        outline=SALVIA + (255,), width=2)
+CLAVE.alpha_composite(_k, (36, 20))
+DM = texto_img("y te la enviamos por mensaje", F(500, 32), SALVIA)
+_u = texto_img("@tegialegal", F(600, 34))
+USUARIO = Image.new("RGBA", (caballo.width + 18 + _u.width, max(caballo.height, _u.height)), (0, 0, 0, 0))
+USUARIO.alpha_composite(caballo, (0, 0)); USUARIO.alpha_composite(_u, (caballo.width + 18, (USUARIO.height - _u.height) // 2))
 
 
 def tarjeta_final(t):
     p = t - T_CARD
-    capa = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    fondo = Image.new("RGBA", (W, H), NEGRO + (int(232 * ease_out(p / 0.3)),))
-    capa.alpha_composite(fondo)
-    def poner(img, y, t0, pop=False):
-        q = (p - t0) / 0.35
+    capa = Image.new("RGBA", (W, H), NEGRO + (int(140 * ease_out(p / 0.5)),))
+    def pon(img, y, t0):
+        q = (p - t0) / 0.5
         if q <= 0: return
-        a = ease_out(q); im = img
-        if pop and q < 1:
-            k = 0.6 + 0.4 * ease_back(q); im = img.resize((max(1, int(img.width * k)), max(1, int(img.height * k))), Image.LANCZOS)
-        im = im.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * min(1, a))))
-        dy = 0 if pop else int(30 * (1 - a))
-        capa.alpha_composite(im, (CX - im.width // 2, y + (img.height - im.height) // 2 + dy))
-    poner(logo, 430, 0.10)
-    poner(LINEA, 560, 0.20)
-    poner(PREG, 650, 0.30)
-    poner(CLAVE, 800, 0.50, pop=True)
-    poner(DM, 1010, 0.80)
-    poner(USUARIO, 1380, 1.00)
+        a = ease_out(q); im = img.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * min(1, a))))
+        capa.alpha_composite(im, (CX - im.width // 2, y + int(14 * (1 - a))))
+    pon(logo, 520, 0.15); pon(LINEA, 650, 0.25); pon(PREG, 720, 0.35)
+    pon(CLAVE, 830, 0.55); pon(DM, 940, 0.75); pon(USUARIO, 1330, 0.95)
     return capa
 
 
-LINEA = Image.new("RGBA", (120, 6), VERDE + (255,))
-PREG = texto_img("¿Quieres nuestra lista de chequeo?", F(700, 44))
-_k = texto_img("ESCRÍBENOS", F(900, 104))
-CLAVE = Image.new("RGBA", (_k.width + 110, _k.height + 70), (0, 0, 0, 0))
-ImageDraw.Draw(CLAVE).rounded_rectangle((0, 0, CLAVE.width - 1, CLAVE.height - 1), 28, fill=VERDE + (255,))
-CLAVE.alpha_composite(_k, (55, 35))
-DM = texto_img("y te la enviamos por mensaje", F(600, 40))
-_u = texto_img("@tegialegal", F(700, 44))
-USUARIO = Image.new("RGBA", (caballo.width + 22 + _u.width, max(caballo.height, _u.height)), (0, 0, 0, 0))
-USUARIO.alpha_composite(caballo, (0, 0)); USUARIO.alpha_composite(_u, (caballo.width + 22, (USUARIO.height - _u.height) // 2))
-
-# ---------------------------------------------------------------- SUBTÍTULOS (máx. 2 líneas, palabra activa en verde)
-FS = F(800, 64); MAXL = 17
+# ---------------------------------------------------------------- SUBTÍTULOS (máx. 2 líneas, sin resaltado)
+FS = F(700, 54); MAXL = 22
 
 
 def grupos():
@@ -367,10 +354,10 @@ def grupos():
     for p in palabras:
         if p[3] == "F":
             continue
-        if act and (act[-1][3] != p[3] or len(" ".join(x[2] for x in act + [p])) > 2 * MAXL or len(act) >= 6):
+        if act and (act[-1][3] != p[3] or len(" ".join(x[2] for x in act + [p])) > 2 * MAXL or len(act) >= 7):
             gs.append(act); act = []
         act.append(p)
-        if p[2][-1] in ",.:" and len(" ".join(x[2] for x in act)) >= 8:
+        if p[2][-1] in ",.:?" and len(" ".join(x[2] for x in act)) >= 10:
             gs.append(act); act = []
     if act: gs.append(act)
     return gs
@@ -380,20 +367,11 @@ GR = grupos()
 
 
 def lineas(ws):
-    ls, cur = [], []
-    for w in ws:
-        if cur and len(" ".join(x[2] for x in cur + [w])) > MAXL:
-            ls.append(cur); cur = []
-        cur.append(w)
-    ls.append(cur)
-    if len(ls) > 2:                       # reparto en 2 líneas como máximo
-        n = len(ws); mejor = None
-        for k in range(1, n):
-            a = " ".join(x[2] for x in ws[:k]); b = " ".join(x[2] for x in ws[k:])
-            m = max(len(a), len(b))
-            if mejor is None or m < mejor[0]: mejor = (m, k)
-        ls = [ws[:mejor[1]], ws[mejor[1]:]]
-    return ls
+    txt = lambda q: " ".join(x[2] for x in q)
+    if len(txt(ws)) <= MAXL:
+        return [ws]
+    mejor = min(range(1, len(ws)), key=lambda k: max(len(txt(ws[:k])), len(txt(ws[k:]))))
+    return [ws[:mejor], ws[mejor:]]
 
 
 def limpio(tx, ultimo):
@@ -403,34 +381,17 @@ def limpio(tx, ultimo):
 _cache = {}
 
 
-def subtitulo(gi, activa):
-    key = (gi, activa)
-    if key in _cache: return _cache[key]
-    ws = GR[gi]; ls = lineas(ws); esp = FS.getlength(" "); alto = 78
-    im = Image.new("RGBA", (W, alto * len(ls) + 40), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    y = 20
+def subtitulo(gi):
+    if gi in _cache: return _cache[gi]
+    ws = GR[gi]; ls = lineas(ws); alto = 68
+    capa_t = Image.new("RGBA", (W, alto * len(ls) + 30), (0, 0, 0, 0)); dt = ImageDraw.Draw(capa_t)
+    y = 12
     for li in ls:
-        txts = [limpio(w[2], w is ws[-1]) for w in li]
-        anchos = [FS.getlength(x) for x in txts]
-        x = CX - (sum(anchos) + esp * (len(li) - 1)) / 2
-        for w, tx, an in zip(li, txts, anchos):
-            if w is ws[activa]:
-                d.rounded_rectangle((x - 14, y + 4, x + an + 14, y + 80), 14, fill=VERDE + (255,))
-            x += an + esp
+        s = " ".join(limpio(w[2], w is ws[-1]) for w in li)
+        dt.text((CX - FS.getlength(s) / 2, y), s, font=FS, fill=BLANCO, stroke_width=1, stroke_fill=(0, 0, 0, 150))
         y += alto
-    y = 20
-    capa_t = Image.new("RGBA", im.size, (0, 0, 0, 0)); dt = ImageDraw.Draw(capa_t)
-    for li in ls:
-        txts = [limpio(w[2], w is ws[-1]) for w in li]
-        anchos = [FS.getlength(x) for x in txts]
-        x = CX - (sum(anchos) + esp * (len(li) - 1)) / 2
-        for tx, an in zip(txts, anchos):
-            dt.text((x, y + 2), tx, font=FS, fill=BLANCO, stroke_width=3, stroke_fill=(0, 0, 0, 255)); x += an + esp
-        y += alto
-    sh, pad = sombra(capa_t, radio=10, op=0.7, dy=4)
-    im2 = Image.new("RGBA", sh.size, (0, 0, 0, 0)); im2.alpha_composite(im, (pad, pad)); im2.alpha_composite(sh)
-    _cache[key] = (im2, pad)
-    return _cache[key]
+    _cache[gi] = sombra(capa_t, radio=12, op=0.75, dy=2)
+    return _cache[gi]
 
 
 def dibujar_sub(lienzo, t):
@@ -438,10 +399,7 @@ def dibujar_sub(lienzo, t):
         t0 = ws[0][0]; t1 = GR[gi + 1][0][0] if gi + 1 < len(GR) else ws[-1][1] + 0.2
         t1 = min(t1, ws[-1][1] + 0.5, seg_fin(ws[0][3]))
         if t0 <= t < t1:
-            act = 0
-            for k, w in enumerate(ws):
-                if t >= w[0]: act = k
-            im, pad = subtitulo(gi, act)
+            im, pad = subtitulo(gi)
             lienzo.alpha_composite(im, (0, int(SUB_Y - im.height / 2)))
             return
 
@@ -450,6 +408,7 @@ def dibujar_sub(lienzo, t):
 def fotograma(i):
     t = i / FPS
     c = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    dibujar_degradado(c, t)
     for k in capas: k.dibujar(c, t)
     dibujar_barras(c, t)
     dibujar_sub(c, t)
@@ -463,14 +422,17 @@ if MUESTRA:
     for t in MUESTRA:
         fr = f"/tmp/_f{t}.png"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", base, "-frames:v", "1", fr], check=True)
-        im = Image.open(fr).convert("RGBA"); im.alpha_composite(fotograma(round(t * FPS)))
+        im = Image.open(fr).convert("RGBA")
+        if t >= T_CARD: im = im.filter(ImageFilter.BoxBlur(24))
+        im.alpha_composite(fotograma(round(t * FPS)))
         im.convert("RGB").save(SALIDA.replace(".mp4", f"_{t:05.2f}.jpg"), quality=90)
     print("total", round(TOTAL, 2), "s")
     sys.exit()
 
 ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(BASE, "base.mov"),
                        "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                       "-filter_complex", "[0:v][1:v]overlay=format=auto:shortest=1,format=yuv420p[v]",
+                       "-filter_complex", f"[0:v]split[v0][v1];[v1]boxblur=24:2,format=yuva420p,fade=t=in:st={T_CARD:.3f}:d=0.5:alpha=1[vb];"
+                       "[v0][vb]overlay=format=auto[vf];[vf][1:v]overlay=format=auto:shortest=1,format=yuv420p[v]",
                        "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "slow", "-crf", "17",
                        "-profile:v", "high", "-r", str(FPS),
                        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",

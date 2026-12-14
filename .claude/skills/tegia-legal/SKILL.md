@@ -197,6 +197,12 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
   - **Envío automático:** `herramientas/clave-prospeccion.php` (un solo uso, carpeta aleatoria, VENCE +24 h, 5 intentos): prueba la clave de info@tegia-legal.com con `Smtp::probarAcceso()`, guarda `prospeccion_clave`, `prospeccion_remitente` y `prospeccion_activa` = true, manda un correo INTERNO de prueba a info@tegialegal.com y se borra. Aun encendido, solo sale lo aprobado en el panel.
   - Pruebas: prospección 149 (flujos, inscripción, motor, analíticas y diseño); total 460.
 
+## Reels de Instagram (desde 14/12/2026)
+- Sistema: brief «Brief-editar-reels-con-Claude-Community-Miriam» rellenado en `redes/reels/brief-reels.md` (marca: negro/blanco, acento verde #2a5c44, salvia #b3c6be, Montserrat 900/800; @tegialegal; tuteo). Guiones: «Guiones Instagram Tegia Legal — 4 videos para empresas» (R01 mínimo 2027, R02 tercerización Decreto 581, R03 RIT Ley 2466, R04 diciembre).
+- Flujo: transcribir clips con faster-whisper (modelo medium; descarga desde huggingface.co, permitido en el entorno personal «tegia-legal-comando»; usar `HF_HUB_DISABLE_XET=1`), identificar por la primera frase, editar SOLO el primero y esperar visto bueno. Herramientas en `redes/reels/herramientas/` (`base.py`, `r01_graficos.py`, `portada.py`). Los MP4 no van a git (`redes/reels/**/*.mp4` en .gitignore).
+- iPhone graba en HDR HLG: convertir a SDR (zscale + tonemap hable). Zonas seguras: arriba 250 px, abajo 320 px, derecha 120 px; efectos en la banda 262–650 px y subtítulos en y≈1330.
+- 14/12: R01 (7 clips = un solo reel) editado, 48,3 s, pendiente de visto bueno. Falta la clave 2 (contratos/cláusula de reajuste) y el cierre completo del guion; por confirmar ñapa 8/12/16 % (5756) vs 6/8/10 % (5755), cifra $1.750.905 y texto de la tarjeta final («Comenta MÍNIMO»). Detalle en `redes/reels/informe-reels.md`.
+
 ## Arquitectura objetivo (centro de comandos)
 - Base de datos de contactos/casos (con origen y prueba del consentimiento por contacto).
 - CRM con workflows de correo que envían por SendGrid.

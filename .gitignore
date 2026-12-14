@@ -11,3 +11,7 @@ tegia-legal-skill.zip
 # Formulario: configuración con claves y registros del servidor
 formulario/app/config.php
 formulario/app/registro/
+
+# Reels: vídeos pesados fuera del repositorio
+redes/reels/**/*.mp4
+redes/reels/**/*.mov

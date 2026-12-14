@@ -37,9 +37,23 @@ transcribiendo cada clip con Whisper y comparando la primera frase con el hook y
 - **Tarjeta final:** vídeo desenfocado de fondo, logo, «¿Quieres nuestra lista de chequeo?», **ESCRÍBENOS** pequeño en un contorno fino, «y te la enviamos por mensaje», @tegialegal.
 - **Cortes, color y audio:** 15 tramos, sin silencios de más de 0,3 s; HDR → SDR; voz limpia y normalizada; sin música.
 - **Duración:** 62,6 s (el brief pide 30–50 s; el guion, 60 s).
-- **Copy para Instagram:** «¿Tu empresa ya hizo cuentas para 2027? El salario mínimo mueve mucho más que la nómina: auxilio de
-  transporte, salario integral, cuota SENA y tus contratos. Escríbenos y te enviamos la lista de chequeo. #SalarioMínimo2027 #DerechoLaboral
-  #Empresas #TegiaLegal #Medellín #RecursosHumanos»
+- **Copy de Instagram (final, 14/12/2026):**
+
+  > ¿Crees que el aumento del salario mínimo solo afecta a quienes ganan el mínimo? Tu nómina 2027 depende de mucho más.
+  >
+  > Ya arrancó la negociación del mínimo para 2027 y, si no hay acuerdo, el Gobierno lo decreta antes del 30 de diciembre. Mientras tanto, revisa esto:
+  >
+  > 1️⃣ Las cifras atadas al mínimo: auxilio de transporte, salario integral (mínimo 13 SMMLV) y cuota de aprendices SENA: si no los contratas, pagas 1,5 SMMLV por cada cupo, cada mes.
+  >
+  > 2️⃣ Tus contratos con clientes y proveedores: si tus tarifas no tienen cláusula de reajuste, en 2027 vas a pagar más nómina con menos ingresos.
+  >
+  > ➕ La ñapa: no esperes el decreto. Proyecta tu nómina con incrementos del 8 %, 12 % y 16 % para que el 2 de enero no te tome por sorpresa.
+  >
+  > ¿Quieres nuestra lista de chequeo? Escríbenos por mensaje y te la enviamos.
+  >
+  > Guárdalo y compártelo con tu equipo de talento humano o con tu contador.
+  >
+  > #SalarioMínimo2027 #DerechoLaboral #Empresas #Nómina #RecursosHumanos #TalentoHumano #ReformaLaboral #Medellín #TegiaLegal
 
 ## Por confirmar antes de publicar
 

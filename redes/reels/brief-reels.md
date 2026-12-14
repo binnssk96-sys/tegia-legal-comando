@@ -55,7 +55,23 @@ manual de marca de Tegia Legal y los «Guiones Instagram Tegia Legal — 4 video
 - **Bloque 2:** «Dos. Revisa tus contratos con clientes y proveedores. Si tus tarifas no tienen una cláusula de reajuste en el 2027, vas a pagar más nómina con menos ingresos.» (IMG_5754) · Texto: «CLAVE 2 · CONTRATOS: Revisa tus contratos *y tus tarifas*» → «¿Tienen cláusula *de reajuste*?» → «Si no la tienen: Más nómina, *menos ingresos*» · efecto 03 Titular editorial
 - **Bloque 3 / la ñapa:** «No esperes el decreto, haz una proyección en nómina con un incremento del 8, 12 y 16 % para que el 2 de enero no te tome por sorpresa.» · Texto: píldora «LA ÑAPA · No esperes el decreto», luego «Proyecta tu nómina 2027» con barras +8 % / +12 % / +16 % · efecto 05 Barras que suben
 - **Tarjeta final:** «¿Quieres nuestra lista de chequeo? **ESCRÍBENOS** y te la enviamos por mensaje · @tegialegal» · efecto 14 (decisión del 14/12: solo «Escríbenos», sin palabra clave)
-- **Copy sugerido (ajustado al cierre):** «¿Tu empresa ya hizo cuentas para 2027? El salario mínimo mueve mucho más que la nómina: auxilio de transporte, salario integral, cuota SENA y tus contratos. Escríbenos y te enviamos la lista de chequeo. #SalarioMínimo2027 #DerechoLaboral #Empresas #TegiaLegal #Medellín #RecursosHumanos»
+- **Copy de Instagram (final, 14/12/2026):**
+
+  > ¿Crees que el aumento del salario mínimo solo afecta a quienes ganan el mínimo? Tu nómina 2027 depende de mucho más.
+  >
+  > Ya arrancó la negociación del mínimo para 2027 y, si no hay acuerdo, el Gobierno lo decreta antes del 30 de diciembre. Mientras tanto, revisa esto:
+  >
+  > 1️⃣ Las cifras atadas al mínimo: auxilio de transporte, salario integral (mínimo 13 SMMLV) y cuota de aprendices SENA: si no los contratas, pagas 1,5 SMMLV por cada cupo, cada mes.
+  >
+  > 2️⃣ Tus contratos con clientes y proveedores: si tus tarifas no tienen cláusula de reajuste, en 2027 vas a pagar más nómina con menos ingresos.
+  >
+  > ➕ La ñapa: no esperes el decreto. Proyecta tu nómina con incrementos del 8 %, 12 % y 16 % para que el 2 de enero no te tome por sorpresa.
+  >
+  > ¿Quieres nuestra lista de chequeo? Escríbenos por mensaje y te la enviamos.
+  >
+  > Guárdalo y compártelo con tu equipo de talento humano o con tu contador.
+  >
+  > #SalarioMínimo2027 #DerechoLaboral #Empresas #Nómina #RecursosHumanos #TalentoHumano #ReformaLaboral #Medellín #TegiaLegal
 
 ### R02 · Tercerización ilegal (guion «Video 2») — sin grabar
 ### R03 · Reglamento interno y proceso disciplinario (guion «Video 3») — sin grabar

@@ -636,5 +636,27 @@
     "estado": "usuario",
     "responsable": "Tú",
     "fecha": ""
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T59",
+    "area": "Clientes",
+    "tarea": "Perfiles de clientes desde Google Drive: el panel ya enlaza la carpeta de Drive del cliente y del caso; falta cargar las fichas",
+    "estado": "en_curso",
+    "responsable": "Claude",
+    "fecha": "2026-12-15"
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T60",
+    "area": "Clientes",
+    "tarea": "Correr paso1_inventariar en script.google.com para hacer el inventario de Mi unidad",
+    "estado": "usuario",
+    "responsable": "Usuario",
+    "fecha": "2026-12-15"
   }
 ]

@@ -100,7 +100,8 @@ $datos = $charla[7];
 ok(str_ends_with($datos, "\r\n.\r\n") && $charla[8] === "QUIT\r\n", 'termina DATA y cierra');
 $p = partes(substr($datos, 0, -3));
 ok(str_contains($p['text/html'], 'GUÍA PRÁCTICA') && str_contains($p['text/html'], 'Laura, 5 puntos que tu empresa debe revisar'), 'llega la plantilla aprobada (etiqueta y título)');
-ok(str_contains($p['text/html'], 'info@tegialegal.com · +57 304 683 0354') && str_contains($p['text/html'], 'Darme de baja'), 'pie aprobado con info@ y la baja');
+ok(str_contains($p['text/html'], 'TEGIA LEGAL') && str_contains($p['text/html'], '>info@tegialegal.com</a>') && str_contains($p['text/html'], '>+57 304 683 0354</a>') && str_contains($p['text/html'], 'Darme de baja'), 'pie nuevo con marca, WhatsApp, info@ y la baja');
+ok(str_contains($p['text/html'], 'linkedin.com/company/tegialegal') && str_contains($p['text/html'], 'Política de tratamiento de datos'), 'el pie lleva las redes y la política');
 ok(str_contains($p['cabeceras'], "Reply-To: <info@tegialegal.com>"), 'responder lleva a info@');
 
 $charla = [];

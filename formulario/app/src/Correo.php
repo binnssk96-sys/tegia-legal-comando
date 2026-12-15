@@ -268,37 +268,59 @@ final class Correo
 
     private function pieTexto(string $motivo): string
     {
-        return "—\nTegia Legal · {$this->cfg['remitente']} · {$this->cfg['telefono']} · Envigado, Antioquia, Colombia\n"
-            . "Política de tratamiento de datos: {$this->cfg['url_politica']}\n{$motivo}\n";
+        return "—\nTEGIA LEGAL · Business Services\nEnvigado, Antioquia, Colombia\n"
+            . "WhatsApp: {$this->cfg['telefono']} · Correo: {$this->cfg['remitente']} · www.tegialegal.com\n\n"
+            . "{$motivo}\nPolítica de tratamiento de datos: {$this->cfg['url_politica']}\n";
     }
 
     /**
-     * Plantilla común (diseño aprobado el 06/12/2026): barra verde, logo, etiqueta y título opcionales,
-     * contenido, barra salvia con la web y el caballo, y pie. Hecha con tablas y estilos en línea para
-     * que se vea igual en Gmail, Outlook y Apple Mail; se lee completa aunque no carguen las imágenes.
+     * Plantilla común: barra verde, logo, etiqueta y título opcionales, contenido y pie.
+     * Pie (rediseño 15/12/2026, sin recuadro de color): marca, tres datos de contacto en columnas
+     * que se apilan en el celular, redes, y debajo de la tarjeta la letra pequeña (motivo, política y baja).
+     * Hecha con tablas y estilos en línea para que se vea igual en Gmail, Outlook y Apple Mail;
+     * se lee completa aunque no carguen las imágenes.
      */
     private function html(string $contenido, string $motivo, ?string $enlaceBaja = null, ?string $etiqueta = null, ?string $titulo = null): string
     {
         $img = rtrim($this->cfg['url_imagenes'] ?? 'https://www.tegialegal.com/assets/img/correo', '/');
-        // clicktracking="off": SendGrid no reescribe el enlace de baja (debe funcionar siempre y sin rastreo).
-        $baja = $enlaceBaja === null ? '' : ' <a clicktracking="off" href="' . self::e($enlaceBaja) . '" style="color:#2a5c44">Darme de baja</a>';
-        $cabeza = ($etiqueta !== null ? '<p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;font-weight:700;color:#2a5c44">' . self::e($etiqueta) . '</p>' : '')
+        $verde = '#2a5c44';
+        $enlace = static fn(string $href, string $texto, string $extra = ''): string =>
+            '<a href="' . self::e($href) . '" style="color:' . $verde . ';text-decoration:none;font-weight:600' . $extra . '">' . self::e($texto) . '</a>';
+        $dato = static fn(string $etiqueta, string $valor): string =>
+            '<div style="display:inline-block;vertical-align:top;width:172px;margin:0 0 14px">'
+            . '<div style="font-size:10px;line-height:1.4;letter-spacing:1.5px;font-weight:700;color:#8a938f">' . $etiqueta . '</div>'
+            . '<div style="font-size:13px;line-height:1.5;padding-top:3px">' . $valor . '</div></div>';
+        $sep = '<span style="color:#c9d1cd">&nbsp;&nbsp;·&nbsp;&nbsp;</span>';
+        $cabeza = ($etiqueta !== null ? '<p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;font-weight:700;color:' . $verde . '">' . self::e($etiqueta) . '</p>' : '')
             . ($titulo !== null ? '<h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:700;color:#111312">' . self::e($titulo) . '</h1>' : '');
+        $pie = '<tr><td style="padding:30px 32px 0"><div style="border-top:1px solid #dfe6e2;font-size:0;line-height:0">&nbsp;</div></td></tr>'
+            . '<tr><td style="padding:22px 32px 6px">'
+            . '<p style="margin:0;font-size:12px;letter-spacing:3px;font-weight:700;color:#111312">TEGIA LEGAL</p>'
+            . '<p style="margin:3px 0 18px;font-size:12px;line-height:1.5;color:#6f7673">Business Services · Envigado, Antioquia, Colombia</p>'
+            . $dato('WHATSAPP', $enlace((string) ($this->cfg['whatsapp'] ?? 'https://wa.me/573046830354'), (string) $this->cfg['telefono']))
+            . $dato('CORREO', $enlace('mailto:' . $this->cfg['remitente'], (string) $this->cfg['remitente']))
+            . $dato('SITIO WEB', $enlace('https://www.tegialegal.com/', 'www.tegialegal.com'))
+            . '</td></tr>'
+            . '<tr><td style="padding:0 32px 28px;font-size:12.5px;line-height:1.6">'
+            . $enlace('https://www.linkedin.com/company/tegialegal/', 'LinkedIn', ';font-weight:500') . $sep
+            . $enlace('https://instagram.com/tegialegal', 'Instagram', ';font-weight:500') . $sep
+            . $enlace('https://facebook.com/tegialegal', 'Facebook', ';font-weight:500') . '</td></tr>';
+        // clicktracking="off": SendGrid no reescribe el enlace de baja (debe funcionar siempre y sin rastreo).
+        $letraPequena = self::e($motivo) . '<br>'
+            . '<a href="' . self::e($this->cfg['url_politica']) . '" style="color:#6f7673;text-decoration:underline">Política de tratamiento de datos</a>'
+            . ($enlaceBaja === null ? '' : $sep . '<a clicktracking="off" href="' . self::e($enlaceBaja) . '" style="color:#6f7673;text-decoration:underline">Darme de baja</a>');
         return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
             . '<body style="margin:0;padding:0;background:#f2f5f3">'
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5f3"><tr><td align="center" style="padding:28px 12px">'
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;font-family:Montserrat,Arial,sans-serif;color:#111312">'
-            . '<tr><td style="height:6px;background:#2a5c44;border-radius:14px 14px 0 0;font-size:0;line-height:0">&nbsp;</td></tr>'
+            . '<tr><td style="height:6px;background:' . $verde . ';border-radius:14px 14px 0 0;font-size:0;line-height:0">&nbsp;</td></tr>'
             . '<tr><td style="padding:26px 32px 18px"><img src="' . $img . '/logo-tegia-legal.png" width="190" alt="Tegia Legal" style="display:block;width:190px;height:auto;border:0;font-size:18px;letter-spacing:4px;color:#111312"></td></tr>'
             . '<tr><td style="padding:0 32px"><div style="border-top:1px solid #dfe6e2;font-size:0;line-height:0">&nbsp;</div></td></tr>'
             . '<tr><td style="padding:26px 32px 8px;font-size:15px;line-height:1.6;color:#3d4543">' . $cabeza . $contenido . '</td></tr>'
-            . '<tr><td style="padding:22px 32px 0;font-size:13px;line-height:1.5">'
-            . '<a href="https://www.tegialegal.com/" style="color:#2a5c44;font-weight:700;text-decoration:none">www.tegialegal.com</a></td></tr>'
-            . '<tr><td style="padding:16px 32px 28px;font-size:11.5px;line-height:1.6;color:#6f7673">'
-            . 'Tegia Legal · ' . self::e($this->cfg['remitente']) . ' · ' . self::e($this->cfg['telefono']) . ' · Envigado, Antioquia, Colombia<br>'
-            . '<a href="' . self::e($this->cfg['url_politica']) . '" style="color:#2a5c44">Política de tratamiento de datos</a><br>'
-            . self::e($motivo) . $baja
-            . '</td></tr></table></td></tr></table></body></html>';
+            . $pie . '</table>'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;font-family:Montserrat,Arial,sans-serif">'
+            . '<tr><td align="center" style="padding:18px 24px 0;font-size:11px;line-height:1.7;color:#8a938f">' . $letraPequena . '</td></tr></table>'
+            . '</td></tr></table></body></html>';
     }
 
     /**

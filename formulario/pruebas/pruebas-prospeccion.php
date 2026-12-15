@@ -195,7 +195,7 @@ $r = $envioAuto->procesar();
 ok($r['enviados'] === ProspeccionEnvio::POR_PASADA && count($salidos) === 3, 'sale de a pocos por pasada (sin ráfagas)');
 $m = $salidos[0];
 ok($m['from']['email'] === 'info@tegia-legal.com' && $m['reply_to']['email'] === 'info@tegialegal.com' && $m['personalizations'][0]['to'][0]['email'] === 'gerencia@alfa.com', 'sale de info@tegia-legal.com y las respuestas van a info@tegialegal.com');
-ok(str_contains($m['content'][0]['value'], 'Buenos días, equipo de Alfa Ingeniería S.A.S.:') && str_contains($m['content'][0]['value'], "María Camila Ramírez Gómez\nAbogada · Tegia Legal")
+ok(str_contains($m['content'][0]['value'], 'Buenos días, equipo de Alfa Ingeniería S.A.S.:') && str_contains($m['content'][0]['value'], "María Camila Ramírez\nAbogada · Tegia Legal Business Services")
     && str_contains($m['content'][0]['value'], 'Tomamos este correo de contacto del registro mercantil público de la Cámara de Comercio.'), 'texto simple con firma y origen del dato');
 ok(str_contains($m['content'][1]['value'], 'logo-tegia-legal.png') && str_contains($m['headers']['List-Unsubscribe'], 'mailto:info@tegialegal.com'), 'versión HTML con la firma de Gmail y cabecera de baja');
 $c1 = $pd->comunicaciones('gerencia@alfa.com')[0];

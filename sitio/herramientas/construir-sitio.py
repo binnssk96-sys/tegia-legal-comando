@@ -102,7 +102,7 @@ cabecera = f"""<title>Tegia Legal · Abogados en derecho empresarial</title>
 <meta property="og:description" content="{descripcion}">
 <meta property="og:url" content="{DOMINIO}/">
 <meta property="og:image" content="{DOMINIO}{foto}">
-<script type="application/ld+json">{{"@context":"https://schema.org","@type":"LegalService","name":"Tegia Legal","url":"{DOMINIO}/","email":"info@tegialegal.com","telephone":"+57 304 683 0354","areaServed":"CO","address":{{"@type":"PostalAddress","addressLocality":"Envigado","addressRegion":"Antioquia","addressCountry":"CO"}},"sameAs":["https://instagram.com/tegialegal","https://facebook.com/tegialegal","https://linkedin.com/company/tegialegal"]}}</script>"""
+<script type="application/ld+json">{{"@context":"https://schema.org","@type":"LegalService","name":"Tegia Legal","url":"{DOMINIO}/","email":"info@tegialegal.com","telephone":"+57 304 683 0354","areaServed":"CO","address":{{"@type":"PostalAddress","addressLocality":"Envigado","addressRegion":"Antioquia","addressCountry":"CO"}},"sameAs":["https://instagram.com/tegialegal","https://facebook.com/tegialegal","https://www.linkedin.com/company/tegialegal/","https://www.linkedin.com/in/mariacamilaramirez/"]}}</script>"""
 una_vez("<title>Sitio Tegia Legal</title>", cabecera)
 
 # Favicon: el caballo del manual

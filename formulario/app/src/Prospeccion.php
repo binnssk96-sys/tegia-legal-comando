@@ -313,7 +313,7 @@ final class Prospeccion
         $muestra = $items[0];
         $texto = $this->envio->texto($muestra);
         $cuerpo .= '<div class="ficha"><div><p class="sub">Así llega el primero (' . self::e((string) $muestra['correo']) . ')</p>'
-            . '<dl><dt>De</dt><dd>' . self::e((string) ($this->cfg['prospeccion_nombre'] ?? 'María Camila Ramírez Gómez')) . ' &lt;' . self::e((string) ($this->cfg['prospeccion_remitente'] ?? 'info@tegia-legal.com')) . '&gt;</dd>'
+            . '<dl><dt>De</dt><dd>' . self::e((string) ($this->cfg['prospeccion_nombre'] ?? 'María Camila Ramírez')) . ' &lt;' . self::e((string) ($this->cfg['prospeccion_remitente'] ?? 'info@tegia-legal.com')) . '&gt;</dd>'
             . '<dt>Responder a</dt><dd>' . self::e((string) ($this->cfg['prospeccion_responder_a'] ?? 'info@tegialegal.com')) . '</dd>'
             . ($muestra['flujo'] ? '<dt>Flujo</dt><dd><a href="?vista=flujo&amp;id=' . (int) $muestra['flujo_id'] . '">' . self::e((string) $muestra['flujo']) . '</a></dd>' : '')
             . '<dt>Asunto</dt><dd>' . self::e((string) $muestra['asunto']) . '</dd></dl>'

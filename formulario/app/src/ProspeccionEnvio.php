@@ -175,7 +175,7 @@ final class ProspeccionEnvio
     /** Firma y pie que van en todo correo de prospección (no editables desde las plantillas). */
     public static function pieTexto(array $cfg, string $origen): string
     {
-        return "\n\nMaría Camila Ramírez Gómez\nAbogada · Tegia Legal\n" . ($cfg['telefono'] ?? '+57 304 683 0354') . " · www.tegialegal.com\n\n"
+        return "\n\nMaría Camila Ramírez\nAbogada · Tegia Legal Business Services\n" . ($cfg['telefono'] ?? '+57 304 683 0354') . " · www.tegialegal.com\n\n"
             . self::lineaOrigen($cfg, $origen);
     }
 
@@ -201,13 +201,13 @@ final class ProspeccionEnvio
         $tel = (string) ($cfg['telefono'] ?? '+57 304 683 0354');
         $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#222">' . $parrafos
             . '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:6px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#3d4543"><tr>'
-            . '<td style="padding:0 14px 0 0;vertical-align:middle"><a href="https://www.tegialegal.com/" style="text-decoration:none"><img src="https://www.tegialegal.com/assets/img/correo/logo-tegia-legal.png" width="130" height="20" alt="Tegia Legal" style="display:block;width:130px;height:20px;border:0"></a></td>'
-            . '<td style="padding:0 0 0 14px;border-left:2px solid #2a5c44;vertical-align:middle"><b style="color:#111312">María Camila Ramírez Gómez</b><br>Abogada · Tegia Legal<br>'
+            . '<td style="padding:0 14px 0 0;vertical-align:middle"><a href="https://www.tegialegal.com/" style="text-decoration:none"><img src="https://www.tegialegal.com/assets/img/correo/logo-tegia-legal.png" width="130" height="20" alt="Tegia Legal Business Services" style="display:block;width:130px;height:20px;border:0"></a></td>'
+            . '<td style="padding:0 0 0 14px;border-left:2px solid #2a5c44;vertical-align:middle"><b style="color:#111312">María Camila Ramírez</b><br>Abogada · Tegia Legal Business Services<br>'
             . '<a href="https://wa.me/' . preg_replace('/\D/', '', $tel) . '" style="color:#3d4543;text-decoration:none">' . self::e($tel) . '</a> · <a href="https://www.tegialegal.com/" style="color:#2a5c44;text-decoration:none">www.tegialegal.com</a></td></tr></table>'
             . '<p style="margin:18px 0 0;font-size:11.5px;color:#888;line-height:1.5">' . self::e(self::lineaOrigen($cfg, $origen)) . '</p></div>';
         return [
             'personalizations' => [['to' => [['email' => $para, 'name' => '']]]],
-            'from' => ['email' => $remitente, 'name' => (string) ($cfg['prospeccion_nombre'] ?? 'María Camila Ramírez Gómez')],
+            'from' => ['email' => $remitente, 'name' => (string) ($cfg['prospeccion_nombre'] ?? 'María Camila Ramírez')],
             'reply_to' => ['email' => $responder],
             'subject' => $asunto,
             'content' => [['type' => 'text/plain', 'value' => trim($texto) . self::pieTexto($cfg, $origen)], ['type' => 'text/html', 'value' => $html]],

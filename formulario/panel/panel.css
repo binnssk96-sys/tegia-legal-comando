@@ -20,6 +20,9 @@ body.app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-heigh
 .icono { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .usuario { margin-top: auto; border-top: 1px solid var(--linea); padding: 14px 10px 0; display: flex; flex-direction: column; gap: 6px; }
 .quien { font-size: 13px; font-weight: 600; color: var(--tinta); }
+.mi-acceso { display: inline-flex; align-items: center; gap: 8px; color: var(--gris); text-decoration: none; font-size: 13.5px; font-weight: 500; padding: 4px 0; }
+.mi-acceso:hover, .mi-acceso[aria-current] { color: var(--verde); }
+.mi-acceso .icono, .salir .icono { width: 17px; height: 17px; }
 .salir { margin: 0; }
 .salir button { display: inline-flex; align-items: center; gap: 8px; margin: 0; background: transparent; color: var(--gris); border: 0; padding: 4px 0; font: 500 13.5px Montserrat, Arial, sans-serif; cursor: pointer; }
 .salir button:hover { background: transparent; color: var(--alerta); }

@@ -140,6 +140,23 @@ final class Correo
         return $this->enviar($para, $nombre, 'Configura tu acceso al panel — Tegia Legal', $texto, $html, $this->cfg['responder_a'], 'panel-configuracion');
     }
 
+    /** Aviso de seguridad: cambió la app de verificación (o la contraseña) de esta cuenta del panel. No es comercial. */
+    public function avisoAcceso(string $para, string $nombre, string $cuando, bool $cambioClave): bool
+    {
+        $n = self::primerNombre($nombre);
+        $que = $cambioClave ? 'la app de verificación y la contraseña' : 'la app de verificación';
+        $texto = "Hola {$n}:\n\nEl {$cuando} (hora de Colombia) se cambió {$que} de tu acceso al panel privado de Tegia Legal. "
+            . "Desde ahora solo funciona el código del celular que se vinculó en ese momento; el anterior dejó de servir y las sesiones abiertas se cerraron.\n\n"
+            . "Si no fuiste tú ni alguien de tu confianza, avísale de inmediato a la administradora.\n\nEquipo Tegia Legal\n\n" . $this->pieTexto('Correo interno de Tegia Legal. No es comercial.');
+        $html = $this->html(
+            '<p style="margin:0 0 14px">El ' . self::e($cuando) . ' (hora de Colombia) se cambió <strong>' . self::e($que) . '</strong> de tu acceso al panel privado de Tegia Legal.</p>'
+            . '<p style="margin:0 0 14px">Desde ahora solo funciona el código del celular que se vinculó en ese momento; el anterior dejó de servir y las sesiones abiertas se cerraron.</p>'
+            . '<p style="margin:0 0 14px">Si no fuiste tú ni alguien de tu confianza, avísale de inmediato a la administradora.</p>',
+            'Correo interno de Tegia Legal. No es comercial.', null, 'PANEL PRIVADO', "Hola {$n}, tu acceso cambió"
+        );
+        return $this->enviar($para, $nombre, 'Cambió tu acceso al panel — Tegia Legal', $texto, $html, $this->cfg['responder_a'], 'panel-acceso');
+    }
+
     // ---------- Portal de clientes (correos de servicio, no comerciales) ----------
 
     private const MOTIVO_PORTAL = 'Correo de servicio para clientes de Tegia Legal. No es comercial.';

@@ -57,6 +57,30 @@ final class PanelDatos
             ->execute($nuevoHash ? [$pasoTotp, $ahora, $nuevoHash, $id] : [$pasoTotp, $ahora, $id]);
     }
 
+    /** Huella de la contraseña y la app de verificación: si cambia, las sesiones abiertas con la anterior se cierran. */
+    public function huellaAcceso(int $id): string
+    {
+        $st = $this->db->prepare('SELECT clave_hash, totp_cifrado FROM usuarios_panel WHERE id = ?');
+        $st->execute([$id]);
+        $f = $st->fetch();
+        return $f ? substr(hash('sha256', $f['clave_hash'] . '|' . $f['totp_cifrado']), 0, 32) : '';
+    }
+
+    /** Cambia la app de verificación (y la contraseña si llega una nueva) de quien está en sesión. */
+    public function cambiarAcceso(int $id, string $totpCifrado, int $pasoTotp, ?string $nuevoHash): void
+    {
+        $this->db->prepare('UPDATE usuarios_panel SET totp_cifrado = ?, ultimo_paso_totp = ?' . ($nuevoHash ? ', clave_hash = ?' : '') . ' WHERE id = ?')
+            ->execute($nuevoHash ? [$totpCifrado, $pasoTotp, $nuevoHash, $id] : [$totpCifrado, $pasoTotp, $id]);
+    }
+
+    /** Intentos fallidos de cambiar el acceso desde una sesión (contraseña actual equivocada). */
+    public function fallidosCambio(int $id, string $desde): int
+    {
+        $st = $this->db->prepare("SELECT COUNT(*) FROM registro_panel WHERE accion = 'cambio_acceso_fallido' AND usuario_id = ? AND creado_en >= ?");
+        $st->execute([$id, $desde]);
+        return (int) $st->fetchColumn();
+    }
+
     public function registrar(?int $usuario, string $accion, ?string $objeto, string $ipHmac, string $ahora): void
     {
         $this->db->prepare('INSERT INTO registro_panel (usuario_id, accion, objeto, ip_hmac, creado_en) VALUES (?, ?, ?, ?, ?)')

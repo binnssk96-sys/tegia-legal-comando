@@ -48,6 +48,7 @@ final class Panel
         'ver' => 'Una consulta del sitio: relato (cifrado), autorizaciones con su evidencia y correos que ha recibido.',
         'suscriptores' => 'Quienes pidieron recibir correos desde el sitio y en qué va su secuencia.',
         'equipo' => 'Las personas con acceso al panel y sus permisos. Solo la administradora invita y cambia permisos.',
+        'mi_acceso' => 'Para vincular otro celular a tu cuenta (si cambias de celular o la cuenta pasa a otra persona) y, si quieres, cambiar la contraseña.',
         'actividad' => 'Bitácora de seguridad: quién entró y qué cambió. Las direcciones IP se guardan cifradas.',
     ];
 
@@ -65,6 +66,7 @@ final class Panel
         'actividad' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'salir' => '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
         'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+        'llave' => '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 7l2 2"/><path d="M14 9l2 2"/>',
     ];
 
     public function __construct(private PanelDatos $datos, private Cifrado $cifrado, private array $cfg, ?callable $reloj = null,
@@ -107,10 +109,10 @@ final class Panel
             if ($metodo === 'POST' && ($post['accion'] ?? '') === 'entrar') {
                 return $this->entrar($post, $s, $ipH, $ahora);
             }
-            return $this->login($s, null, isset($get['listo']));
+            return $this->login($s, null, isset($get['listo']), isset($get['acceso']));
         }
         $usuario = $this->datos->usuario($uid);
-        if ($usuario === null || !(int) ($usuario['activo'] ?? 1)) {
+        if ($usuario === null || !(int) ($usuario['activo'] ?? 1) || !hash_equals($this->datos->huellaAcceso($uid), (string) ($s['huella'] ?? ''))) {
             $s = ['csrf' => bin2hex(random_bytes(32))];
             return $this->login($s, null);
         }
@@ -128,6 +130,9 @@ final class Panel
             $acc = (string) ($post['accion'] ?? '');
             if ($acc === 'salir') {
                 return $this->salir($s, $uid, $ipH, $ahora);
+            }
+            if ($acc === 'mi_acceso') {
+                return $this->guardarMiAcceso($post, $s, $usuario, $ipH, $ahora);
             }
             if ($acc === 'guardar' || $acc === 'cliente_desde_consulta') {
                 if (!$verConsultas) {
@@ -149,6 +154,9 @@ final class Panel
         }
         if (in_array($vista, ['consultas', 'suscriptores'], true) && !$verConsultas) {
             return $sinAcceso();
+        }
+        if ($vista === 'mi_acceso') {
+            return $this->miAcceso($s, $usuario, null);
         }
         if ($vista === 'actividad') {
             return Permisos::esAdmin($usuario) ? $this->actividad($s, $usuario) : $sinAcceso();
@@ -265,11 +273,76 @@ final class Panel
             . '<button type="submit">Crear mi acceso</button></form>';
     }
 
+    // ---------- Mi acceso: pasar la app de verificación a otro celular ----------
+
+    private function miAcceso(array &$s, array $usuario, ?string $error): array
+    {
+        $this->vista = 'mi_acceso';
+        $s['nuevo_totp'] ??= Totp::nuevoSecreto();
+        $sec = (string) $s['nuevo_totp'];
+        $correo = (string) $usuario['correo'];
+        $cuerpo = '<p class="lead">Aquí vinculas <strong>otro celular</strong> a la cuenta <strong>' . self::e($correo) . '</strong>. Úsalo si cambias de celular o si esta cuenta pasa a otra persona: '
+            . 'esa persona hace los pasos con <strong>su</strong> celular y, si quieres, crea su propia contraseña.</p>'
+            . ($error ? '<p class="alerta" role="alert">' . self::e($error) . '</p>' : '')
+            . '<div class="tarjeta-form ancho"><ol class="pasos"><li><strong>En el celular nuevo, instala una app de verificación</strong> (Google Authenticator o Microsoft Authenticator).</li>'
+            . '<li><strong>Escanea este código</strong> con esa app, o escribe la clave a mano.</li>'
+            . '<li><strong>Escribe abajo</strong> la contraseña actual y el código de 6 dígitos que muestra la app <strong>nueva</strong>.</li></ol>'
+            . '<div class="qr" id="qr" data-uri="' . self::e(Totp::uri($sec, $correo)) . '" role="img" aria-label="Código QR para la app de verificación"></div>'
+            . '<p class="clave-manual">Clave: <code>' . self::e(trim(chunk_split($sec, 4, ' '))) . '</code></p>'
+            . '<form method="post">' . $this->csrf($s) . '<input type="hidden" name="accion" value="mi_acceso">'
+            . '<label for="actual">Contraseña actual</label><input id="actual" name="actual" type="password" autocomplete="current-password" required>'
+            . '<label for="clave">Contraseña nueva (opcional, mínimo 12 caracteres)</label><input id="clave" name="clave" type="password" autocomplete="new-password" minlength="12">'
+            . '<label for="clave2">Repite la contraseña nueva</label><input id="clave2" name="clave2" type="password" autocomplete="new-password" minlength="12">'
+            . '<p class="sub">Si la cuenta pasa a otra persona, que escriba aquí su propia contraseña: así solo ella la conoce.</p>'
+            . '<label for="codigo">Código de 6 dígitos de la app nueva</label><input id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required>'
+            . '<button type="submit">Vincular este celular</button></form>'
+            . '<p class="sub">Al guardar, el celular anterior deja de servir, se cierran todas las sesiones abiertas de esta cuenta y llega un aviso a ' . self::e($correo) . '.</p></div>';
+        return $this->pagina($error ? 400 : 200, 'Mi acceso', $cuerpo, $usuario, $s);
+    }
+
+    private function guardarMiAcceso(array $post, array &$s, array $usuario, string $ipH, DateTimeImmutable $ahora): array
+    {
+        $uid = (int) $usuario['id'];
+        if ($this->datos->fallidosCambio($uid, self::f($ahora->modify('-15 minutes'))) >= 5) {
+            $this->datos->registrar($uid, 'salida', 'cambio_acceso_bloqueado', $ipH, self::f($ahora));
+            $s = ['csrf' => bin2hex(random_bytes(32))];
+            return $this->login($s, 'Demasiados intentos con una contraseña equivocada. Por seguridad se cerró la sesión.');
+        }
+        $u = $this->datos->usuarioPorCorreo((string) $usuario['correo']);
+        if ($u === null || !password_verify((string) ($post['actual'] ?? ''), (string) $u['clave_hash'])) {
+            $this->datos->registrar($uid, 'cambio_acceso_fallido', null, $ipH, self::f($ahora));
+            return $this->miAcceso($s, $usuario, 'La contraseña actual no coincide.');
+        }
+        $c1 = (string) ($post['clave'] ?? '');
+        if ($c1 !== '' && mb_strlen($c1) < 12) {
+            return $this->miAcceso($s, $usuario, 'La contraseña nueva debe tener al menos 12 caracteres.');
+        }
+        if ($c1 !== (string) ($post['clave2'] ?? '')) {
+            return $this->miAcceso($s, $usuario, 'Las dos contraseñas nuevas no coinciden.');
+        }
+        $sec = (string) ($s['nuevo_totp'] ?? '');
+        $paso = $sec === '' ? null : Totp::verificar($sec, (string) ($post['codigo'] ?? ''), $ahora->getTimestamp(), null);
+        if ($paso === null) {
+            return $this->miAcceso($s, $usuario, 'El código no coincide. Usa el código que muestra ahora la app del celular nuevo y revisa que su hora esté en automático.');
+        }
+        $this->datos->cambiarAcceso($uid, $this->cifrado->cifrar($sec), $paso, $c1 !== '' ? password_hash($c1, PASSWORD_DEFAULT) : null);
+        $this->datos->registrar($uid, $c1 !== '' ? 'cambio_acceso_clave' : 'cambio_acceso', null, $ipH, self::f($ahora));
+        try {
+            $this->correo?->avisoAcceso((string) $usuario['correo'], (string) $usuario['nombre'],
+                $ahora->setTimezone(new DateTimeZone('America/Bogota'))->format('d/m/Y \a \l\a\s g:i a'), $c1 !== '');
+        } catch (\Throwable) {
+            // el aviso no debe impedir el cambio
+        }
+        $s = ['csrf' => bin2hex(random_bytes(32))];
+        return ['codigo' => 303, 'html' => '', 'redirigir' => './?acceso=1', 'regenerar' => true];
+    }
+
     // ---------- Ingreso y sesión ----------
 
-    private function login(array &$s, ?string $error, bool $listo = false): array
+    private function login(array &$s, ?string $error, bool $listo = false, bool $cambio = false): array
     {
         $cuerpo = ($listo ? '<p class="ok" role="status">Tu acceso quedó creado. Ingresa con tu correo, tu contraseña y el código de la app.</p>' : '')
+            . ($cambio ? '<p class="ok" role="status">Tu acceso cambió. Ingresa con el código del celular que acabas de vincular.</p>' : '')
             . ($error ? '<p class="alerta" role="alert">' . self::e($error) . '</p>' : '')
             . '<form method="post" class="tarjeta-form">' . $this->csrf($s) . '<input type="hidden" name="accion" value="entrar">'
             . '<label for="correo">Correo</label><input id="correo" name="correo" type="email" autocomplete="username" required>'
@@ -306,7 +379,8 @@ final class Panel
         $nuevoHash = password_needs_rehash((string) $u['clave_hash'], PASSWORD_DEFAULT) ? password_hash((string) $post['clave'], PASSWORD_DEFAULT) : null;
         $this->datos->ingresoCorrecto((int) $u['id'], $paso, self::f($ahora), $nuevoHash);
         $this->datos->registrar((int) $u['id'], 'ingreso', null, $ipH, self::f($ahora));
-        $s = ['uid' => (int) $u['id'], 'inicio' => $ahora->getTimestamp(), 'ultimo' => $ahora->getTimestamp(), 'csrf' => bin2hex(random_bytes(32))];
+        $s = ['uid' => (int) $u['id'], 'inicio' => $ahora->getTimestamp(), 'ultimo' => $ahora->getTimestamp(), 'csrf' => bin2hex(random_bytes(32)),
+            'huella' => $this->datos->huellaAcceso((int) $u['id'])];
         return ['codigo' => 303, 'html' => '', 'redirigir' => './', 'regenerar' => true];
     }
 
@@ -474,7 +548,7 @@ final class Panel
             'ver_caso' => 'Vio un caso', 'crear_caso' => 'Creó un caso', 'cambio_caso' => 'Cambió un caso', 'crear_actuacion' => 'Registró una actuación',
             'crear_pendiente' => 'Creó un pendiente', 'pendiente_hecho' => 'Cerró un pendiente', 'pendiente_reabierto' => 'Reabrió un pendiente',
             'crear_cobro' => 'Creó una cuenta de cobro', 'crear_pago' => 'Registró un pago', 'anular_cobro' => 'Anuló una cuenta de cobro',
-            'invitar_usuario' => 'Invitó a alguien del equipo', 'cambio_usuario' => 'Cambió permisos del equipo', 'reinvitar_usuario' => 'Envió un enlace de acceso nuevo',
+            'invitar_usuario' => 'Invitó a alguien del equipo', 'cambio_usuario' => 'Cambió permisos del equipo', 'reinvitar_usuario' => 'Envió un enlace de acceso nuevo', 'cambio_acceso' => 'Vinculó otro celular a su cuenta', 'cambio_acceso_clave' => 'Vinculó otro celular y cambió su contraseña', 'cambio_acceso_fallido' => 'Intentó cambiar su acceso con una contraseña equivocada',
             'portal_dar_acceso' => 'Dio acceso al portal a un cliente', 'portal_reenviar' => 'Reenvió el acceso al portal', 'portal_quitar_acceso' => 'Quitó un acceso al portal',
             'portal_cobros' => 'Cambió si el portal muestra cobros', 'aviso_portal' => 'Avisó al cliente de una novedad',
             'portal_ingreso' => 'Portal: un cliente entró', 'portal_salida' => 'Portal: un cliente salió', 'portal_fallido' => 'Portal: intento fallido',
@@ -503,7 +577,7 @@ final class Panel
     {
         $cabeza = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title><link rel="icon" href="caballo.svg" type="image/svg+xml">'
-            . '<link rel="stylesheet" href="panel.css?v=20261210a"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
+            . '<link rel="stylesheet" href="panel.css?v=20261215a"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
         $pie = '<footer class="pie">Información confidencial: secreto profesional y Ley 1581 de 2012. La sesión se cierra tras 30 minutos sin uso.</footer>';
         if ($usuario === null) {
             $html = $cabeza . '<body class="acceso"><main class="acceso-caja"><img src="logo.svg" alt="Tegia Legal" class="acceso-logo" width="220" height="34">'
@@ -549,6 +623,7 @@ final class Panel
         $html = $cabeza . '<body class="app"><a class="saltar" href="#contenido">Saltar al contenido</a>'
             . '<aside class="barra-lateral"><a class="logo" href="./"><img src="logo.svg" alt="Tegia Legal" width="164" height="25"></a>' . $nav
             . '<div class="usuario"><span class="quien">' . self::e((string) $usuario['nombre']) . '</span>'
+            . '<a class="mi-acceso" href="?vista=mi_acceso"' . ($this->vista === 'mi_acceso' ? ' aria-current="page"' : '') . '>' . self::icono('llave') . '<span>Mi acceso</span></a>'
             . '<form method="post" class="salir">' . $this->csrf($s) . '<input type="hidden" name="accion" value="salir"><button type="submit">' . self::icono('salir') . '<span>Salir</span></button></form></div></aside>'
             . '<div class="principal"><main id="contenido"><div class="titulo"><h1>' . self::e($titulo) . '</h1>' . $ayudaHtml . '</div>' . $cuerpo . '</main>' . $pie . '</div></body></html>';
         return ['codigo' => $codigo, 'html' => $html, 'redirigir' => null, 'regenerar' => false];

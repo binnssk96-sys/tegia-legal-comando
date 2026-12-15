@@ -313,5 +313,75 @@ $reloj2['t'] = utc('2026-12-01 15:20:00');
 $s = [];
 ok($entrar($p2, $s, 'una clave larga 2026', Totp::codigo($sec2, Totp::paso($reloj2['t']->getTimestamp())), '7.7.7.7')['codigo'] === 303, '…y pasados los 15 minutos vuelve a permitir el ingreso');
 
+
+// =====================================================================
+echo "Mi acceso (vincular otro celular)\n";
+[, $db3, $cif3, $reloj3, $tok3] = montarPanel();
+$avisos = new \ArrayObject();
+$cfg3 = cfgBase() + ['panel_config_token_sha256' => hash('sha256', $tok3), 'panel_config_expira' => '2026-12-02 15:00:00',
+    'panel_correo' => 'mariaramirez@tegialegal.com', 'panel_nombre' => 'María Camila Ramírez Gómez'];
+$p3 = new Panel(new PanelDatos($db3), $cif3, $cfg3, static fn() => $reloj3['t'], null,
+    new Correo($cfg3, static function (string $u, array $c, string $b) use ($avisos): array { $avisos[] = json_decode($b, true); return [202, '']; }));
+$s = []; $p3->atender(['accion' => 'configurar', 't' => $tok3], [], $s, '1.1.1.1', 'GET');
+$viejo = $s['config_secreto'];
+$p3->atender(['accion' => 'configurar', 't' => $tok3], ['csrf' => $s['csrf'], 'clave' => 'clave del ayudante 2026', 'clave2' => 'clave del ayudante 2026', 'codigo' => Totp::codigo($viejo, Totp::paso($reloj3['t']->getTimestamp()))], $s, '1.1.1.1', 'POST');
+$entrar3 = static function (array &$s, string $clave, string $sec) use ($p3, $reloj3): array {
+    $p3->atender([], [], $s, '2.2.2.2', 'GET');
+    return $p3->atender([], ['csrf' => $s['csrf'], 'accion' => 'entrar', 'correo' => 'mariaramirez@tegialegal.com', 'clave' => $clave, 'codigo' => Totp::codigo($sec, Totp::paso($reloj3['t']->getTimestamp()))], $s, '2.2.2.2', 'POST');
+};
+$reloj3['t'] = utc('2026-12-01 15:01:00');
+$sA = []; $entrar3($sA, 'clave del ayudante 2026', $viejo);          // sesión del ayudante (otro computador)
+$reloj3['t'] = utc('2026-12-01 15:02:00');
+$sB = []; $entrar3($sB, 'clave del ayudante 2026', $viejo);          // sesión donde se hace el cambio
+ok(isset($sA['uid'], $sB['uid']), 'dos sesiones abiertas con la misma cuenta');
+$r = $p3->atender([], [], $sB, '2.2.2.2', 'GET');
+ok(str_contains($r['html'], 'href="?vista=mi_acceso"') && str_contains($r['html'], 'Mi acceso'), 'la barra lateral tiene el enlace "Mi acceso"');
+$r = $p3->atender(['vista' => 'mi_acceso'], [], $sB, '2.2.2.2', 'GET');
+$nuevo = (string) ($sB['nuevo_totp'] ?? '');
+ok($r['codigo'] === 200 && $nuevo !== '' && $nuevo !== $viejo && str_contains($r['html'], 'otpauth://totp/') && str_contains($r['html'], 'id="qr"'), 'Mi acceso muestra un código QR nuevo');
+$r = $p3->atender(['vista' => 'mi_acceso'], [], $sB, '2.2.2.2', 'GET');
+ok(($sB['nuevo_totp'] ?? '') === $nuevo, 'recargar la página no cambia el código ya escaneado');
+$cN = Totp::codigo($nuevo, Totp::paso($reloj3['t']->getTimestamp()));
+$r = $p3->atender([], ['accion' => 'mi_acceso', 'actual' => 'clave del ayudante 2026', 'codigo' => $cN], $sB, '2.2.2.2', 'POST');
+ok($r['codigo'] === 400, 'sin token CSRF no cambia nada');
+$r = $p3->atender([], ['csrf' => $sB['csrf'], 'accion' => 'mi_acceso', 'actual' => 'otra', 'clave' => '', 'clave2' => '', 'codigo' => $cN], $sB, '2.2.2.2', 'POST');
+ok(str_contains($r['html'], 'La contraseña actual no coincide') && in_array('cambio_acceso_fallido', registro($db3), true), 'exige la contraseña actual (y anota el intento fallido)');
+$r = $p3->atender([], ['csrf' => $sB['csrf'], 'accion' => 'mi_acceso', 'actual' => 'clave del ayudante 2026', 'clave' => 'corta', 'clave2' => 'corta', 'codigo' => $cN], $sB, '2.2.2.2', 'POST');
+ok(str_contains($r['html'], 'al menos 12 caracteres'), 'una contraseña nueva corta se rechaza');
+$r = $p3->atender([], ['csrf' => $sB['csrf'], 'accion' => 'mi_acceso', 'actual' => 'clave del ayudante 2026', 'clave' => '', 'clave2' => '', 'codigo' => Totp::codigo($viejo, Totp::paso($reloj3['t']->getTimestamp()))], $sB, '2.2.2.2', 'POST');
+ok(str_contains($r['html'], 'El código no coincide'), 'el código del celular anterior no sirve para vincular el nuevo');
+$antes = $db3->query('SELECT totp_cifrado, clave_hash FROM usuarios_panel')->fetch(PDO::FETCH_ASSOC);
+ok($cif3->descifrar($antes['totp_cifrado']) === $viejo, 'mientras no se confirme, la cuenta sigue con el celular anterior');
+$r = $p3->atender([], ['csrf' => $sB['csrf'], 'accion' => 'mi_acceso', 'actual' => 'clave del ayudante 2026', 'clave' => 'clave de maria camila 2026', 'clave2' => 'clave de maria camila 2026', 'codigo' => $cN], $sB, '2.2.2.2', 'POST');
+ok($r['codigo'] === 303 && $r['redirigir'] === './?acceso=1' && $r['regenerar'] && !isset($sB['uid']), 'con contraseña y código del celular nuevo: guarda y cierra la sesión');
+$despues = $db3->query('SELECT totp_cifrado, clave_hash FROM usuarios_panel')->fetch(PDO::FETCH_ASSOC);
+ok($cif3->descifrar($despues['totp_cifrado']) === $nuevo && password_verify('clave de maria camila 2026', $despues['clave_hash']), 'quedan la app nueva (cifrada) y la contraseña nueva');
+ok(in_array('cambio_acceso_clave', registro($db3), true), 'el cambio queda en la bitácora');
+ok(count($avisos) === 1 && $avisos[0]['personalizations'][0]['to'][0]['email'] === 'mariaramirez@tegialegal.com' && str_contains($avisos[0]['subject'], 'Cambió tu acceso')
+    && !str_contains(json_encode($avisos[0]), 'clave de maria camila') && !str_contains(json_encode($avisos[0]), $nuevo), 'llega un aviso de seguridad al correo de la cuenta, sin claves');
+ok(str_contains($p3->atender(['acceso' => '1'], [], $sB, '2.2.2.2', 'GET')['html'], 'Tu acceso cambió'), 'el ingreso explica que hay que usar el celular nuevo');
+$r = $p3->atender([], [], $sA, '1.1.1.1', 'GET');
+ok(!isset($sA['uid']) && str_contains($r['html'], 'Ingresar al panel'), 'la otra sesión abierta (la del ayudante) se cierra sola');
+$reloj3['t'] = utc('2026-12-01 15:03:00');
+$s = [];
+ok($entrar3($s, 'clave del ayudante 2026', $viejo)['codigo'] === 401, 'la contraseña y el celular anteriores ya no sirven');
+$reloj3['t'] = utc('2026-12-01 15:04:00');
+$s = [];
+ok($entrar3($s, 'clave de maria camila 2026', $nuevo)['codigo'] === 303 && isset($s['uid']), 'entra con la contraseña nueva y el celular nuevo');
+// Sin cambiar la contraseña también funciona
+$p3->atender(['vista' => 'mi_acceso'], [], $s, '2.2.2.2', 'GET');
+$otro = (string) $s['nuevo_totp'];
+$reloj3['t'] = utc('2026-12-01 15:05:00');
+$r = $p3->atender([], ['csrf' => $s['csrf'], 'accion' => 'mi_acceso', 'actual' => 'clave de maria camila 2026', 'clave' => '', 'clave2' => '', 'codigo' => Totp::codigo($otro, Totp::paso($reloj3['t']->getTimestamp()))], $s, '2.2.2.2', 'POST');
+$f = $db3->query('SELECT totp_cifrado, clave_hash FROM usuarios_panel')->fetch(PDO::FETCH_ASSOC);
+ok($r['codigo'] === 303 && $cif3->descifrar($f['totp_cifrado']) === $otro && password_verify('clave de maria camila 2026', $f['clave_hash']), 'cambiar solo el celular deja la contraseña igual');
+// Límite de intentos con contraseña equivocada
+$reloj3['t'] = utc('2026-12-01 15:30:00');  // pasado el intento fallido de las 15:02
+$s = []; $entrar3($s, 'clave de maria camila 2026', $otro);
+$p3->atender(['vista' => 'mi_acceso'], [], $s, '2.2.2.2', 'GET');
+for ($i = 0; $i < 5; $i++) { $p3->atender([], ['csrf' => $s['csrf'], 'accion' => 'mi_acceso', 'actual' => 'mala ' . $i, 'codigo' => '123456'], $s, '2.2.2.2', 'POST'); }
+$r = $p3->atender([], ['csrf' => $s['csrf'], 'accion' => 'mi_acceso', 'actual' => 'mala', 'codigo' => '123456'], $s, '2.2.2.2', 'POST');
+ok(!isset($s['uid']) && str_contains($r['html'], 'Demasiados intentos'), 'tras 5 contraseñas equivocadas, cierra la sesión');
+
 echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
 exit($fallas ? 1 : 0);

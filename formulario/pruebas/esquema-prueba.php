@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Esquema completo en SQLite para las pruebas del centro de comandos y del portal (equivalente a las migraciones 001–006).
+// Esquema completo en SQLite para las pruebas del centro de comandos y del portal (equivalente a las migraciones 001–008).
 
 namespace Tegia\Formulario;
 
@@ -33,6 +33,10 @@ function bd(): PDO
         "CREATE TABLE flujos (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, descripcion TEXT, estado TEXT NOT NULL DEFAULT 'borrador', aprobado_por INTEGER, aprobado_en TEXT, creado_por INTEGER, creado_en TEXT NOT NULL, actualizado_en TEXT NOT NULL)",
         'CREATE TABLE flujo_pasos (id INTEGER PRIMARY KEY AUTOINCREMENT, flujo_id INTEGER NOT NULL, orden INTEGER NOT NULL, tipo TEXT NOT NULL, espera_dias INTEGER NOT NULL DEFAULT 0, asunto TEXT, cuerpo TEXT, tarea TEXT, actualizado_en TEXT NOT NULL)',
         'CREATE TABLE inscripciones (id INTEGER PRIMARY KEY AUTOINCREMENT, flujo_id INTEGER NOT NULL, prospecto_id INTEGER NOT NULL, estado TEXT NOT NULL, paso_orden INTEGER NOT NULL DEFAULT 1, esperando_id INTEGER, proximo_en TEXT, motivo_fin TEXT, tanda TEXT, inscrito_por INTEGER, aprobado_por INTEGER, aprobado_en TEXT, creado_en TEXT NOT NULL, actualizado_en TEXT NOT NULL, UNIQUE (flujo_id, prospecto_id))',
+        'CREATE TABLE agentes_llaves (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, llave_sha256 TEXT NOT NULL UNIQUE, creada_por INTEGER, creada_en TEXT NOT NULL, revocada_en TEXT, ultimo_uso TEXT)',
+        "CREATE TABLE bandeja (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, canal TEXT NOT NULL, titulo TEXT NOT NULL, asunto TEXT, cuerpo TEXT NOT NULL, nota_agente TEXT, agente TEXT NOT NULL, llave_id INTEGER, estado TEXT NOT NULL DEFAULT 'pendiente', comentario TEXT, solicitud_id INTEGER, reemplaza_id INTEGER, flujo_id INTEGER, fecha_sugerida TEXT, destino TEXT, creado_en TEXT NOT NULL, decidido_por INTEGER, decidido_en TEXT)",
+        "CREATE TABLE solicitudes_ia (id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, canal TEXT NOT NULL, pedido TEXT NOT NULL, flujo_id INTEGER, estado TEXT NOT NULL DEFAULT 'abierta', creado_por INTEGER NOT NULL, creado_en TEXT NOT NULL, atendida_en TEXT)",
+        'CREATE TABLE marcas (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado_en TEXT NOT NULL)',
     ] as $sql) { $db->exec($sql); }
     // Plantillas iniciales: el mismo INSERT de la migración 005, adaptado a SQLite.
     $m = (string) file_get_contents(__DIR__ . '/../app/sql/migracion-005-prospeccion.sql');

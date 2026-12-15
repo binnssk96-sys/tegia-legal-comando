@@ -157,6 +157,19 @@ final class Correo
         return $this->enviar($para, $nombre, 'Cambió tu acceso al panel — Tegia Legal', $texto, $html, $this->cfg['responder_a'], 'panel-acceso');
     }
 
+    /** Aviso diario: hay borradores de los agentes esperando revisión en el panel. No incluye el contenido. No es comercial. */
+    public function avisoBandeja(string $para, string $nombre, int $n, string $enlace): bool
+    {
+        $nn = self::primerNombre($nombre);
+        $que = $n === 1 ? 'Hay 1 borrador de los agentes esperando tu revisión' : "Hay {$n} borradores de los agentes esperando tu revisión";
+        $texto = "Hola {$nn}:\n\n{$que} en el panel de Tegia Legal (Aprobaciones). Nada se envía ni se publica hasta que lo apruebes.\n\n"
+            . "Revisar: {$enlace}\n\nEquipo Tegia Legal\n\n" . $this->pieTexto('Correo interno de Tegia Legal. No es comercial.');
+        $html = $this->html('<p style="margin:0 0 14px">' . self::e($que) . ' en el panel. Nada se envía ni se publica hasta que lo apruebes.</p>'
+            . '<p style="margin:8px 0 10px"><a href="' . self::e($enlace) . '" style="display:inline-block;background:#2a5c44;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">Revisar en el panel</a></p>',
+            'Correo interno de Tegia Legal. No es comercial.', null, 'PANEL PRIVADO', "Hola {$nn}, tienes cosas por aprobar");
+        return $this->enviar($para, $nombre, $que . ' — Tegia Legal', $texto, $html, $this->cfg['responder_a'], 'panel-bandeja');
+    }
+
     // ---------- Portal de clientes (correos de servicio, no comerciales) ----------
 
     private const MOTIVO_PORTAL = 'Correo de servicio para clientes de Tegia Legal. No es comercial.';

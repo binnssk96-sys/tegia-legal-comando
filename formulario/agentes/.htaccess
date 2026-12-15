@@ -1,0 +1,17 @@
+# public_html/agentes/ — conexión de los agentes de IA (JSON con llave). Solo se sirve index.php.
+Options -Indexes
+DirectoryIndex index.php
+<FilesMatch ".*">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^(index\.php)?$">
+    Require all granted
+</FilesMatch>
+<IfModule LiteSpeed>
+    CacheDisable public /
+    CacheDisable private /
+</IfModule>
+<IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex, nofollow"
+    Header always set Cache-Control "no-store, private"
+</IfModule>

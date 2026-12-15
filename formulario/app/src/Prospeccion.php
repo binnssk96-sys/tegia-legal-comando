@@ -434,7 +434,7 @@ final class Prospeccion
         }
         $pasos = $this->d->pasos($id);
         $avisos = ['paso' => 'Paso guardado. El flujo quedó en borrador: necesita aprobación para seguir.', 'borrado' => 'Paso borrado. El flujo quedó en borrador.',
-            'aprobado' => 'Flujo aprobado. Ya puedes inscribir empresas.', 'pausado' => 'Flujo en pausa: no sale ningún correo suyo hasta que lo apruebes de nuevo.', '1' => 'Cambios guardados.'];
+            'aprobado' => 'Flujo aprobado. Ya puedes programar envíos.', 'seguimiento' => 'Seguimiento guardado.', 'pausado' => 'Flujo en pausa: no sale ningún correo suyo hasta que lo apruebes de nuevo.', '1' => 'Cambios guardados.'];
         $cuerpo = '<p><a href="?vista=flujos" class="volver">← Flujos</a></p>' . ($ok !== '' ? '<p class="ok" role="status">' . self::e($avisos[$ok] ?? 'Listo.') . '</p>' : '')
             . '<p>' . self::estadoFlujo((string) $f['estado']) . ($f['estado'] === 'aprobado' && $f['aprobado_en'] ? ' <span class="sub en-linea">Aprobado el ' . self::local((string) $f['aprobado_en'])
                 . ($f['aprobado_por_nombre'] ? ' por ' . self::e((string) $f['aprobado_por_nombre']) : '') . '</span>' : '') . '</p>'
@@ -480,6 +480,7 @@ final class Prospeccion
                 . '<button type="submit" class="secundario">Pausar el flujo</button></form>';
         }
         $cuerpo .= '<div class="ficha"><div>' . $izq . '</div><div class="columna">' . $der . '</div></div>';
+        $cuerpo .= $this->programacionFlujo($id) . $this->interesadosFlujo($id);
         $filas = '';
         foreach ($this->d->inscripciones($id, 200) as $i) {
             $estado = '<span class="estado ' . ['por_aprobar' => 'e-nueva', 'activa' => 'k-en_curso', 'terminada' => 'e-cliente', 'detenida' => 'e-descartada'][$i['estado']] . '">' . self::e(ProspeccionDatos::ESTADOS_INSCRIPCION[$i['estado']] ?? (string) $i['estado']) . '</span>';
@@ -491,6 +492,53 @@ final class Prospeccion
         $cuerpo .= '<div class="cabecera"><h2>Empresas en este flujo</h2></div>' . ($filas === '' ? '<p class="vacio">Todavía no hay empresas inscritas.</p>'
             : '<div class="tabla"><table><thead><tr><th scope="col">Empresa</th><th scope="col">Estado</th><th scope="col">Dónde va</th><th scope="col">Último cambio</th></tr></thead><tbody>' . $filas . '</tbody></table></div>');
         return self::r((string) $f['nombre'], $cuerpo);
+    }
+
+    /** Calendario de envíos del flujo: cuándo arrancó cada tanda y qué resultado va dando. */
+    private function programacionFlujo(int $fid): string
+    {
+        $filas = '';
+        foreach ($this->d->tandasDeFlujo($fid) as $t) {
+            $estado = (int) $t['por_aprobar'] ? '<span class="estado e-nueva">' . (int) $t['por_aprobar'] . ' por aprobar</span>'
+                : ((int) $t['activas'] ? '<span class="estado k-en_curso">' . (int) $t['activas'] . ' en curso</span>' : '<span class="estado e-cliente">Terminó</span>');
+            $filas .= '<tr><td class="fecha"><a href="?vista=tanda&amp;t=' . self::e((string) $t['tanda']) . '">' . ($t['inicio'] ? self::local((string) $t['inicio']) : '—') . '</a></td>'
+                . '<td class="num">' . (int) $t['empresas'] . '</td><td>' . $estado . '</td><td class="num">' . (int) $t['respondieron'] . '</td><td class="num">' . (int) $t['interesados'] . '</td></tr>';
+        }
+        return '<div class="cabecera"><h2>Programación de envíos</h2><a href="?vista=calendario">Ver calendario</a></div>'
+            . '<p class="sub">Cada fila es un envío (tanda): el día en que arranca, cuántas empresas lleva y cómo le va. Para programar más, usa «Programar un envío» arriba.</p>'
+            . ($filas === '' ? '<p class="vacio">Todavía no hay envíos programados en este flujo.</p>'
+                : '<div class="tabla"><table><thead><tr><th scope="col">Arranca</th><th scope="col">Empresas</th><th scope="col">Estado</th><th scope="col">Respondieron</th>'
+                . '<th scope="col">Interesadas</th></tr></thead><tbody>' . $filas . '</tbody></table></div>');
+    }
+
+    /** Interesados del flujo: quien respondió sale del flujo automático y se atiende uno a uno, con etapa y fecha de seguimiento. */
+    private function interesadosFlujo(int $fid): string
+    {
+        $lista = $this->d->interesadosDeFlujo($fid);
+        $cab = '<div class="cabecera"><h2>Interesados: seguimiento</h2><a href="?vista=aprobaciones&amp;flujo=' . $fid . '">Pedir a la IA un correo de seguimiento</a></div>'
+            . '<p class="sub">Cuando una empresa responde, sale sola del flujo automático para que la atiendas tú, uno a uno. Aquí ves a todas las que respondieron a este flujo: '
+            . 'ajusta su etapa y la fecha del próximo seguimiento (ese día aparece en «Para atender hoy»). Para registrar lo que dijo, entra a su ficha.</p>';
+        if (!$lista) {
+            return $cab . '<p class="vacio">Nadie ha respondido todavía a este flujo.</p>';
+        }
+        $etapas = ['respondio', 'interesado', 'reunion', 'cliente', 'no_interesado'];
+        $filas = '';
+        foreach ($lista as $p) {
+            $pid = (int) $p['id'];
+            $opc = '';
+            foreach ($etapas as $e) {
+                $opc .= '<option value="' . $e . '"' . ($p['estado'] === $e ? ' selected' : '') . '>' . self::e(ProspeccionDatos::ESTADOS[$e]) . '</option>';
+            }
+            $vencido = $p['proximo_seguimiento'] && (string) $p['proximo_seguimiento'] <= $this->hoy;
+            $filas .= '<tr' . ($vencido ? ' class="vencido"' : '') . '><td><a href="?vista=prospecto&amp;id=' . $pid . '">' . self::e((string) $p['empresa']) . '</a><span class="sub">' . self::e((string) $p['correo']) . '</span></td>'
+                . '<td class="fecha">' . ($p['ultimo_contacto'] ? self::local((string) $p['ultimo_contacto']) : '—') . '</td>'
+                . '<td><form method="post" class="botones acciones">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="prospecto_estado"><input type="hidden" name="id" value="' . $pid . '">'
+                . '<input type="hidden" name="volver" value="flujo:' . $fid . '"><label class="oculto" for="ie-' . $pid . '">Etapa</label><select id="ie-' . $pid . '" name="estado" class="auto">' . $opc . '</select>'
+                . '<label class="oculto" for="is-' . $pid . '">Próximo seguimiento</label><input id="is-' . $pid . '" name="seguimiento" type="date" value="' . self::e((string) ($p['proximo_seguimiento'] ?? '')) . '">'
+                . '<button type="submit" class="chico">Guardar</button></form></td></tr>';
+        }
+        return $cab . '<div class="tabla"><table><thead><tr><th scope="col">Empresa</th><th scope="col">Último contacto</th><th scope="col">Etapa y próximo seguimiento</th></tr></thead><tbody>'
+            . $filas . '</tbody></table></div>';
     }
 
     private function formPaso(int $flujo, ?array $p, bool $primero): string
@@ -524,11 +572,15 @@ final class Prospeccion
         }
         $disponibles = $this->d->contarInscribibles((int) $f['id']);
         return '<form method="post" class="tarjeta-form lateral">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="flujo_inscribir"><input type="hidden" name="flujo" value="' . (int) $f['id'] . '">'
-            . '<h3 class="sin-margen">Inscribir empresas</h3><p class="sub">' . self::n($disponibles, 'empresa disponible', 'empresas disponibles') . ' (sin contactar o sin respuesta, que no estén en otro flujo).</p>'
+            . '<h3 class="sin-margen">Programar un envío</h3><p class="sub">Elige cuántas empresas y qué día les llega el primer correo; los siguientes pasos salen solos según las esperas del flujo. '
+            . self::n($disponibles, 'empresa disponible', 'empresas disponibles') . ' (sin contactar o sin respuesta, que no estén en otro flujo).</p>'
             . '<label for="in-lote">Base</label><select id="in-lote" name="lote">' . $lotes . '</select>'
-            . '<label for="in-n">Cuántas</label><input id="in-n" name="cantidad" type="number" min="1" max="' . max(1, (int) $k['cupo']) . '" value="' . max(1, min($disponibles, (int) $k['cupo'])) . '" required>' . $fecha
-            . '<p class="sub">Hoy el cupo es de ' . (int) $k['cupo'] . ' correos al día (calentamiento). Los primeros correos se reparten de 9:00 a. m. a 5:30 p. m. Queda por aprobar.</p>'
-            . '<button type="submit"' . ($disponibles ? '' : ' disabled') . '>Inscribir (queda por aprobar)</button></form>';
+            . '<label for="in-n">Cuántas empresas por envío</label><input id="in-n" name="cantidad" type="number" min="1" max="' . max(1, (int) $k['cupo']) . '" value="' . max(1, min($disponibles, (int) $k['cupo'])) . '" required>' . $fecha
+            . '<label for="in-rep">Repetir</label><select id="in-rep" name="repetir"><option value="1">Solo ese día</option>'
+            . '<option value="2">Cada semana, 2 semanas</option><option value="3">Cada semana, 3 semanas</option><option value="4">Cada semana, 4 semanas</option>'
+            . '<option value="6">Cada semana, 6 semanas</option><option value="8">Cada semana, 8 semanas</option></select>'
+            . '<p class="sub">Hoy el cupo es de ' . (int) $k['cupo'] . ' correos al día (calentamiento). Los primeros correos se reparten de 9:00 a. m. a 5:30 p. m. Cada envío queda por aprobar.</p>'
+            . '<button type="submit"' . ($disponibles ? '' : ' disabled') . '>Programar (queda por aprobar)</button></form>';
     }
 
     private function bases(string $q): array
@@ -739,6 +791,9 @@ final class Prospeccion
         }
         $this->d->fijarSeguimiento($id, in_array($estado, ProspeccionDatos::CERRADOS, true) ? null : $fecha, $this->f());
         ($this->registrar)('cambio_prospecto', 'prospecto:' . $id);
+        if (preg_match('/^flujo:(\d+)$/', (string) ($post['volver'] ?? ''), $m) === 1) {
+            return ['redirigir' => '?vista=flujo&id=' . (int) $m[1] . '&ok=seguimiento'];
+        }
         return ['redirigir' => '?vista=prospecto&id=' . $id . '&ok=1'];
     }
 
@@ -973,15 +1028,54 @@ final class Prospeccion
         }
         $fecha = self::fechaValida((string) ($post['fecha'] ?? ''));
         $pedido = max(0, min(500, (int) ($post['cantidad'] ?? 0)));
-        $z = new DateTimeZone(self::ZONA);
-        $utc = new DateTimeZone('UTC');
+        $repetir = max(1, min(8, (int) ($post['repetir'] ?? 1)));
         if ($fecha === null || $fecha < $this->hoy || $pedido === 0) {
             return self::r('Datos no válidos', '<p>Revisa la fecha (hoy o después) y la cantidad. Usa el botón Atrás del navegador.</p>', 400);
         }
+        $pid = self::id($post, 'prospecto');
+        $lote = self::texto($post, 'lote', 40) ?: null;
+        if ($pid !== null) {
+            $repetir = 1;
+        }
+        // Programar: un envío por semana (la misma cantidad cada vez), desde la fecha elegida. Si una semana cae en domingo o festivo, pasa al siguiente día hábil.
+        $tandas = [];
+        $omitidas = [];
+        $z = new DateTimeZone(self::ZONA);
+        for ($k = 0; $k < $repetir; $k++) {
+            $dia = (new DateTimeImmutable($fecha, $z))->modify('+' . (7 * $k) . ' days');
+            for ($n = 0; $k > 0 && $n < 7 && !self::diaHabil($dia); $n++) {
+                $dia = $dia->modify('+1 day');
+            }
+            $r = $this->programarDia($f, $pasos, $dia->format('Y-m-d'), $pedido, $lote, $pid, $u);
+            if (isset($r['tanda'])) {
+                $tandas[] = $r['tanda'];
+            } elseif ($repetir === 1 || $k === 0) {
+                return self::r($r['titulo'], $r['cuerpo'] . $volver, 400);
+            } else {
+                $omitidas[] = self::fechaLocal($dia->format('Y-m-d')) . ': ' . $r['titulo'];
+            }
+        }
+        ($this->registrar)('inscribir_flujo', 'flujo:' . $fid);
+        if (count($tandas) === 1 && !$omitidas) {
+            return ['redirigir' => '?vista=tanda&t=' . $tandas[0] . '&ok=creada'];
+        }
+        $lista = '';
+        foreach ($tandas as $t) {
+            $lista .= '<li><a href="?vista=tanda&amp;t=' . self::e($t) . '">Envío ' . self::e($t) . '</a></li>';
+        }
+        return self::r('Envíos programados', '<p class="ok" role="status">Quedaron programados ' . self::n(count($tandas), 'envío', 'envíos') . ', uno por semana. Cada uno queda por aprobar: '
+            . 'apruébalos en <a href="?vista=tandas">Envíos</a> (puedes aprobarlos todos hoy o semana a semana).</p><ul class="lista">' . $lista . '</ul>'
+            . ($omitidas ? '<p class="alerta">No se pudieron programar: ' . self::e(implode('; ', $omitidas)) . '.</p>' : '') . $volver);
+    }
+
+    /** @return array{tanda:string}|array{titulo:string,cuerpo:string} */
+    private function programarDia(array $f, array $pasos, string $fecha, int $pedido, ?string $lote, ?int $pid, array $u): array
+    {
+        $z = new DateTimeZone(self::ZONA);
+        $utc = new DateTimeZone('UTC');
         $dia = new DateTimeImmutable($fecha, $z);
-        [$abre] = Calendario::ventana((int) $dia->format('N'));
-        if ($abre === null || in_array($fecha, Calendario::festivos((int) $dia->format('Y')), true)) {
-            return self::r('Día sin envíos', '<p>Ese día es domingo o festivo: la Ley 2300 no permite enviar. Elige otro día.</p>' . $volver, 400);
+        if (!self::diaHabil($dia)) {
+            return ['titulo' => 'Día sin envíos', 'cuerpo' => '<p>Ese día es domingo o festivo: la Ley 2300 no permite enviar. Elige otro día.</p>'];
         }
         // Ventana: 9:00 a 17:30 entre semana y 9:00 a 14:30 el sábado (dentro del horario legal, con margen).
         $inicio = $dia->setTime(9, 0);
@@ -991,7 +1085,7 @@ final class Prospeccion
             $inicio = $minimo;
         }
         if ($inicio >= $finVentana) {
-            return self::r('Sin horario', '<p>Para ese día ya no queda horario de envío. Elige otro día.</p>' . $volver, 400);
+            return ['titulo' => 'Sin horario', 'cuerpo' => '<p>Para ese día ya no queda horario de envío. Elige otro día.</p>'];
         }
         $k = ProspeccionEnvio::cupo($this->d, $dia->setTime(9, 0) > $this->ahora->setTimezone($z) ? $dia->setTime(9, 0) : $this->ahora);
         $desdeUtc = $dia->setTimezone($utc)->format('Y-m-d H:i:s');
@@ -999,18 +1093,26 @@ final class Prospeccion
         $libre = max(0, $k['cupo'] - $this->d->enviados($desdeUtc, $hastaUtc) - $this->d->agendados($desdeUtc, $hastaUtc));
         $n = min($pedido, $libre);
         if ($n === 0) {
-            return self::r('Sin cupo', '<p>Ese día ya está completo según el cupo del calentamiento (' . (int) $k['cupo'] . ' al día).'
-                . ($k['alerta'] !== '' ? ' ' . self::e($k['alerta']) : '') . ' Elige otro día.</p>' . $volver, 400);
+            return ['titulo' => 'Sin cupo', 'cuerpo' => '<p>Ese día ya está completo según el cupo del calentamiento (' . (int) $k['cupo'] . ' al día).'
+                . ($k['alerta'] !== '' ? ' ' . self::e($k['alerta']) : '') . ' Elige otro día.</p>'];
         }
-        $pid = self::id($post, 'prospecto');
-        $lista = $this->d->inscribibles($fid, $n, self::texto($post, 'lote', 40) ?: null, $pid);
+        $lista = $this->d->inscribibles((int) $f['id'], $n, $lote, $pid);
         if (!$lista) {
-            return self::r('Nadie para inscribir', '<p>' . ($pid ? 'Esa empresa no se puede inscribir: ya estuvo en este flujo, está en otro, tiene correos pendientes, respondió o se cerró.'
-                : 'No hay empresas disponibles: sin contactar o sin respuesta, que no estén en otro flujo ni hayan estado en este.') . '</p>' . $volver, 400);
+            return ['titulo' => 'Nadie para inscribir', 'cuerpo' => '<p>' . ($pid ? 'Esa empresa no se puede inscribir: ya estuvo en este flujo, está en otro, tiene correos pendientes, respondió o se cerró.'
+                : 'No hay empresas disponibles: sin contactar o sin respuesta, que no estén en otro flujo ni hayan estado en este.') . '</p>'];
         }
-        $tanda = $this->flujos->programarTanda($f, $pasos[0], $lista, $fecha, $inicio, $finVentana, (int) $u['id']);
-        ($this->registrar)('inscribir_flujo', 'flujo:' . $fid);
-        return ['redirigir' => '?vista=tanda&t=' . $tanda . '&ok=creada'];
+        return ['tanda' => $this->flujos->programarTanda($f, $pasos[0], $lista, $fecha, $inicio, $finVentana, (int) $u['id'])];
+    }
+
+    private static function diaHabil(DateTimeImmutable $dia): bool
+    {
+        [$abre] = Calendario::ventana((int) $dia->format('N'));
+        return $abre !== null && !in_array($dia->format('Y-m-d'), Calendario::festivos((int) $dia->format('Y')), true);
+    }
+
+    private static function fechaLocal(string $ymd): string
+    {
+        return substr($ymd, 8, 2) . '/' . substr($ymd, 5, 2) . '/' . substr($ymd, 0, 4);
     }
 
     private function detenerInscripcion(array $post): array

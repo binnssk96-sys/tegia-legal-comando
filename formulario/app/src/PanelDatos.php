@@ -101,6 +101,14 @@ final class PanelDatos
         return (int) $st->fetchColumn();
     }
 
+    /** Cuenta registros de una acción desde una IP (p. ej. llaves de agentes equivocadas). */
+    public function fallidosAccion(string $accion, string $ipHmac, string $desde): int
+    {
+        $st = $this->db->prepare('SELECT COUNT(*) FROM registro_panel WHERE accion = ? AND ip_hmac = ? AND creado_en >= ?');
+        $st->execute([$accion, $ipHmac, $desde]);
+        return (int) $st->fetchColumn();
+    }
+
     public function actividad(int $limite = 100): array
     {
         return $this->db->query('SELECT r.creado_en, r.accion, r.objeto, u.nombre FROM registro_panel r LEFT JOIN usuarios_panel u ON u.id = r.usuario_id

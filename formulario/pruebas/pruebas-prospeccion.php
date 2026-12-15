@@ -273,6 +273,14 @@ ok(str_contains($get($sb, ['vista' => 'crm'])['html'], 'Para atender hoy') && st
 $fa = $flujos->avanzar();
 $ia = $db->query("SELECT estado, motivo_fin FROM inscripciones WHERE prospecto_id = " . (int) $alfa['id'])->fetch(PDO::FETCH_ASSOC);
 ok($ia['estado'] === 'terminada' && $ia['motivo_fin'] === 'respondio' && $fa['terminadas'] >= 1, 'al responder, su flujo se detiene solo');
+$hf = $get($sb, ['vista' => 'flujo', 'id' => (string) $fid])['html'];
+ok(str_contains($hf, 'Programación de envíos') && str_contains($hf, '?vista=tanda&amp;t=T20261211-'), 'el flujo muestra su programación de envíos');
+ok(str_contains($hf, 'Interesados: seguimiento') && preg_match('/Alfa Ingeniería S\.A\.S\.<\/a>.*?value="interesado" selected/s', $hf) === 1, 'y la lista de interesados con su etapa');
+ok(str_contains($hf, '?vista=aprobaciones&amp;flujo=' . $fid), 'con el atajo para pedir a la IA un correo de seguimiento');
+$r = $post($sb, ['accion' => 'prospecto_estado', 'id' => (string) $alfa['id'], 'estado' => 'reunion', 'seguimiento' => '2026-12-18', 'volver' => 'flujo:' . $fid]);
+$alfa = $pd->prospecto((int) $alfa['id']);
+ok($r['redirigir'] === '?vista=flujo&id=' . $fid . '&ok=seguimiento' && $alfa['estado'] === 'reunion' && $alfa['proximo_seguimiento'] === '2026-12-18', 'desde el flujo se cambia la etapa y la fecha de seguimiento');
+ok(str_contains($get($sb, ['vista' => 'flujo', 'id' => (string) $fid])['html'], '<td class="num">1</td></tr>'), 'la programación cuenta las interesadas por envío');
 
 echo "Suscripción directa con evidencia\n";
 $beta = $pd->prospectoPorCorreo('contacto@beta.co');
@@ -389,6 +397,13 @@ preg_match('/t=(T20261230-[a-f0-9]{6})/', (string) $r['redirigir'], $mt);
 ok(count($pd->tandaDetalle($mt[1] ?? '')) === 1, 'inscribe solo esa empresa, también por aprobar');
 $post($sb, ['accion' => 'tanda_cancelar', 'tanda' => $mt[1] ?? '']);
 ok($db->query('SELECT motivo_fin FROM inscripciones WHERE prospecto_id = ' . (int) $e9['id'])->fetchColumn() === 'cancelada', 'cancelar el envío detiene la inscripción');
+// Programar un envío semanal: 3 semanas desde el lunes 4 de enero; el 11 es festivo (Reyes) y pasa al martes 12.
+$disp = $pd->contarInscribibles((int) $fid);
+$r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2027-01-04', 'cantidad' => '1', 'repetir' => '3']);
+$sem = $db->query("SELECT DISTINCT tanda FROM comunicaciones WHERE tanda LIKE 'T202701%' ORDER BY tanda")->fetchAll(PDO::FETCH_COLUMN);
+ok($disp >= 3 ? (str_contains($r['html'], 'Quedaron programados 3 envíos') && count($sem) === 3) : count($sem) === min($disp, 3), 'repetir cada semana crea un envío por semana');
+ok($disp < 3 || (str_starts_with((string) ($sem[1] ?? ''), 'T20270112') && str_starts_with((string) ($sem[2] ?? ''), 'T20270118')), 'la semana que cae en festivo pasa al siguiente día hábil');
+ok((int) $db->query("SELECT COUNT(*) FROM comunicaciones WHERE tanda LIKE 'T202701%' AND estado <> 'por_aprobar'")->fetchColumn() === 0, 'cada envío semanal queda por aprobar');
 $r = $get($sb, ['vista' => 'calendario', 'mes' => '2026-12']);
 ok(str_contains($r['html'], 'Diciembre de 2026') && str_contains($r['html'], 'Festivo: sin envíos') && str_contains($r['html'], '10 enviados') && str_contains($r['html'], 'de la secuencia'), 'el calendario muestra festivos, enviados y la secuencia del sitio');
 ok(str_contains($get($sb, ['vista' => 'calendario', 'mes' => 'basura'])['html'], 'Diciembre de 2026'), 'un mes inválido muestra el actual');

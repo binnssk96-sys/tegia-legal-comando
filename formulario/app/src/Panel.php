@@ -25,6 +25,7 @@ final class Panel
     private string $volver = './';
     /** Vista que se está mostrando: decide el ítem activo del menú y el texto de ayuda (ⓘ). */
     private string $vista = '';
+    private ?Bandeja $bandeja = null;
 
     /** Qué es cada página, para el ícono ⓘ junto al título. */
     private const AYUDA = [
@@ -38,13 +39,15 @@ final class Panel
         'prospectos' => 'Todas las empresas del CRM. Filtra por etapa o por base. Entra a una para registrar su respuesta, cambiar su etapa o inscribirla en un flujo.',
         'prospecto' => 'La ficha de la empresa: datos, etapa, flujos en los que está y todo lo que se ha cruzado con su correo. Si respondió, regístralo aquí: el flujo se detiene solo.',
         'flujos' => 'Un flujo es la serie de correos (y tareas del equipo) que recibe una empresa, con los días de espera entre uno y otro. Se detiene solo cuando la empresa responde.',
-        'flujo' => 'Los pasos del flujo, quién está inscrito y en qué paso va. Cualquier cambio en los pasos lo devuelve a borrador hasta que la administradora lo apruebe.',
+        'flujo' => 'Los pasos del flujo, la programación de envíos (cuándo arranca cada uno y cómo le va) y los interesados a los que les das seguimiento uno a uno. Cualquier cambio en los pasos lo devuelve a borrador hasta que la administradora lo apruebe.',
         'tandas' => 'Los envíos: lo que espera aprobación, lo que hay que enviar hoy a mano (si el envío automático está apagado) y el ritmo del calentamiento.',
         'tanda' => 'Un envío: así llega el correo y a quiénes. Nada sale hasta que la administradora lo aprueba.',
         'calendario' => 'Qué sale cada día: correos del CRM, de la secuencia del sitio y seguimientos. Domingos y festivos no se envía nada (Ley 2300).',
         'bases' => 'Las bases importadas y los suscriptores del sitio. Busca un correo para ver todo lo que ha recibido por cualquier vía.',
         'historial' => 'Todo lo que se ha cruzado con un correo: CRM, formularios del sitio, secuencia y bajas.',
         'importar' => 'Sube el CSV de la Cámara de Comercio. No envía nada: solo agrega empresas al CRM.',
+        'aprobaciones' => 'Todo lo que preparan los agentes de IA (correos, publicaciones, respuestas e informes) llega aquí. Nada se envía ni se publica sin tu aprobación. También puedes pedirle algo a la IA.',
+        'aprobacion' => 'Un borrador de un agente: revísalo, ajusta el texto y apruébalo, pide cambios (el agente lo rehace) o descártalo.',
         'analiticas' => 'Cifras de las campañas del CRM y de los formularios del sitio. No medimos aperturas ni clics: la señal que cuenta es la respuesta.',
         'consultas' => 'Lo que llega por el formulario de diagnóstico del sitio. Entra a una para leer el relato y cambiar su estado.',
         'ver' => 'Una consulta del sitio: relato (cifrado), autorizaciones con su evidencia y correos que ha recibido.',
@@ -61,6 +64,7 @@ final class Panel
         'pendientes' => '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
         'cobros' => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
         'crm' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+        'aprobaciones' => '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M5 5h14l1 8v6H4v-6z"/><path d="m9 8 2 2 4-4"/>',
         'analiticas' => '<path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/>',
         'consultas' => '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
         'suscriptores' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
@@ -126,6 +130,9 @@ final class Panel
             : new Prospeccion($this->prospeccionDatos, $this->prospeccionEnvio, new Flujos($this->prospeccionDatos, $this->cifrado, static fn(): DateTimeImmutable => $ahora),
                 $this->centroDatos, $this->cifrado, $this->cfg, $ahora,
                 fn(string $a, ?string $o) => $this->datos->registrar($uid, $a, $o, $ipH, self::f($ahora)), is_callable($this->alSuscribir) ? $this->alSuscribir : null);
+        $bandeja = $this->prospeccionDatos === null ? null : new Bandeja(new BandejaDatos($this->prospeccionDatos->bd()), $this->prospeccionDatos, $this->cfg, $ahora,
+            fn(string $a, ?string $o) => $this->datos->registrar($uid, $a, $o, $ipH, self::f($ahora)), (string) $s['csrf']);
+        $this->bandeja = $bandeja;
         $verConsultas = Permisos::tiene($usuario, 'consultas');
         $sinAcceso = fn(): array => $this->pagina(403, 'Sin acceso', '<p>No tienes permiso para ver esto. Si lo necesitas, pídeselo a la administradora.</p>', $usuario, $s);
 
@@ -152,14 +159,14 @@ final class Panel
                 }
                 return $acc === 'guardar' ? $this->guardar($post, $s, $uid, $ipH, $ahora) : $this->clienteDesdeConsulta($post, $s, $usuario, $centro, $ahora);
             }
-            $r = $prosp?->accion($acc, $post, $usuario, (string) $s['csrf'], $archivos) ?? $centro?->accion($acc, $post, $usuario, (string) $s['csrf']);
+            $r = $bandeja?->accion($acc, $post, $usuario) ?? $prosp?->accion($acc, $post, $usuario, (string) $s['csrf'], $archivos) ?? $centro?->accion($acc, $post, $usuario, (string) $s['csrf']);
             if ($r === null) {
                 return $this->pagina(400, 'Acción no válida', '<p>Acción no reconocida.</p>', $usuario, $s);
             }
             return isset($r['redirigir']) ? ['codigo' => 303, 'html' => '', 'redirigir' => $r['redirigir'], 'regenerar' => false]
                 : $this->pagina($r['codigo'], $r['titulo'], $r['cuerpo'], $usuario, $s);
         }
-        $this->volver = $get ? '?' . http_build_query(array_intersect_key($get, array_flip(['vista', 'id', 'ver', 'de', 'estado', 'q', 'p', 'hechos', 'seguimiento', 'lote', 'mes', 'inactivos']))) : './';
+        $this->volver = $get ? '?' . http_build_query(array_intersect_key($get, array_flip(['vista', 'id', 'ver', 'de', 'estado', 'q', 'p', 'hechos', 'seguimiento', 'lote', 'mes', 'inactivos', 'flujo', 't']))) : './';
         $vista = (string) ($get['vista'] ?? ($centro ? 'inicio' : 'consultas'));
         $this->vista = isset($get['ver']) ? 'ver' : ($vista === 'prospeccion' ? 'crm' : $vista);
         if (isset($get['ver']) && ctype_digit((string) $get['ver'])) {
@@ -184,9 +191,12 @@ final class Panel
             $r = (new Analiticas(new AnaliticasDatos($this->prospeccionDatos->bd()), $ahora))->vista($get, $usuario);
             return $this->pagina($r['codigo'], $r['titulo'], $r['cuerpo'], $usuario, $s);
         }
-        $r = $prosp?->vista($vista, $get, $usuario, (string) $s['csrf']) ?? $centro?->vista($vista, $get, $usuario, (string) $s['csrf']);
+        $r = $bandeja?->vista($vista, $get, $usuario) ?? $prosp?->vista($vista, $get, $usuario, (string) $s['csrf']) ?? $centro?->vista($vista, $get, $usuario, (string) $s['csrf']);
         if ($r === null) {
             return $this->pagina(404, 'No encontrado', '<p>Esa página no existe. <a href="./">Ir al inicio</a></p>', $usuario, $s);
+        }
+        if ($vista === 'inicio' && $bandeja !== null) {
+            $r['cuerpo'] .= $bandeja->bloqueInicio($usuario);
         }
         if ($vista === 'inicio' && $prosp !== null) {
             $r['cuerpo'] .= $prosp->bloqueInicio($usuario);
@@ -574,10 +584,13 @@ final class Panel
             'envio_manual' => 'Marcó un correo del CRM como enviado', 'cambio_plantilla' => 'Cambió una plantilla de prospección', 'aprobar_plantilla' => 'Aprobó una plantilla de prospección',
             'ver_historial' => 'Consultó el historial de un correo',
             'crear_flujo' => 'Creó un flujo del CRM', 'cambio_flujo' => 'Cambió un flujo del CRM', 'aprobar_flujo' => 'Aprobó un flujo del CRM', 'pausar_flujo' => 'Pausó un flujo del CRM',
-            'inscribir_flujo' => 'Inscribió empresas en un flujo', 'detener_inscripcion' => 'Detuvo el flujo de una empresa'];
+            'inscribir_flujo' => 'Inscribió empresas en un flujo', 'detener_inscripcion' => 'Detuvo el flujo de una empresa',
+            'agente_borrador' => 'Un agente dejó un borrador', 'agente_fallido' => 'Agente: intento con llave no válida', 'aprobar_borrador' => 'Aprobó un borrador de la IA',
+            'cambios_borrador' => 'Pidió cambios a un borrador de la IA', 'descartar_borrador' => 'Descartó un borrador de la IA', 'publicar_borrador' => 'Marcó una publicación como publicada',
+            'leer_informe' => 'Leyó un informe de los agentes', 'pedir_ia' => 'Le pidió algo a la IA', 'crear_llave_agente' => 'Creó una llave para los agentes', 'revocar_llave_agente' => 'Revocó una llave de los agentes'];
         $filas = '';
         foreach ($this->datos->actividad() as $a) {
-            $obj = $a['objeto'] && preg_match('/^(consulta|cliente|caso|cobro|usuario|portal|prospecto|plantilla|flujo):(\d+)/', (string) $a['objeto'], $mm) ? '#' . $mm[2] : '';
+            $obj = $a['objeto'] && preg_match('/^(consulta|cliente|caso|cobro|usuario|portal|prospecto|plantilla|flujo|bandeja|solicitud):(\d+)/', (string) $a['objeto'], $mm) ? '#' . $mm[2] : '';
             $filas .= '<tr><td class="fecha">' . self::e(self::local($a['creado_en'])) . '</td><td>' . self::e($nombres[$a['accion']] ?? $a['accion']) . ' ' . self::e($obj) . '</td><td>' . self::e((string) ($a['nombre'] ?? '—')) . '</td></tr>';
         }
         $cuerpo = '<p class="lead">Últimos 100 movimientos del panel. Las direcciones IP se guardan cifradas.</p>'
@@ -592,7 +605,7 @@ final class Panel
         $oscuro = ($usuario['tema'] ?? '') === 'oscuro';
         $cabeza = '<!doctype html><html lang="es"' . ($oscuro ? ' data-tema="oscuro"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title><link rel="icon" href="caballo.svg" type="image/svg+xml">'
-            . '<link rel="stylesheet" href="panel.css?v=20261215b"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
+            . '<link rel="stylesheet" href="panel.css?v=20261215c"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
         $pie = '<footer class="pie">Información confidencial: secreto profesional y Ley 1581 de 2012. La sesión se cierra tras 30 minutos sin uso.</footer>';
         if ($usuario === null) {
             $html = $cabeza . '<body class="acceso"><main class="acceso-caja"><img src="logo.svg" alt="Tegia Legal" class="acceso-logo" width="220" height="34">'
@@ -606,6 +619,9 @@ final class Panel
         $crm = $this->prospeccionDatos !== null && Permisos::tiene($usuario, 'prospeccion');
         if ($crm) {
             $items['crm'] = ['?vista=crm', 'CRM'];
+        }
+        if ($crm) {
+            $items['aprobaciones'] = ['?vista=aprobaciones', 'Aprobaciones'];
         }
         if ($this->prospeccionDatos !== null && ($crm || Permisos::tiene($usuario, 'consultas'))) {
             $items['analiticas'] = ['?vista=analiticas', 'Analíticas'];
@@ -624,12 +640,15 @@ final class Panel
             in_array($this->vista, Prospeccion::VISTAS, true) => 'crm',
             in_array($this->vista, ['cliente', 'caso'], true) => 'clientes',
             $this->vista === 'ver' => 'consultas',
+            $this->vista === 'aprobacion' => 'aprobaciones',
             in_array($this->vista, ['cobro'], true) => 'cobros',
             default => $this->vista,
         };
         $nav = '<nav class="menu" aria-label="Panel">';
+        $porRevisar = isset($items['aprobaciones']) ? (new BandejaDatos($this->prospeccionDatos->bd()))->porRevisar() : 0;
         foreach ($items as $k => [$href, $texto]) {
-            $nav .= '<a href="' . self::e($href) . '"' . ($k === $grupo ? ' aria-current="page"' : '') . '>' . self::icono($k) . '<span>' . $texto . '</span></a>';
+            $nav .= '<a href="' . self::e($href) . '"' . ($k === $grupo ? ' aria-current="page"' : '') . '>' . self::icono($k) . '<span>' . $texto . '</span>'
+                . ($k === 'aprobaciones' && $porRevisar > 0 ? '<em class="contador" aria-label="' . $porRevisar . ' por revisar">' . $porRevisar . '</em>' : '') . '</a>';
         }
         $nav .= '</nav>';
         $ayuda = self::AYUDA[$this->vista] ?? null;

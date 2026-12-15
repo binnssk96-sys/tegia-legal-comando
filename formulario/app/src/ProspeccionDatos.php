@@ -560,6 +560,41 @@ final class ProspeccionDatos
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Envíos (tandas) de un flujo con sus resultados: cuándo empezó cada uno, cuántas empresas, en qué van y cuántas respondieron.
+     * @return list<array<string,mixed>>
+     */
+    public function tandasDeFlujo(int $flujoId): array
+    {
+        $st = $this->db->prepare("SELECT i.tanda, COUNT(*) AS empresas,
+                SUM(CASE WHEN i.estado = 'por_aprobar' THEN 1 ELSE 0 END) AS por_aprobar,
+                SUM(CASE WHEN i.estado = 'activa' THEN 1 ELSE 0 END) AS activas,
+                SUM(CASE WHEN i.estado IN ('terminada', 'detenida') THEN 1 ELSE 0 END) AS terminadas,
+                SUM(CASE WHEN i.motivo_fin IN ('respondio', 'cliente', 'suscrito') THEN 1 ELSE 0 END) AS respondieron,
+                SUM(CASE WHEN p.estado IN ('interesado', 'reunion', 'cliente') THEN 1 ELSE 0 END) AS interesados,
+                (SELECT MIN(c.programado_en) FROM comunicaciones c WHERE c.tanda = i.tanda) AS inicio,
+                MIN(i.creado_en) AS creada
+            FROM inscripciones i JOIN prospectos p ON p.id = i.prospecto_id
+            WHERE i.flujo_id = ? AND i.tanda IS NOT NULL GROUP BY i.tanda ORDER BY inicio DESC, creada DESC");
+        $st->execute([$flujoId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Empresas de un flujo que respondieron o están en conversación: a ellas se les da seguimiento uno a uno.
+     * @return list<array<string,mixed>>
+     */
+    public function interesadosDeFlujo(int $flujoId): array
+    {
+        $st = $this->db->prepare("SELECT p.id, p.empresa, p.correo, p.estado, p.proximo_seguimiento, i.tanda, i.motivo_fin, i.actualizado_en,
+                (SELECT MAX(c.ocurrido_en) FROM comunicaciones c WHERE c.prospecto_id = p.id AND c.direccion IN ('recibido', 'nota')) AS ultimo_contacto
+            FROM inscripciones i JOIN prospectos p ON p.id = i.prospecto_id
+            WHERE i.flujo_id = ? AND (p.estado IN ('respondio', 'interesado', 'reunion') OR i.motivo_fin = 'respondio')
+            ORDER BY CASE WHEN p.proximo_seguimiento IS NULL THEN 1 ELSE 0 END, p.proximo_seguimiento, i.actualizado_en DESC LIMIT 300");
+        $st->execute([$flujoId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     /** @return list<array<string,mixed>> */
     public function inscripcionesDe(int $prospectoId): array
     {

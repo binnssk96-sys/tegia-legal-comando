@@ -315,3 +315,9 @@ button[disabled] { background: var(--deshabilitado); cursor: not-allowed; }
 .cifras.tres { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 @media (max-width: 640px) { .cifras.cuatro, .cifras.tres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .guia li.hecho > span:not(.num), .guia li.hecho > a { display: none; } .guia li.hecho { padding: 10px 14px; } .guia li.hecho .num { grid-row: auto; margin: 0; } }
+
+/* Aprobaciones (15/12/2026): contador del menú y botones de copiar */
+.menu a .contador { margin-left: auto; font-style: normal; font-size: 11.5px; font-weight: 700; line-height: 1; min-width: 20px; text-align: center;
+  padding: 4px 6px; border-radius: 999px; background: var(--alerta); color: var(--sobre); }
+[data-tema="oscuro"] .menu a .contador { color: #111312; }
+[data-copiar].copiado { border-color: var(--verde); color: var(--verde); }

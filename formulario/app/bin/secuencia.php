@@ -10,7 +10,8 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../bootstrap.php';
 
-use function Tegia\Formulario\{flujos, prospeccionEnvio, registrar, secuencia};
+use function Tegia\Formulario\{configuracion, correo, flujos, pdo, prospeccionEnvio, registrar, secuencia};
+use Tegia\Formulario\{Bandeja, BandejaDatos};
 
 try {
     $r = secuencia()->procesar(null, 100);
@@ -28,6 +29,14 @@ try {
         registrar('prospeccion', $p);
     }
     echo gmdate('c'), ' prospeccion ', json_encode($p), PHP_EOL;
+    // Aprobaciones: un aviso al día a la administradora si hay borradores de los agentes por revisar.
+    try {
+        if (Bandeja::avisoDiario(new BandejaDatos(pdo()), correo(), configuracion(), new DateTimeImmutable('now', new DateTimeZone('UTC')))) {
+            registrar('aviso_bandeja');
+        }
+    } catch (\Throwable $e) {
+        registrar('aviso_bandeja_error', ['clase' => $e::class]);
+    }
 } catch (\Throwable $e) {
     registrar('secuencia_error', ['clase' => $e::class]);
     echo gmdate('c'), ' error ', $e::class, PHP_EOL;

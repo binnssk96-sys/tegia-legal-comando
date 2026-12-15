@@ -112,3 +112,26 @@ shutil.copy(RAIZ / "sitio/marca/icono-caballo.svg", SALIDA / "favicon.svg")
 print("index.html:", len(html.encode()) // 1024, "KB | imágenes:", len(nombres))
 for n in sorted(nombres.values()):
     print("  ", n, (SALIDA / n.lstrip("/")).stat().st_size // 1024, "KB")
+
+# robots.txt y sitemap.xml: solo las páginas públicas. El panel, el portal y el formulario quedan fuera
+# (además envían "noindex"). Fechas = última modificación real de cada página fuente en el repositorio.
+import datetime as _dt
+def _fecha(ruta):
+    return _dt.date.fromtimestamp((RAIZ / ruta).stat().st_mtime).isoformat()
+paginas = [("/", "sitio/borrador/v2.html", "1.0"),
+           ("/diagnostico/", "sitio/diagnostico/index.html", "0.8"),
+           ("/politica-de-tratamiento-de-datos/", "sitio/politica/index.html", "0.3")]
+(SALIDA / "robots.txt").write_text(
+    "User-agent: *\n"
+    "Disallow: /panel/\n"
+    "Disallow: /portal/\n"
+    "Disallow: /formulario/\n"
+    "\n"
+    f"Sitemap: {DOMINIO}/sitemap.xml\n", encoding="utf-8")
+(SALIDA / "sitemap.xml").write_text(
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + "".join(f"  <url><loc>{DOMINIO}{u}</loc><lastmod>{_fecha(f)}</lastmod><priority>{p}</priority></url>\n"
+              for u, f, p in paginas)
+    + "</urlset>\n", encoding="utf-8")
+print("robots.txt y sitemap.xml:", len(paginas), "páginas")

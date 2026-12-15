@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /panel/
+Disallow: /portal/
+Disallow: /formulario/
+
+Sitemap: https://www.tegialegal.com/sitemap.xml

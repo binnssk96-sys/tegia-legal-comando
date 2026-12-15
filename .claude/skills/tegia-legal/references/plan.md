@@ -60,7 +60,7 @@ Estados: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 depende del usuario
 - ✅ Fase 4 (10/12): CRM (renombra Prospección) con flujos de correo, analíticas de campañas y formularios, panel rediseñado con logo e íconos de ayuda, envío automático con página de un solo uso para la clave. 460 pruebas; desplegado y verificado el 10/12. Falta que el usuario guarde la clave de info@tegia-legal.com.
 - ✅ Ajustes (15/12): guía práctica según Word nuevo, firmas nuevas (María Camila y Alexandra), pie de correo sin recuadro, LinkedIn de la empresa y de María Camila en el sitio.
 - ⏳ IA para redactar en el panel (CRM): espera la cuenta de la API de Claude del usuario.
-- ⏳ Retirar WordPress (Astra Pro 2.6.2 vulnerable sigue activo): espera aprobación.
+- ✅ WordPress retirado (15/12): archivos y base borrados, copia en respaldo-wordpress-20261130/.
 
 ## Agentes y "turnos" (tareas programadas)
 Las sesiones de Claude no están siempre encendidas; los "agentes" son tareas programadas que arrancan una sesión, hacen su trabajo y dejan resultados. Pocas tareas, bien definidas.

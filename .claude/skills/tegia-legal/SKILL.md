@@ -224,6 +224,10 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
 - "Programar un envío" en la página del flujo: fecha de arranque, cantidad y "Repetir" (1/2/3/4/6/8 semanas): crea un envío (tanda) por semana, cada uno por aprobar; si la semana cae en domingo/festivo pasa al siguiente día hábil.
 - La página del flujo muestra "Programación de envíos" (arranca, empresas, estado, respondieron, interesadas) e "Interesados: seguimiento" (quienes respondieron/interesado/reunión): se cambia etapa y fecha de seguimiento en línea (`prospecto_estado` con `volver=flujo:N`), y aparecen en "Para atender hoy" según la fecha. Quien responde sale del flujo automático (motivo respondio); el seguimiento es personal (o borrador pedido a la IA).
 
+## Hoja de ruta de la agencia (reunión 15/12/2026, PDF "Hoja de Ruta SAC")
+- Programa de 6 semanas (mentoría + "coaches" de IA): 1 nicho y 3 contenidos de valor en video; 2 oferta estrella escalable con entregable escrito (propuesta); 3 filtro de cualificación (preguntas para separar clientes de curiosos; sugieren Typeform/Google Forms/ManyChat); 4 proceso comercial documentado y objeciones "sin regalar el conocimiento"; 5 validar la oferta con el mercado natural (conversaciones reales, anotar preguntas y objeciones); 6 pauta (anuncios). Ritual: revisión semanal (miércoles).
+- Lo útil para Tegia (propuesto al usuario, sin decidir): nicho piloto (p. ej. pymes con empleados → Ley 2466/RIT), oferta estrella con propuesta en PDF, preguntas de cualificación dentro del formulario propio del sitio (no Typeform: datos personales fuera, Ley 1581), guion de llamada de 20 min + banco de objeciones, revisión semanal en el panel, guiones de video en el agente de contenido, pauta al final. Nuestros agentes ya cubren el papel de los "coaches" sin costo aparte.
+
 ## Arquitectura objetivo (centro de comandos)
 - Base de datos de contactos/casos (con origen y prueba del consentimiento por contacto).
 - CRM con workflows de correo que envían por SendGrid.

@@ -41,12 +41,13 @@ final class BandejaDatos
     }
 
     /** @param list<string> $estados @return list<array<string,mixed>> */
-    public function lista(array $estados, int $limite = 100): array
+    public function lista(array $estados, int $limite = 100, array $canales = []): array
     {
         $in = implode(', ', array_fill(0, count($estados), '?'));
+        $enCanal = $canales ? ' AND canal IN (' . implode(', ', array_fill(0, count($canales), '?')) . ')' : '';
         $st = $this->db->prepare("SELECT id, tipo, canal, titulo, asunto, agente, estado, comentario, flujo_id, fecha_sugerida, creado_en, decidido_en
-            FROM bandeja WHERE estado IN ({$in}) ORDER BY creado_en DESC, id DESC LIMIT " . max(1, $limite));
-        $st->execute($estados);
+            FROM bandeja WHERE estado IN ({$in}){$enCanal} ORDER BY creado_en DESC, id DESC LIMIT " . max(1, $limite));
+        $st->execute([...$estados, ...$canales]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 

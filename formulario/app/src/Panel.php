@@ -48,10 +48,12 @@ final class Panel
         'importar' => 'Sube el CSV de la Cámara de Comercio. No envía nada: solo agrega empresas al CRM.',
         'aprobaciones' => 'Todo lo que preparan los agentes de IA (correos, publicaciones, respuestas e informes) llega aquí. Nada se envía ni se publica sin tu aprobación. También puedes pedirle algo a la IA.',
         'aprobacion' => 'Un borrador de un agente: revísalo, ajusta el texto y apruébalo, pide cambios (el agente lo rehace) o descártalo.',
-        'analiticas' => 'Cifras de las campañas del CRM y de los formularios del sitio. No medimos aperturas ni clics: la señal que cuenta es la respuesta.',
+        'analiticas' => 'Cifras de la prospección y de los formularios y secuencias del sitio. No medimos aperturas ni clics: la señal que cuenta es la respuesta.',
         'consultas' => 'Lo que llega por el formulario de diagnóstico del sitio. Entra a una para leer el relato y cambiar su estado.',
         'ver' => 'Una consulta del sitio: relato (cifrado), autorizaciones con su evidencia y correos que ha recibido.',
-        'suscriptores' => 'Quienes pidieron recibir correos desde el sitio y en qué va su secuencia.',
+        'sitio' => 'Lo automático del sitio web: los correos que salen cuando alguien envía el formulario y la secuencia para quien marca la casilla de recibir contenidos. Aquí ves en qué va cada suscriptor.',
+        'plantillas' => 'Todos los correos que salen solos, separados por uso: prospección (los de cada flujo), formularios y secuencias del sitio, y avisos de servicio.',
+        'plantilla' => 'Una plantilla con datos de ejemplo: asunto, cuándo sale y el texto. «Ver cómo llega» la abre con el diseño completo.',
         'equipo' => 'Las personas con acceso al panel y sus permisos. Solo la administradora invita y cambia permisos.',
         'mi_acceso' => 'Para vincular otro celular a tu cuenta (si cambias de celular o la cuenta pasa a otra persona) y, si quieres, cambiar la contraseña.',
         'actividad' => 'Bitácora de seguridad: quién entró y qué cambió. Las direcciones IP se guardan cifradas.',
@@ -72,6 +74,7 @@ final class Panel
         'actividad' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'salir' => '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
         'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+        'barra' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
         'luna' => '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
         'sol' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
         'llave' => '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 7l2 2"/><path d="M14 9l2 2"/>',
@@ -142,6 +145,11 @@ final class Panel
             if ($acc === 'salir') {
                 return $this->salir($s, $uid, $ipH, $ahora);
             }
+            if ($acc === 'barra') {
+                $s['barra_oculta'] = ($post['barra'] ?? '') === 'ocultar';
+                $v = (string) ($post['volver'] ?? '');
+                return ['codigo' => 303, 'html' => '', 'redirigir' => preg_match('/^\?[A-Za-z0-9_=&%.+\-]{0,300}$/', $v) === 1 && !str_contains($v, 'accion=') ? $v : './', 'regenerar' => false];
+            }
             if ($acc === 'tema') {
                 $tema = (string) ($post['tema'] ?? '');
                 if (in_array($tema, ['claro', 'oscuro'], true)) {
@@ -166,13 +174,16 @@ final class Panel
             return isset($r['redirigir']) ? ['codigo' => 303, 'html' => '', 'redirigir' => $r['redirigir'], 'regenerar' => false]
                 : $this->pagina($r['codigo'], $r['titulo'], $r['cuerpo'], $usuario, $s);
         }
-        $this->volver = $get ? '?' . http_build_query(array_intersect_key($get, array_flip(['vista', 'id', 'ver', 'de', 'estado', 'q', 'p', 'hechos', 'seguimiento', 'lote', 'mes', 'inactivos', 'flujo', 't']))) : './';
+        $this->volver = $get ? '?' . http_build_query(array_intersect_key($get, array_flip(['vista', 'id', 'ver', 'de', 'estado', 'q', 'p', 'hechos', 'seguimiento', 'lote', 'mes', 'inactivos', 'flujo', 't', 'canal']))) : './';
         $vista = (string) ($get['vista'] ?? ($centro ? 'inicio' : 'consultas'));
         $this->vista = isset($get['ver']) ? 'ver' : ($vista === 'prospeccion' ? 'crm' : $vista);
         if (isset($get['ver']) && ctype_digit((string) $get['ver'])) {
             return $verConsultas ? $this->verConsulta((int) $get['ver'], $s, $usuario, $ipH, $ahora, (string) ($get['ok'] ?? ''), $centro !== null) : $sinAcceso();
         }
-        if (in_array($vista, ['consultas', 'suscriptores'], true) && !$verConsultas) {
+        if ($vista === 'suscriptores') {
+            $vista = $this->vista = 'sitio';   // enlaces viejos
+        }
+        if (in_array($vista, ['consultas', 'sitio'], true) && !$verConsultas) {
             return $sinAcceso();
         }
         if ($vista === 'mi_acceso') {
@@ -184,8 +195,14 @@ final class Panel
         if ($vista === 'consultas') {
             return $this->consultas($get, $s, $usuario);
         }
-        if ($vista === 'suscriptores') {
-            return $this->suscriptores($s, $usuario);
+        if ($vista === 'sitio') {
+            return $this->sitio($s, $usuario);
+        }
+        if ($vista === 'plantillas' || $vista === 'plantilla') {
+            if (!$this->veCrm($usuario)) {
+                return $sinAcceso();
+            }
+            return $vista === 'plantillas' ? $this->plantillas($s, $usuario) : $this->plantilla((string) ($get['id'] ?? ''), isset($get['html']), $s, $usuario);
         }
         if ($vista === 'analiticas' && $this->prospeccionDatos !== null) {
             $r = (new Analiticas(new AnaliticasDatos($this->prospeccionDatos->bd()), $ahora))->vista($get, $usuario);
@@ -550,18 +567,113 @@ final class Panel
         return ['codigo' => 303, 'html' => '', 'redirigir' => '?vista=cliente&id=' . $cliente . '&ok=1', 'regenerar' => false];
     }
 
-    private function suscriptores(array &$s, array $usuario): array
+    /** CRM → Formularios y secuencias: lo automático del sitio web (formulario y secuencia de suscriptores). */
+    private function sitio(array &$s, array $usuario): array
     {
+        $activa = ($this->cfg['secuencia_activa'] ?? false) === true;
+        $ver = static fn(string $k): string => '<a href="?vista=plantilla&amp;id=' . $k . '">Ver plantilla</a>';
+        $form = '<div class="cabecera"><h2>Formulario de diagnóstico</h2><a href="?vista=consultas">Ver consultas</a></div>'
+            . '<p class="sub">Cuando alguien envía el formulario del sitio salen dos correos al instante, sean o no suscriptores.</p>'
+            . '<div class="tabla"><table><thead><tr><th scope="col">Correo</th><th scope="col">Para quién</th><th scope="col">Cuándo</th><th scope="col"><span class="oculto">Plantilla</span></th></tr></thead><tbody>';
+        foreach (['acuse', 'aviso'] as $k) {
+            [, $nombre, $cuando, $para] = CatalogoCorreos::PLANTILLAS[$k];
+            $form .= '<tr><td>' . self::e($nombre) . '</td><td>' . self::e($para) . '</td><td>' . self::e($cuando) . '</td><td>' . $ver($k) . '</td></tr>';
+        }
+        $form .= '</tbody></table></div>';
+        $sec = '<div class="cabecera"><h2>Secuencia para suscriptores</h2>' . $ver('confirmacion') . '</div>'
+            . '<p class="sub">Para quien marca la casilla «Quiero recibir contenidos e invitaciones por correo» en el formulario. Primero confirma su correo y luego recibe estos correos.</p>'
+            . '<p class="pastilla ' . ($activa ? 'encendido' : 'apagado') . '">' . ($activa ? 'Secuencia encendida: los correos salen solos' : 'Secuencia en pausa: solo sale la confirmación, hasta que apruebes los textos') . '</p>'
+            . '<ol class="guia" aria-label="Correos de la secuencia">';
+        $i = 1;
+        foreach (CatalogoCorreos::SECUENCIA as $k => $cuando) {
+            $nombre = (string) preg_replace('/^Secuencia \d\/\d · /', '', CatalogoCorreos::PLANTILLAS[$k][1]);
+            $sec .= '<li><span class="num" aria-hidden="true">' . $i++ . '</span><b>' . self::e($nombre) . '</b><span>' . self::e($cuando) . '</span>' . $ver($k) . '</li>';
+        }
+        $sec .= '</ol>';
         $filas = '';
         foreach ($this->datos->suscriptores() as $x) {
             $estado = $x['suprimido_en'] ? 'Suprimido (' . $x['motivo_supresion'] . ')' : ($x['revocada_en'] ? 'Se dio de baja' : ($x['confirmada_en'] ? 'Confirmado' : 'Sin confirmar'));
             $filas .= '<tr><td>' . self::e($x['nombre']) . '<span class="sub">' . self::e($x['correo']) . '</span></td><td>' . self::e(self::local($x['otorgada_en'])) . '</td>'
                 . '<td>' . self::e($estado) . '</td><td>' . (int) $x['enviados'] . '</td><td>' . self::e($x['proximo'] ? self::local($x['proximo']) : '—') . '</td></tr>';
         }
-        $cuerpo = (($this->cfg['secuencia_activa'] ?? false) === true ? '' : '<p class="alerta">La secuencia de correos está en pausa hasta que apruebes los textos.</p>')
-            . ($filas === '' ? '<p class="vacio">Todavía no hay suscriptores.</p>'
+        $sus = '<div class="cabecera"><h2>Suscriptores</h2></div>' . ($filas === '' ? '<p class="vacio">Todavía no hay suscriptores.</p>'
             : '<div class="tabla"><table><thead><tr><th scope="col">Persona</th><th scope="col">Se suscribió</th><th scope="col">Estado</th><th scope="col">Correos enviados</th><th scope="col">Próximo envío</th></tr></thead><tbody>' . $filas . '</tbody></table></div>');
-        return $this->pagina(200, 'Suscriptores', $cuerpo, $usuario, $s);
+        $cuerpo = '<p class="lead">Correos automáticos para personas que llegan por tegialegal.com y nos escriben o piden recibir contenidos. Es distinto de Prospección, donde nosotros les escribimos a empresas.</p>'
+            . $sec . $form . $sus;
+        return $this->pagina(200, 'Formularios y secuencias', $cuerpo, $usuario, $s);
+    }
+
+    private function veCrm(array $u): bool
+    {
+        return ($this->prospeccionDatos !== null && Permisos::tiene($u, 'prospeccion')) || Permisos::tiene($u, 'consultas');
+    }
+
+    /** CRM → Plantillas: todos los correos que usa cada cosa, separados por uso. */
+    private function plantillas(array &$s, array $usuario): array
+    {
+        $cuerpo = '<p class="lead">Todos los correos que salen solos, separados por uso. Entra a uno para ver el asunto y el texto tal como llega.</p>';
+        if ($this->prospeccionDatos !== null && Permisos::tiene($usuario, 'prospeccion')) {
+            $cuerpo .= '<div class="cabecera"><h2>Prospección</h2><a href="?vista=flujos">Ir a los flujos</a></div>'
+                . '<p class="sub">Correos 1 a 1 desde info@tegia-legal.com. Cada flujo tiene sus propios correos: se escriben y se aprueban en el flujo.</p>';
+            $flujos = $this->prospeccionDatos->flujos();
+            if (!$flujos) {
+                $cuerpo .= '<p class="vacio">Todavía no hay flujos. Crea uno en Prospección → Flujos o pídeselo a la IA en Aprobaciones.</p>';
+            }
+            foreach ($flujos as $f) {
+                $filas = '';
+                foreach ($this->prospeccionDatos->pasos((int) $f['id']) as $p) {
+                    $filas .= '<tr><td class="num">' . (int) $p['orden'] . '</td><td>' . ($p['tipo'] === 'tarea' ? 'Tarea del equipo' : 'Correo') . '</td>'
+                        . '<td>' . ((int) $p['espera_dias'] === 0 ? 'Al inscribir' : 'Día ' . (int) $p['espera_dias'] . ' después del anterior') . '</td>'
+                        . '<td>' . self::e((string) ($p['tipo'] === 'tarea' ? ($p['tarea'] ?? '') : ($p['asunto'] ?? ''))) . '</td></tr>';
+                }
+                $cuerpo .= '<div class="plantilla-flujo"><p class="tarjeta-cab"><a href="?vista=flujo&amp;id=' . (int) $f['id'] . '"><b>' . self::e((string) $f['nombre']) . '</b></a> '
+                    . '<span class="iconos"><span>' . self::e(ProspeccionDatos::ESTADOS_FLUJO[$f['estado']] ?? (string) $f['estado']) . '</span></span></p>'
+                    . ($filas === '' ? '<p class="vacio">Este flujo no tiene pasos.</p>'
+                        : '<div class="tabla"><table><thead><tr><th scope="col">Paso</th><th scope="col">Tipo</th><th scope="col">Cuándo</th><th scope="col">Asunto</th></tr></thead><tbody>' . $filas . '</tbody></table></div>')
+                    . '</div>';
+            }
+        }
+        foreach (CatalogoCorreos::GRUPOS as $g => [$titulo, $texto]) {
+            if ($g === 'sitio' && !Permisos::tiene($usuario, 'consultas')) {
+                continue;
+            }
+            $filas = '';
+            foreach (CatalogoCorreos::PLANTILLAS as $k => [$grupo, $nombre, $cuando, $para]) {
+                if ($grupo === $g) {
+                    $filas .= '<tr><td><a href="?vista=plantilla&amp;id=' . $k . '">' . self::e($nombre) . '</a></td><td>' . self::e($para) . '</td><td>' . self::e($cuando) . '</td></tr>';
+                }
+            }
+            $cuerpo .= '<div class="cabecera"><h2>' . self::e($titulo) . '</h2>' . ($g === 'sitio' ? '<a href="?vista=sitio">Ir a Formularios y secuencias</a>' : '') . '</div>'
+                . '<p class="sub">' . self::e($texto) . '</p>'
+                . '<div class="tabla"><table><thead><tr><th scope="col">Correo</th><th scope="col">Para quién</th><th scope="col">Cuándo sale</th></tr></thead><tbody>' . $filas . '</tbody></table></div>';
+        }
+        return $this->pagina(200, 'Plantillas de correo', $cuerpo, $usuario, $s);
+    }
+
+    /** Una plantilla con datos de ejemplo. Con ?html=1 devuelve el correo tal cual (en una pestaña aparte, con su propia política de seguridad). */
+    private function plantilla(string $clave, bool $html, array &$s, array $usuario): array
+    {
+        $info = CatalogoCorreos::PLANTILLAS[$clave] ?? null;
+        $m = $info === null || ($info[0] === 'sitio' && !Permisos::tiene($usuario, 'consultas')) ? null : (new CatalogoCorreos($this->cfg))->muestra($clave);
+        if ($m === null) {
+            return $this->pagina(404, 'No encontrado', '<p>Esa plantilla no existe. <a href="?vista=plantillas">Volver</a></p>', $usuario, $s);
+        }
+        if ($html) {
+            return ['codigo' => 200, 'html' => $m['html'], 'redirigir' => null, 'regenerar' => false,
+                'csp' => "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"];
+        }
+        [$grupo, $nombre, $cuando, $para] = $info;
+        $cuerpo = '<p><a href="?vista=plantillas" class="volver">← Plantillas de correo</a></p>'
+            . '<div class="tabla"><table><tbody>'
+            . '<tr><th scope="row">Asunto</th><td><b>' . self::e($m['asunto']) . '</b></td></tr>'
+            . '<tr><th scope="row">Cuándo sale</th><td>' . self::e($cuando) . '</td></tr>'
+            . '<tr><th scope="row">Para quién</th><td>' . self::e($para) . '</td></tr>'
+            . '<tr><th scope="row">Sale desde</th><td>' . self::e($m['desde']) . '</td></tr>'
+            . '</tbody></table></div>'
+            . '<p><a class="boton" href="?vista=plantilla&amp;id=' . self::e($clave) . '&amp;html=1" target="_blank" rel="noopener">Ver cómo llega (diseño completo)</a></p>'
+            . '<div class="cabecera"><h2>Texto del correo</h2></div><p class="sub">Con datos de ejemplo (Laura Gómez). Para cambiar este texto, pídeselo a Claude.</p>'
+            . '<div class="texto-correo">' . self::e($m['texto']) . '</div>';
+        return $this->pagina(200, $nombre, $cuerpo, $usuario, $s);
     }
 
     private function actividad(array &$s, array $usuario): array
@@ -605,7 +717,7 @@ final class Panel
         $oscuro = ($usuario['tema'] ?? '') === 'oscuro';
         $cabeza = '<!doctype html><html lang="es"' . ($oscuro ? ' data-tema="oscuro"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title><link rel="icon" href="caballo.svg" type="image/svg+xml">'
-            . '<link rel="stylesheet" href="panel.css?v=20261215c"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
+            . '<link rel="stylesheet" href="panel.css?v=20261215d"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
         $pie = '<footer class="pie">Información confidencial: secreto profesional y Ley 1581 de 2012. La sesión se cierra tras 30 minutos sin uso.</footer>';
         if ($usuario === null) {
             $html = $cabeza . '<body class="acceso"><main class="acceso-caja"><img src="logo.svg" alt="Tegia Legal" class="acceso-logo" width="220" height="34">'
@@ -616,19 +728,27 @@ final class Panel
         if ($this->centroDatos !== null && Permisos::tiene($usuario, 'facturacion')) {
             $items['cobros'] = ['?vista=cobros', 'Facturación'];
         }
+        // CRM: todo lo de correos y redes en un solo lugar (prospección, formularios y secuencias, aprobaciones, plantillas y analíticas).
         $crm = $this->prospeccionDatos !== null && Permisos::tiene($usuario, 'prospeccion');
+        $secciones = [];
         if ($crm) {
-            $items['crm'] = ['?vista=crm', 'CRM'];
+            $secciones['prospeccion'] = ['?vista=crm', 'Prospección'];
+        }
+        if (Permisos::tiene($usuario, 'consultas')) {
+            $secciones['sitio'] = ['?vista=sitio', 'Formularios y secuencias'];
         }
         if ($crm) {
-            $items['aprobaciones'] = ['?vista=aprobaciones', 'Aprobaciones'];
+            $secciones['aprobaciones'] = ['?vista=aprobaciones', 'Aprobaciones'];
         }
-        if ($this->prospeccionDatos !== null && ($crm || Permisos::tiene($usuario, 'consultas'))) {
-            $items['analiticas'] = ['?vista=analiticas', 'Analíticas'];
+        if ($secciones) {
+            $secciones['plantillas'] = ['?vista=plantillas', 'Plantillas de correo'];
+            if ($this->prospeccionDatos !== null) {
+                $secciones['analiticas'] = ['?vista=analiticas', 'Analíticas'];
+            }
+            $items['crm'] = [reset($secciones)[0], 'CRM'];
         }
         if (Permisos::tiene($usuario, 'consultas')) {
             $items['consultas'] = ['?vista=consultas', 'Consultas'];
-            $items['suscriptores'] = ['?vista=suscriptores', 'Suscriptores'];
         }
         if (Permisos::esAdmin($usuario)) {
             if ($this->centroDatos !== null) {
@@ -636,34 +756,55 @@ final class Panel
             }
             $items['actividad'] = ['?vista=actividad', 'Actividad'];
         }
+        $seccion = match (true) {
+            in_array($this->vista, Prospeccion::VISTAS, true) => 'prospeccion',
+            in_array($this->vista, ['sitio', 'suscriptores'], true) => 'sitio',
+            in_array($this->vista, Bandeja::VISTAS, true) => 'aprobaciones',
+            in_array($this->vista, ['plantillas', 'plantilla'], true) => 'plantillas',
+            $this->vista === 'analiticas' => 'analiticas',
+            default => null,
+        };
         $grupo = match (true) {
-            in_array($this->vista, Prospeccion::VISTAS, true) => 'crm',
+            $seccion !== null => 'crm',
             in_array($this->vista, ['cliente', 'caso'], true) => 'clientes',
             $this->vista === 'ver' => 'consultas',
-            $this->vista === 'aprobacion' => 'aprobaciones',
             in_array($this->vista, ['cobro'], true) => 'cobros',
             default => $this->vista,
         };
         $nav = '<nav class="menu" aria-label="Panel">';
-        $porRevisar = isset($items['aprobaciones']) ? (new BandejaDatos($this->prospeccionDatos->bd()))->porRevisar() : 0;
+        $porRevisar = isset($secciones['aprobaciones']) ? (new BandejaDatos($this->prospeccionDatos->bd()))->porRevisar() : 0;
+        $contador = $porRevisar > 0 ? '<em class="contador" aria-label="' . $porRevisar . ' por revisar">' . $porRevisar . '</em>' : '';
         foreach ($items as $k => [$href, $texto]) {
             $nav .= '<a href="' . self::e($href) . '"' . ($k === $grupo ? ' aria-current="page"' : '') . '>' . self::icono($k) . '<span>' . $texto . '</span>'
-                . ($k === 'aprobaciones' && $porRevisar > 0 ? '<em class="contador" aria-label="' . $porRevisar . ' por revisar">' . $porRevisar . '</em>' : '') . '</a>';
+                . ($k === 'crm' ? $contador : '') . '</a>';
         }
         $nav .= '</nav>';
+        $navCrm = '';
+        if ($grupo === 'crm' && $secciones) {
+            $navCrm = '<nav class="secciones" aria-label="Secciones del CRM">';
+            foreach ($secciones as $k => [$href, $texto]) {
+                $navCrm .= '<a href="' . self::e($href) . '"' . ($k === $seccion ? ' aria-current="page"' : '') . '>' . $texto . ($k === 'aprobaciones' ? $contador : '') . '</a>';
+            }
+            $navCrm .= '</nav>';
+        }
+        $oculta = !empty($s['barra_oculta']);
+        $volver = '<input type="hidden" name="volver" value="' . self::e($this->volver) . '">';
+        $arriba = '<div class="barra-sup">'
+            . '<form method="post" class="barra-boton">' . $this->csrf($s) . '<input type="hidden" name="accion" value="barra"><input type="hidden" name="barra" value="' . ($oculta ? 'mostrar' : 'ocultar') . '">' . $volver
+            . '<button type="submit" class="icono-boton" aria-label="' . ($oculta ? 'Mostrar el menú' : 'Esconder el menú') . '" title="' . ($oculta ? 'Mostrar el menú' : 'Esconder el menú') . '">' . self::icono('barra') . '</button></form>'
+            . '<form method="post" class="tema">' . $this->csrf($s) . '<input type="hidden" name="accion" value="tema"><input type="hidden" name="tema" value="' . ($oscuro ? 'claro' : 'oscuro') . '">' . $volver
+            . '<button type="submit" class="icono-boton" aria-label="' . ($oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro') . '" title="' . ($oscuro ? 'Modo claro' : 'Modo oscuro') . '">'
+            . self::icono($oscuro ? 'sol' : 'luna') . '</button></form></div>';
         $ayuda = self::AYUDA[$this->vista] ?? null;
         $ayudaHtml = $ayuda === null ? '' : '<details class="ayuda"><summary title="¿Qué es esta página?">' . self::icono('info') . '<span class="oculto">¿Qué es esta página?</span></summary>'
             . '<div class="ayuda-texto" role="note">' . self::e($ayuda) . '</div></details>';
-        $html = $cabeza . '<body class="app"><a class="saltar" href="#contenido">Saltar al contenido</a>'
+        $html = $cabeza . '<body class="app' . ($oculta ? ' barra-oculta' : '') . '"><a class="saltar" href="#contenido">Saltar al contenido</a>'
             . '<aside class="barra-lateral"><a class="logo" href="./"><img class="logo-claro" src="logo.svg" alt="Tegia Legal" width="164" height="25">'
             . '<img class="logo-oscuro" src="logo-oscuro.svg" alt="Tegia Legal" width="164" height="25"></a>' . $nav
             . '<div class="usuario"><span class="quien">' . self::e((string) $usuario['nombre']) . '</span>'
             . '<a class="mi-acceso" href="?vista=mi_acceso" aria-label="Mi acceso"' . ($this->vista === 'mi_acceso' ? ' aria-current="page"' : '') . '>' . self::icono('llave') . '<span>Mi acceso</span></a>'
-            . '<form method="post" class="tema">' . $this->csrf($s) . '<input type="hidden" name="accion" value="tema"><input type="hidden" name="tema" value="' . ($oscuro ? 'claro' : 'oscuro') . '">'
-            . '<input type="hidden" name="volver" value="' . self::e($this->volver) . '"><button type="submit" aria-label="' . ($oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro') . '">'
-            . self::icono($oscuro ? 'sol' : 'luna') . '<span>' . ($oscuro ? 'Modo claro' : 'Modo oscuro') . '</span></button></form>'
             . '<form method="post" class="salir">' . $this->csrf($s) . '<input type="hidden" name="accion" value="salir"><button type="submit">' . self::icono('salir') . '<span>Salir</span></button></form></div></aside>'
-            . '<div class="principal"><main id="contenido"><div class="titulo"><h1>' . self::e($titulo) . '</h1>' . $ayudaHtml . '</div>' . $cuerpo . '</main>' . $pie . '</div></body></html>';
+            . '<div class="principal">' . $arriba . '<main id="contenido">' . $navCrm . '<div class="titulo"><h1>' . self::e($titulo) . '</h1>' . $ayudaHtml . '</div>' . $cuerpo . '</main>' . $pie . '</div></body></html>';
         return ['codigo' => $codigo, 'html' => $html, 'redirigir' => null, 'regenerar' => false];
     }
 

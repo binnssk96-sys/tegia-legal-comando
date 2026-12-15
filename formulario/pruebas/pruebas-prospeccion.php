@@ -420,9 +420,9 @@ ok($r['codigo'] === 200 && str_contains($r['html'], 'Correos enviados por semana
 ok(str_contains($r['html'], 'Cámara de Comercio Aburrá Sur, noviembre 2026') && !str_contains($r['html'], 'Formularios del sitio'), 'por base, y sin la pestaña del sitio para quien no ve consultas');
 ok(!str_contains($get($sb, ['vista' => 'analiticas', 'de' => 'sitio'])['html'], 'Consultas por mes'), 'quien no ve consultas no ve las analíticas del sitio');
 $r = $get($sc, ['vista' => 'analiticas']);
-ok($r['codigo'] === 200 && str_contains($r['html'], 'Consultas por mes') && !str_contains($r['html'], 'Campañas del CRM'), 'quien ve consultas ve las de los formularios');
+ok($r['codigo'] === 200 && str_contains($r['html'], 'Consultas por mes') && !str_contains($r['html'], 'de=crm'), 'quien ve consultas ve las de los formularios');
 $r = $get($sa, ['vista' => 'analiticas', 'de' => 'sitio']);
-ok(str_contains($r['html'], 'Campañas del CRM') && str_contains($r['html'], 'Secuencia de correos a suscriptores'), 'la administradora ve las dos');
+ok(str_contains($r['html'], 'de=crm') && str_contains($r['html'], 'Secuencia de correos a suscriptores'), 'la administradora ve las dos');
 $paginas = [];
 foreach ([['vista' => 'crm'], ['vista' => 'flujo', 'id' => $fid], ['vista' => 'flujos'], ['vista' => 'tandas'], ['vista' => 'prospectos'], ['vista' => 'analiticas'], ['vista' => 'calendario'], ['vista' => 'bases']] as $q) {
     $paginas[] = $get($sa, $q)['html'];

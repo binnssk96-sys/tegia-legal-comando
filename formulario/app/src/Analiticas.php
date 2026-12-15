@@ -30,8 +30,8 @@ final class Analiticas
         }
         $de = (string) ($get['de'] ?? '');
         $de = $de === 'sitio' && $sitio ? 'sitio' : ($crm ? 'crm' : 'sitio');
-        $nav = '<nav class="pestanas" aria-label="Analíticas">' . ($crm ? '<a href="?vista=analiticas&amp;de=crm"' . ($de === 'crm' ? ' aria-current="page"' : '') . '>Campañas del CRM</a>' : '')
-            . ($sitio ? '<a href="?vista=analiticas&amp;de=sitio"' . ($de === 'sitio' ? ' aria-current="page"' : '') . '>Formularios del sitio</a>' : '') . '</nav>';
+        $nav = '<nav class="pestanas" aria-label="Analíticas">' . ($crm ? '<a href="?vista=analiticas&amp;de=crm"' . ($de === 'crm' ? ' aria-current="page"' : '') . '>Prospección</a>' : '')
+            . ($sitio ? '<a href="?vista=analiticas&amp;de=sitio"' . ($de === 'sitio' ? ' aria-current="page"' : '') . '>Formularios y secuencias</a>' : '') . '</nav>';
         return ['titulo' => 'Analíticas', 'cuerpo' => $nav . ($de === 'crm' ? $this->crm() : $this->sitio()), 'codigo' => 200];
     }
 

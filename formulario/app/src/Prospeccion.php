@@ -146,7 +146,7 @@ final class Prospeccion
             . ($c['suscritos'] ? ' · ' . self::n($c['suscritos'], 'suscrita', 'suscritas') . ' a los contenidos del sitio' : '') . '.</p>';
         $cuerpo .= '<div class="cabecera"><h2>Para atender hoy</h2><a href="?vista=prospectos&amp;seguimiento=vencidos">Ver todos</a></div>'
             . ($seg ? $this->tablaSeguimientos($seg) : '<p class="vacio">Nada pendiente para hoy. Cuando una empresa responda o un flujo llegue a una tarea, aparece aquí.</p>');
-        return self::r('CRM', $cuerpo);
+        return self::r('Prospección', $cuerpo);
     }
 
     private function estadoCalentamiento(): string
@@ -1303,12 +1303,12 @@ final class Prospeccion
 
     private function subnav(string $activa): string
     {
-        $t = ['crm' => 'Inicio', 'prospectos' => 'Empresas', 'flujos' => 'Flujos', 'tandas' => 'Envíos', 'calendario' => 'Calendario', 'bases' => 'Bases e historial'];
-        $h = '<nav class="pestanas" aria-label="CRM">';
+        $t = ['crm' => 'Resumen', 'prospectos' => 'Empresas', 'flujos' => 'Flujos', 'tandas' => 'Envíos', 'calendario' => 'Calendario', 'bases' => 'Bases e historial'];
+        $h = '<nav class="pestanas" aria-label="Prospección">';
         foreach ($t as $k => $n) {
             $h .= '<a href="?vista=' . $k . '"' . ($k === $activa ? ' aria-current="page"' : '') . '>' . $n . '</a>';
         }
-        return $h . '<a href="?vista=analiticas&amp;de=crm">Analíticas</a></nav>';
+        return $h . '</nav>';
     }
 
     private function formProspecto(?array $p, array $u, string $notas = ''): string

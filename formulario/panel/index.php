@@ -56,4 +56,7 @@ if ($r['redirigir'] !== null) {
 }
 http_response_code($r['codigo']);
 header('Content-Type: text/html; charset=utf-8');
+if (isset($r['csp'])) {
+    header('Content-Security-Policy: ' . $r['csp']);   // vista previa de una plantilla de correo (estilos en línea)
+}
 echo $r['html'];

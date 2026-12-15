@@ -599,7 +599,40 @@
     "fechas_sprint": "14 – 25 dic 2026",
     "id": "T55",
     "area": "Mercadeo",
-    "tarea": "Calendario de contenido de enero (redes + 3 correos) cargado en Aprobaciones: revisar y aprobar",
+    "tarea": "Calendario de contenido de enero (16 publicaciones) cargado en Aprobaciones: revisar y aprobar (los 3 correos de Reforma laboral se descartaron)",
+    "estado": "usuario",
+    "responsable": "Tú",
+    "fecha": ""
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T56",
+    "area": "CRM",
+    "tarea": "CRM unificado: Prospección, Formularios y secuencias, Aprobaciones, Plantillas de correo y Analíticas en un solo lugar; menú lateral ocultable y luna/sol arriba a la derecha",
+    "estado": "hecho",
+    "responsable": "Claude",
+    "fecha": "2026-12-15"
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T57",
+    "area": "CRM",
+    "tarea": "Revisar la secuencia del sitio (5 correos de muestra enviados a bsebastian243@gmail.com) y aprobar para encenderla",
+    "estado": "usuario",
+    "responsable": "Tú",
+    "fecha": ""
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T58",
+    "area": "CRM",
+    "tarea": "Warm-up de info@tegia-legal.com con el Warm-Up Plan: esperar los cambios del usuario y montarlo como flujo",
     "estado": "usuario",
     "responsable": "Tú",
     "fecha": ""

@@ -25,7 +25,8 @@ $reloj = new \ArrayObject(['t' => col('2026-12-15 10:00')]);
 $reloj_f = static fn() => $reloj['t'];
 $cfg = ['remitente' => 'info@tegialegal.com', 'remitente_envio' => 'info@tegialegal.com', 'remitente_nombre' => 'Tegia Legal', 'responder_a' => 'info@tegialegal.com',
     'url_politica' => 'https://www.tegialegal.com/politica-de-tratamiento-de-datos', 'telefono' => '+57 304 683 0354', 'secreto_ip' => str_repeat('s', 64),
-    'url_panel' => 'https://www.tegialegal.com/panel/', 'panel_correo' => 'mariaramirez@tegialegal.com', 'panel_nombre' => 'María Camila Ramírez'];
+    'url_panel' => 'https://www.tegialegal.com/panel/', 'panel_correo' => 'mariaramirez@tegialegal.com', 'panel_nombre' => 'María Camila Ramírez',
+    'whatsapp' => 'https://wa.me/573046830354', 'url_confirmar' => 'https://www.tegialegal.com/confirmar', 'aviso_para' => 'info@tegialegal.com'];
 $enviados = new \ArrayObject();
 $correo = new Correo($cfg, static function (string $u, array $c, string $b) use ($enviados): array { $enviados[] = $b; return [202, '']; });
 $pd = new ProspeccionDatos($db);
@@ -185,6 +186,70 @@ $sa = $entrar('mariaramirez@tegialegal.com', 'clave de la cuenta madre', $secA);
 $kid = (int) $db->query('SELECT id FROM agentes_llaves')->fetchColumn();
 ok($post($sa, ['accion' => 'llave_revocar', 'id' => (string) $kid])['redirigir'] === '?vista=aprobaciones&ok=revocada', 'la administradora revoca la llave');
 ok($api->atender('GET', ['accion' => 'contexto'], '', $llave, 'ipZ')['codigo'] === 401, 'una llave revocada ya no sirve');
+
+echo "CRM unificado: secciones, plantillas y barra\n";
+$sb = $entrar('sofia@tegialegal.com', 'clave de sofia 2026', $secB);
+$sc = $entrar('juan@tegialegal.com', 'clave de juan 2026!', $secC);
+$menu = static function (string $h): string { $i = strpos($h, '<nav class="menu"'); return substr($h, $i, strpos($h, '</nav>', $i) - $i); };
+$secc = static function (string $h): string { $i = strpos($h, '<nav class="secciones"'); return $i === false ? '' : substr($h, $i, strpos($h, '</nav>', $i) - $i); };
+$h = $get($sa, ['vista' => 'crm'])['html'];
+ok(str_contains($menu($h), '>CRM<') && !str_contains($menu($h), 'vista=aprobaciones') && !str_contains($menu($h), 'vista=analiticas') && !str_contains($menu($h), 'vista=suscriptores'),
+    'el menú lateral tiene CRM y ya no Aprobaciones, Analíticas ni Suscriptores sueltos');
+$sn = $secc($h);
+ok(str_contains($sn, 'Prospección') && str_contains($sn, 'Formularios y secuencias') && str_contains($sn, 'Aprobaciones') && str_contains($sn, 'Plantillas de correo') && str_contains($sn, 'Analíticas'),
+    'la administradora ve las 5 secciones del CRM');
+ok(str_contains($sn, '?vista=crm" aria-current="page"') && str_contains($h, '<h1>Prospección</h1>'), 'Prospección es la sección activa en su resumen');
+ok($secc($get($sa, ['vista' => 'consultas'])['html']) === '', 'fuera del CRM no aparecen las secciones');
+$h = $get($sa, ['vista' => 'aprobaciones'])['html'];
+ok(str_contains($menu($h), '?vista=crm" aria-current="page"') && str_contains($secc($h), '?vista=aprobaciones" aria-current="page"'), 'Aprobaciones queda dentro del CRM');
+$h = $get($sa, ['vista' => 'analiticas'])['html'];
+ok(str_contains($secc($h), '?vista=analiticas" aria-current="page"') && str_contains($h, '>Prospección</a>'), 'Analíticas queda dentro del CRM, con su pestaña Prospección');
+$h = $get($sb, ['vista' => 'crm'])['html'];
+ok(!str_contains($secc($h), 'Formularios y secuencias') && str_contains($secc($h), 'Plantillas de correo'), 'quien solo tiene prospección no ve Formularios y secuencias');
+ok($get($sb, ['vista' => 'sitio'])['codigo'] === 403, 'y no puede abrir esa sección');
+$h = $get($sc, ['vista' => 'consultas'])['html'];
+ok(str_contains($menu($h), 'href="?vista=sitio"') && str_contains($menu($h), '>CRM<'), 'quien solo ve consultas entra al CRM por Formularios y secuencias');
+$h = $get($sc, ['vista' => 'sitio'])['html'];
+ok(!str_contains($secc($h), 'Prospección') && !str_contains($secc($h), 'Aprobaciones') && str_contains($secc($h), 'Plantillas de correo'), 'y no ve Prospección ni Aprobaciones');
+$r = $get($sa, ['vista' => 'suscriptores']);
+ok($r['codigo'] === 200 && str_contains($r['html'], '<h1>Formularios y secuencias</h1>'), 'el enlace viejo de Suscriptores lleva a Formularios y secuencias');
+$h = $r['html'];
+ok(str_contains($h, 'Quiero recibir contenidos e invitaciones por correo') && substr_count($h, '?vista=plantilla&amp;id=') >= 7, 'explica la casilla y enlaza las plantillas de la secuencia y del formulario');
+ok(str_contains($h, 'Secuencia en pausa') && str_contains($h, 'Día 14') && str_contains($h, 'Suscriptores'), 'muestra si la secuencia está en pausa, sus pasos y los suscriptores');
+$h = $get($sa, ['vista' => 'plantillas'])['html'];
+ok(str_contains($h, '<h2>Prospección</h2>') && str_contains($h, 'Reforma laboral (RIT)') && str_contains($h, 'RIT de {{empresa}}'), 'Plantillas muestra los correos de cada flujo de prospección');
+ok(str_contains($h, 'Formularios y secuencias del sitio') && str_contains($h, 'Avisos de servicio') && str_contains($h, 'Secuencia 5/5 · Oferta'), 'y las del sitio y los avisos de servicio, por separado');
+ok(preg_match('/\sstyle=/', $h . $get($sa, ['vista' => 'sitio'])['html']) === 0, 'Plantillas y Formularios sin estilos en línea (CSP)');
+ok(!str_contains($get($sb, ['vista' => 'plantillas'])['html'], 'Formularios y secuencias del sitio'), 'quien solo tiene prospección no ve las plantillas del sitio');
+ok(!str_contains($get($sc, ['vista' => 'plantillas'])['html'], '<h2>Prospección</h2>'), 'quien solo ve consultas no ve las de prospección');
+$todas = true;
+foreach (array_keys(CatalogoCorreos::PLANTILLAS) as $k) {
+    $m = (new CatalogoCorreos($cfg))->muestra($k);
+    $todas = $todas && $m !== null && $m['asunto'] !== '' && $m['texto'] !== '' && $m['html'] !== '';
+}
+ok($todas, 'todas las plantillas del catálogo se arman con datos de ejemplo');
+$n0 = count($enviados);
+$r = $get($sa, ['vista' => 'plantilla', 'id' => 'confirmacion']);
+ok($r['codigo'] === 200 && str_contains($r['html'], 'Confirma tu suscripción — Tegia Legal') && str_contains($r['html'], 'Hola Laura'), 'una plantilla muestra su asunto y su texto');
+ok(count($enviados) === $n0, 'ver una plantilla no envía nada');
+$r = $get($sa, ['vista' => 'plantilla', 'id' => 'oferta', 'html' => '1']);
+ok($r['codigo'] === 200 && isset($r['csp']) && str_contains($r['csp'], "frame-ancestors 'none'") && str_contains($r['html'], 'style='), 'el diseño completo se abre aparte, con su propia política');
+ok($get($sb, ['vista' => 'plantilla', 'id' => 'acuse'])['codigo'] === 404 && $get($sa, ['vista' => 'plantilla', 'id' => 'nada'])['codigo'] === 404, 'plantilla sin permiso o inexistente: 404');
+$h = $get($sa, ['vista' => 'crm'])['html'];
+ok(str_contains($h, 'class="barra-sup"') && str_contains($h, 'Cambiar a modo oscuro') && str_contains($h, 'Esconder el menú'), 'arriba a la derecha está la luna y a la izquierda el botón del menú');
+ok(!str_contains($h, '<span>Modo oscuro</span>'), 'el modo oscuro ya no está en la barra lateral');
+$r = $post($sa, ['accion' => 'barra', 'barra' => 'ocultar', 'volver' => '?vista=plantillas']);
+ok($r['codigo'] === 303 && $r['redirigir'] === '?vista=plantillas', 'esconder el menú vuelve a la misma página');
+$h = $get($sa, ['vista' => 'plantillas'])['html'];
+ok(str_contains($h, '<body class="app barra-oculta">') && str_contains($h, 'Mostrar el menú'), 'el menú queda escondido mientras dure la sesión');
+$post($sa, ['accion' => 'barra', 'barra' => 'mostrar', 'volver' => '?vista=plantillas']);
+ok(str_contains($get($sa, ['vista' => 'plantillas'])['html'], '<body class="app">'), 'y se vuelve a mostrar');
+$db->exec("INSERT INTO bandeja (tipo, canal, titulo, cuerpo, agente, estado, creado_en) VALUES ('correo', 'correo', 'Correo de prueba', 'x', 'Prueba', 'pendiente', '2026-12-17 09:00:00'),
+    ('publicacion', 'instagram', 'Post de prueba', 'x', 'Prueba', 'pendiente', '2026-12-17 09:00:00')");
+$hc = $get($sa, ['vista' => 'aprobaciones', 'canal' => 'correos'])['html'];
+$hr = $get($sa, ['vista' => 'aprobaciones', 'canal' => 'redes'])['html'];
+ok(str_contains($hc, 'Correo de prueba') && !str_contains($hc, 'Post de prueba') && str_contains($hr, 'Post de prueba') && !str_contains($hr, 'Correo de prueba'), 'Aprobaciones filtra por Correos o Redes sociales');
+ok(str_contains($secc($hc), '<em class="contador"'), 'la sección Aprobaciones muestra cuántos hay por revisar');
 
 echo "Bitácora\n";
 $act = $get($sa, ['vista' => 'actividad'])['html'];

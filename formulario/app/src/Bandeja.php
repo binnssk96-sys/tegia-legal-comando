@@ -16,6 +16,9 @@ final class Bandeja
 {
     public const VISTAS = ['aprobaciones', 'aprobacion'];
     private const ZONA = 'America/Bogota';
+    /** canal del filtro => [nombre, canales] */
+    private const CANALES_FILTRO = ['todo' => ['Todo', []], 'correos' => ['Correos', ['correo']], 'redes' => ['Redes sociales', ['instagram', 'facebook', 'linkedin']]];
+
     private const FILTROS = ['pendiente' => ['Por revisar', ['pendiente']], 'cambios' => ['Con cambios pedidos', ['cambios']],
         'aprobados' => ['Aprobados', ['aprobado', 'publicado']], 'archivo' => ['Archivo', ['descartado', 'leido', 'reemplazado']]];
 
@@ -48,7 +51,8 @@ final class Bandeja
         }
         $ok = (string) ($get['ok'] ?? '');
         return $vista === 'aprobacion' ? $this->detalle(isset($get['id']) && ctype_digit((string) $get['id']) ? (int) $get['id'] : 0, $u, $ok)
-            : $this->lista((string) ($get['estado'] ?? 'pendiente'), $u, $ok, isset($get['flujo']) && ctype_digit((string) $get['flujo']) ? (int) $get['flujo'] : null);
+            : $this->lista((string) ($get['estado'] ?? 'pendiente'), $u, $ok, isset($get['flujo']) && ctype_digit((string) $get['flujo']) ? (int) $get['flujo'] : null,
+                (string) ($get['canal'] ?? 'todo'));
     }
 
     /**
@@ -77,9 +81,10 @@ final class Bandeja
         return '<p class="alerta">' . self::n($n, 'borrador de los agentes espera', 'borradores de los agentes esperan') . ' tu revisión. <a href="?vista=aprobaciones">Revisar</a></p>';
     }
 
-    private function lista(string $filtro, array $u, string $ok, ?int $flujo = null): array
+    private function lista(string $filtro, array $u, string $ok, ?int $flujo = null, string $canal = 'todo'): array
     {
         $filtro = isset(self::FILTROS[$filtro]) ? $filtro : 'pendiente';
+        $canal = isset(self::CANALES_FILTRO[$canal]) ? $canal : 'todo';
         $c = $this->b->conteos();
         $avisos = ['aprobado' => 'Aprobado.', 'descartado' => 'Descartado.', 'cambios' => 'Listo: el agente lo rehace en su próximo turno y te llega la versión nueva.',
             'solicitud' => 'Solicitud enviada. El agente la responde en su próximo turno y el borrador te llega aquí.', 'cancelada' => 'Solicitud cancelada.',
@@ -92,10 +97,14 @@ final class Bandeja
             . '<div><b>' . count($this->b->solicitudes('abierta')) . '</b><span>Pedidos a la IA en cola</span></div></div>';
         $cuerpo .= '<nav class="filtros" aria-label="Estado">';
         foreach (self::FILTROS as $k => [$nombre]) {
-            $cuerpo .= '<a href="?vista=aprobaciones&amp;estado=' . $k . '"' . ($k === $filtro ? ' aria-current="page"' : '') . '>' . $nombre . '</a>';
+            $cuerpo .= '<a href="?vista=aprobaciones&amp;estado=' . $k . ($canal !== 'todo' ? '&amp;canal=' . $canal : '') . '"' . ($k === $filtro ? ' aria-current="page"' : '') . '>' . $nombre . '</a>';
+        }
+        $cuerpo .= '</nav><nav class="filtros canales" aria-label="Canal">';
+        foreach (self::CANALES_FILTRO as $k => [$nombre]) {
+            $cuerpo .= '<a href="?vista=aprobaciones&amp;estado=' . $filtro . ($k !== 'todo' ? '&amp;canal=' . $k : '') . '"' . ($k === $canal ? ' aria-current="page"' : '') . '>' . $nombre . '</a>';
         }
         $cuerpo .= '</nav>';
-        $lista = $this->b->lista(self::FILTROS[$filtro][1]);
+        $lista = $this->b->lista(self::FILTROS[$filtro][1], 100, self::CANALES_FILTRO[$canal][1]);
         if (!$lista) {
             $cuerpo .= '<p class="vacio">' . ($filtro === 'pendiente' ? 'No hay nada por revisar. Cuando un agente prepare algo, aparece aquí.' : 'No hay nada en esta lista.') . '</p>';
         } else {

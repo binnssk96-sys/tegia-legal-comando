@@ -545,9 +545,9 @@
     "id": "T50",
     "area": "Centro de comandos",
     "tarea": "Crear la llave del agente en el panel (Aprobaciones → Agentes conectados) y guardarla en el formulario seguro",
-    "estado": "usuario",
+    "estado": "hecho",
     "responsable": "Tú",
-    "fecha": ""
+    "fecha": "2026-12-15"
   },
   {
     "sprint": "Sprint 3",
@@ -580,6 +580,28 @@
     "tarea": "Conectar Instagram/Facebook (Meta) y agente de mensajes",
     "estado": "pendiente",
     "responsable": "Claude",
+    "fecha": ""
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T54",
+    "area": "Mercadeo",
+    "tarea": "Nicho y oferta estrella (Ley 2466): definir precios por tramo y tiempo de entrega",
+    "estado": "usuario",
+    "responsable": "Tú",
+    "fecha": ""
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T55",
+    "area": "Mercadeo",
+    "tarea": "Calendario de contenido de enero (redes + 3 correos) cargado en Aprobaciones: revisar y aprobar",
+    "estado": "usuario",
+    "responsable": "Tú",
     "fecha": ""
   }
 ]

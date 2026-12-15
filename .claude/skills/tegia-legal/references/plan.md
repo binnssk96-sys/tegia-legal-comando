@@ -61,6 +61,9 @@ Estados: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 depende del usuario
 - ✅ Ajustes (15/12): guía práctica según Word nuevo, firmas nuevas (María Camila y Alexandra), pie de correo sin recuadro, LinkedIn de la empresa y de María Camila en el sitio.
 - ⏳ IA para redactar en el panel (CRM): espera la cuenta de la API de Claude del usuario.
 - ✅ WordPress retirado (15/12): archivos y base borrados, copia en respaldo-wordpress-20261130/.
+- ✅ Bandeja de Aprobaciones, API de agentes y 3 tareas programadas (revisor diario, contenido semanal, pedidos a la IA) — 15/12. Pendiente del usuario: crear la llave del agente en el panel y guardarla con el formulario seguro.
+- ✅ CRM: programar envíos semanales por flujo y seguimiento de interesados — 15/12.
+- ⏳ Conectar Meta (Instagram/Facebook) y agente de mensajes, cuando el usuario dé acceso.
 
 ## Agentes y "turnos" (tareas programadas)
 Las sesiones de Claude no están siempre encendidas; los "agentes" son tareas programadas que arrancan una sesión, hacen su trabajo y dejan resultados. Pocas tareas, bien definidas.

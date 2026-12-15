@@ -31,7 +31,7 @@ function bd(): PDO
         'CREATE TABLE intentos (id INTEGER PRIMARY KEY AUTOINCREMENT, ip_hmac TEXT NOT NULL, creado_en TEXT NOT NULL)',
         "CREATE TABLE envios (id INTEGER PRIMARY KEY AUTOINCREMENT, contacto_id INTEGER NOT NULL, paso TEXT NOT NULL, comercial INTEGER NOT NULL, programado_en TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'pendiente', intentos INTEGER NOT NULL DEFAULT 0, enviado_en TEXT, creado_en TEXT NOT NULL, UNIQUE (contacto_id, paso))",
         'CREATE TABLE eventos_correo (id INTEGER PRIMARY KEY AUTOINCREMENT, sg_event_id TEXT NOT NULL UNIQUE, sg_message_id TEXT, contacto_id INTEGER, evento TEXT NOT NULL, categoria TEXT, detalle TEXT, ocurrido_en TEXT NOT NULL, recibido_en TEXT NOT NULL)',
-        "CREATE TABLE usuarios_panel (id INTEGER PRIMARY KEY AUTOINCREMENT, correo TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, clave_hash TEXT NOT NULL, totp_cifrado TEXT NOT NULL, ultimo_paso_totp INTEGER, creado_en TEXT NOT NULL, ultimo_ingreso TEXT, rol TEXT NOT NULL DEFAULT 'equipo', permisos TEXT NOT NULL DEFAULT '', activo INTEGER NOT NULL DEFAULT 1, invitacion_sha256 TEXT, invitacion_expira TEXT)",
+        "CREATE TABLE usuarios_panel (id INTEGER PRIMARY KEY AUTOINCREMENT, correo TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, clave_hash TEXT NOT NULL, totp_cifrado TEXT NOT NULL, ultimo_paso_totp INTEGER, creado_en TEXT NOT NULL, ultimo_ingreso TEXT, rol TEXT NOT NULL DEFAULT 'equipo', permisos TEXT NOT NULL DEFAULT '', activo INTEGER NOT NULL DEFAULT 1, invitacion_sha256 TEXT, invitacion_expira TEXT, tema TEXT)",
         'CREATE TABLE registro_panel (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER, accion TEXT NOT NULL, objeto TEXT, ip_hmac TEXT NOT NULL, creado_en TEXT NOT NULL)',
     ] as $sql) { $db->exec($sql); }
     return $db;
@@ -382,6 +382,34 @@ $p3->atender(['vista' => 'mi_acceso'], [], $s, '2.2.2.2', 'GET');
 for ($i = 0; $i < 5; $i++) { $p3->atender([], ['csrf' => $s['csrf'], 'accion' => 'mi_acceso', 'actual' => 'mala ' . $i, 'codigo' => '123456'], $s, '2.2.2.2', 'POST'); }
 $r = $p3->atender([], ['csrf' => $s['csrf'], 'accion' => 'mi_acceso', 'actual' => 'mala', 'codigo' => '123456'], $s, '2.2.2.2', 'POST');
 ok(!isset($s['uid']) && str_contains($r['html'], 'Demasiados intentos'), 'tras 5 contraseñas equivocadas, cierra la sesión');
+
+
+// =====================================================================
+echo "Modo claro / oscuro (por usuario)\n";
+$reloj3['t'] = utc('2026-12-01 16:00:00');
+$s = []; $entrar3($s, 'clave de maria camila 2026', $otro);
+$r = $p3->atender(['vista' => 'suscriptores'], [], $s, '2.2.2.2', 'GET');
+ok(!str_contains($r['html'], 'data-tema="oscuro"') && str_contains($r['html'], 'name="tema" value="oscuro"') && str_contains($r['html'], 'Modo oscuro'), 'por defecto, modo claro con botón "Modo oscuro"');
+ok(str_contains($r['html'], 'name="volver" value="?vista=suscriptores"'), 'el botón recuerda en qué página estás');
+$r = $p3->atender([], ['csrf' => $s['csrf'], 'accion' => 'tema', 'tema' => 'oscuro', 'volver' => '?vista=suscriptores'], $s, '2.2.2.2', 'POST');
+ok($r['codigo'] === 303 && $r['redirigir'] === '?vista=suscriptores', 'al cambiar, vuelve a la misma página');
+ok($db3->query("SELECT tema FROM usuarios_panel WHERE correo = 'mariaramirez@tegialegal.com'")->fetchColumn() === 'oscuro', 'la preferencia queda guardada en la cuenta');
+$r = $p3->atender([], [], $s, '2.2.2.2', 'GET');
+ok(str_contains($r['html'], '<html lang="es" data-tema="oscuro">') && str_contains($r['html'], 'Modo claro') && str_contains($r['html'], 'logo-oscuro.svg'), 'en oscuro: página oscura, logo claro y botón "Modo claro"');
+$reloj3['t'] = utc('2026-12-01 16:01:00');
+$s2 = []; $entrar3($s2, 'clave de maria camila 2026', $otro);
+ok(str_contains($p3->atender([], [], $s2, '3.3.3.3', 'GET')['html'], 'data-tema="oscuro"'), 'se mantiene al volver a entrar, en cualquier dispositivo');
+$db3->prepare("INSERT INTO usuarios_panel (correo, nombre, clave_hash, totp_cifrado, creado_en) VALUES ('otra@tegialegal.com', 'Otra', 'x', 'x', '2026-12-01')")->execute();
+ok($db3->query("SELECT tema FROM usuarios_panel WHERE correo = 'otra@tegialegal.com'")->fetchColumn() === null, 'cada usuario tiene su propio modo (los demás siguen en claro)');
+$r = $p3->atender([], ['csrf' => $s['csrf'], 'accion' => 'tema', 'tema' => 'morado', 'volver' => 'https://otro-sitio.com/'], $s, '2.2.2.2', 'POST');
+ok($r['redirigir'] === './' && $db3->query("SELECT tema FROM usuarios_panel WHERE correo = 'mariaramirez@tegialegal.com'")->fetchColumn() === 'oscuro', 'un valor inventado no se guarda y no redirige a otro sitio');
+ok($p3->atender([], ['accion' => 'tema', 'tema' => 'claro'], $s, '2.2.2.2', 'POST')['codigo'] === 400, 'sin token CSRF no cambia');
+$p3->atender([], ['csrf' => $s['csrf'], 'accion' => 'tema', 'tema' => 'claro', 'volver' => '?vista=mi_acceso'], $s, '2.2.2.2', 'POST');
+$r = $p3->atender(['vista' => 'mi_acceso'], [], $s, '2.2.2.2', 'GET');
+ok(!str_contains($r['html'], 'data-tema="oscuro"'), 'y se puede volver al modo claro');
+ok(str_contains($r['html'], 'autocomplete="username" hidden') && str_contains($r['html'], 'autocomplete="new-password"'), 'Mi acceso permite que el navegador guarde la contraseña nueva');
+$s9 = []; $r = $p3->atender([], [], $s9, '2.2.2.2', 'GET');
+ok(str_contains($r['html'], 'autocomplete="username"') && str_contains($r['html'], 'autocomplete="current-password"'), 'el ingreso permite que el navegador recuerde el correo y la contraseña');
 
 echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
 exit($fallas ? 1 : 0);

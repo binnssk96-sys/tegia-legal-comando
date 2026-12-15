@@ -21,6 +21,8 @@ final class Panel
 
     /** @var callable():DateTimeImmutable */
     private $reloj;
+    /** Dirección de la vista actual, para volver a ella tras cambiar el tema. */
+    private string $volver = './';
     /** Vista que se está mostrando: decide el ítem activo del menú y el texto de ayuda (ⓘ). */
     private string $vista = '';
 
@@ -66,6 +68,8 @@ final class Panel
         'actividad' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'salir' => '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
         'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+        'luna' => '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+        'sol' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
         'llave' => '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 7l2 2"/><path d="M14 9l2 2"/>',
     ];
 
@@ -131,6 +135,14 @@ final class Panel
             if ($acc === 'salir') {
                 return $this->salir($s, $uid, $ipH, $ahora);
             }
+            if ($acc === 'tema') {
+                $tema = (string) ($post['tema'] ?? '');
+                if (in_array($tema, ['claro', 'oscuro'], true)) {
+                    $this->datos->guardarTema($uid, $tema);
+                }
+                $v = (string) ($post['volver'] ?? '');
+                return ['codigo' => 303, 'html' => '', 'redirigir' => preg_match('/^\?[A-Za-z0-9_=&%.+\-]{0,300}$/', $v) === 1 && !str_contains($v, 'accion=') ? $v : './', 'regenerar' => false];
+            }
             if ($acc === 'mi_acceso') {
                 return $this->guardarMiAcceso($post, $s, $usuario, $ipH, $ahora);
             }
@@ -147,6 +159,7 @@ final class Panel
             return isset($r['redirigir']) ? ['codigo' => 303, 'html' => '', 'redirigir' => $r['redirigir'], 'regenerar' => false]
                 : $this->pagina($r['codigo'], $r['titulo'], $r['cuerpo'], $usuario, $s);
         }
+        $this->volver = $get ? '?' . http_build_query(array_intersect_key($get, array_flip(['vista', 'id', 'ver', 'de', 'estado', 'q', 'p', 'hechos', 'seguimiento', 'lote', 'mes', 'inactivos']))) : './';
         $vista = (string) ($get['vista'] ?? ($centro ? 'inicio' : 'consultas'));
         $this->vista = isset($get['ver']) ? 'ver' : ($vista === 'prospeccion' ? 'crm' : $vista);
         if (isset($get['ver']) && ctype_digit((string) $get['ver'])) {
@@ -290,6 +303,7 @@ final class Panel
             . '<div class="qr" id="qr" data-uri="' . self::e(Totp::uri($sec, $correo)) . '" role="img" aria-label="Código QR para la app de verificación"></div>'
             . '<p class="clave-manual">Clave: <code>' . self::e(trim(chunk_split($sec, 4, ' '))) . '</code></p>'
             . '<form method="post">' . $this->csrf($s) . '<input type="hidden" name="accion" value="mi_acceso">'
+            . '<input type="email" name="usuario" value="' . self::e($correo) . '" autocomplete="username" hidden readonly>'
             . '<label for="actual">Contraseña actual</label><input id="actual" name="actual" type="password" autocomplete="current-password" required>'
             . '<label for="clave">Contraseña nueva (opcional, mínimo 12 caracteres)</label><input id="clave" name="clave" type="password" autocomplete="new-password" minlength="12">'
             . '<label for="clave2">Repite la contraseña nueva</label><input id="clave2" name="clave2" type="password" autocomplete="new-password" minlength="12">'
@@ -575,9 +589,10 @@ final class Panel
 
     private function pagina(int $codigo, string $titulo, string $cuerpo, ?array $usuario, array &$s): array
     {
-        $cabeza = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        $oscuro = ($usuario['tema'] ?? '') === 'oscuro';
+        $cabeza = '<!doctype html><html lang="es"' . ($oscuro ? ' data-tema="oscuro"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title><link rel="icon" href="caballo.svg" type="image/svg+xml">'
-            . '<link rel="stylesheet" href="panel.css?v=20261215a"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
+            . '<link rel="stylesheet" href="panel.css?v=20261215b"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
         $pie = '<footer class="pie">Información confidencial: secreto profesional y Ley 1581 de 2012. La sesión se cierra tras 30 minutos sin uso.</footer>';
         if ($usuario === null) {
             $html = $cabeza . '<body class="acceso"><main class="acceso-caja"><img src="logo.svg" alt="Tegia Legal" class="acceso-logo" width="220" height="34">'
@@ -621,9 +636,13 @@ final class Panel
         $ayudaHtml = $ayuda === null ? '' : '<details class="ayuda"><summary title="¿Qué es esta página?">' . self::icono('info') . '<span class="oculto">¿Qué es esta página?</span></summary>'
             . '<div class="ayuda-texto" role="note">' . self::e($ayuda) . '</div></details>';
         $html = $cabeza . '<body class="app"><a class="saltar" href="#contenido">Saltar al contenido</a>'
-            . '<aside class="barra-lateral"><a class="logo" href="./"><img src="logo.svg" alt="Tegia Legal" width="164" height="25"></a>' . $nav
+            . '<aside class="barra-lateral"><a class="logo" href="./"><img class="logo-claro" src="logo.svg" alt="Tegia Legal" width="164" height="25">'
+            . '<img class="logo-oscuro" src="logo-oscuro.svg" alt="Tegia Legal" width="164" height="25"></a>' . $nav
             . '<div class="usuario"><span class="quien">' . self::e((string) $usuario['nombre']) . '</span>'
-            . '<a class="mi-acceso" href="?vista=mi_acceso"' . ($this->vista === 'mi_acceso' ? ' aria-current="page"' : '') . '>' . self::icono('llave') . '<span>Mi acceso</span></a>'
+            . '<a class="mi-acceso" href="?vista=mi_acceso" aria-label="Mi acceso"' . ($this->vista === 'mi_acceso' ? ' aria-current="page"' : '') . '>' . self::icono('llave') . '<span>Mi acceso</span></a>'
+            . '<form method="post" class="tema">' . $this->csrf($s) . '<input type="hidden" name="accion" value="tema"><input type="hidden" name="tema" value="' . ($oscuro ? 'claro' : 'oscuro') . '">'
+            . '<input type="hidden" name="volver" value="' . self::e($this->volver) . '"><button type="submit" aria-label="' . ($oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro') . '">'
+            . self::icono($oscuro ? 'sol' : 'luna') . '<span>' . ($oscuro ? 'Modo claro' : 'Modo oscuro') . '</span></button></form>'
             . '<form method="post" class="salir">' . $this->csrf($s) . '<input type="hidden" name="accion" value="salir"><button type="submit">' . self::icono('salir') . '<span>Salir</span></button></form></div></aside>'
             . '<div class="principal"><main id="contenido"><div class="titulo"><h1>' . self::e($titulo) . '</h1>' . $ayudaHtml . '</div>' . $cuerpo . '</main>' . $pie . '</div></body></html>';
         return ['codigo' => $codigo, 'html' => $html, 'redirigir' => null, 'regenerar' => false];

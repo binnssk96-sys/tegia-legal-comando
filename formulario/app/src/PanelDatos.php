@@ -38,9 +38,15 @@ final class PanelDatos
 
     public function usuario(int $id): ?array
     {
-        $st = $this->db->prepare('SELECT id, correo, nombre, rol, permisos, activo FROM usuarios_panel WHERE id = ?');
+        $st = $this->db->prepare('SELECT id, correo, nombre, rol, permisos, activo, tema FROM usuarios_panel WHERE id = ?');
         $st->execute([$id]);
         return $st->fetch() ?: null;
+    }
+
+    /** Modo claro u oscuro que eligió cada usuario. */
+    public function guardarTema(int $id, string $tema): void
+    {
+        $this->db->prepare('UPDATE usuarios_panel SET tema = ? WHERE id = ?')->execute([$tema, $id]);
     }
 
     /** Primera cuenta (la cuenta madre): queda como administradora. */

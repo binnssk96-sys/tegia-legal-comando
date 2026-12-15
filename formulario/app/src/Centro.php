@@ -103,6 +103,7 @@ final class Centro
             . ($c['correo'] ? '<dt>Correo</dt><dd><a href="mailto:' . self::e($c['correo']) . '">' . self::e($c['correo']) . '</a></dd>' : '')
             . ($c['telefono'] ? '<dt>Teléfono</dt><dd>' . self::e($c['telefono']) . ' · <a href="https://wa.me/' . preg_replace('/\D/', '', (string) $c['telefono']) . '" rel="noopener" target="_blank">WhatsApp</a></dd>' : '')
             . ($c['ciudad'] ? '<dt>Ciudad</dt><dd>' . self::e($c['ciudad']) . '</dd>' : '')
+            . self::botonDrive($c['carpeta_drive'] ?? null)
             . '<dt>Responsable</dt><dd>' . self::e((string) ($c['responsable'] ?? '—')) . '</dd>'
             . ($c['contacto_id'] ? '<dt>Origen</dt><dd>Formulario del sitio web</dd>' : '') . '</dl>'
             . ($notas !== '' ? '<h3>Notas</h3><div class="relato">' . nl2br(self::e($notas)) . '</div>' : '') . '</div>'
@@ -132,6 +133,7 @@ final class Centro
             . '<p>' . self::estadoCaso((string) $k['estado']) . '</p><dl>'
             . '<dt>Cliente</dt><dd><a href="?vista=cliente&amp;id=' . (int) $k['cliente_id'] . '">' . self::e($k['cliente']) . '</a></dd>'
             . ($k['radicado'] ? '<dt>Radicado</dt><dd>' . self::e($k['radicado']) . '</dd>' : '')
+            . self::botonDrive($k['carpeta_drive'] ?? null)
             . '<dt>Responsable</dt><dd>' . self::e((string) ($k['responsable'] ?? '—')) . '</dd>'
             . ($miembros !== '' ? '<dt>Equipo</dt><dd>' . self::e($miembros) . '</dd>' : '')
             . '<dt>Abierto</dt><dd>' . self::fecha((string) $k['abierto_en']) . '</dd>'
@@ -322,8 +324,9 @@ final class Centro
         }
         $nombre = self::texto($post, 'nombre', 200);
         $correo = self::texto($post, 'correo', 254);
-        if ($nombre === '' || ($correo !== '' && !filter_var($correo, FILTER_VALIDATE_EMAIL))) {
-            return self::r('Datos no válidos', '<p>Revisa el nombre y el correo. Usa el botón Atrás del navegador para corregirlo.</p>', 400);
+        $drive = self::enlaceDrive($post);
+        if ($nombre === '' || ($correo !== '' && !filter_var($correo, FILTER_VALIDATE_EMAIL)) || $drive === false) {
+            return self::r('Datos no válidos', '<p>Revisa el nombre, el correo y el enlace de Drive (debe empezar por https://drive.google.com/). Usa el botón Atrás del navegador para corregirlo.</p>', 400);
         }
         $doc = self::texto($post, 'documento', 40);
         $notas = self::texto($post, 'notas', 4000);
@@ -338,6 +341,7 @@ final class Centro
             $this->d->actualizarCliente($id, $d, ($post['estado'] ?? '') === 'inactivo' ? 'inactivo' : 'activo', $this->f());
             ($this->registrar)('cambio_cliente', 'cliente:' . $id);
         }
+        $this->d->fijarCarpetaDrive('clientes', $id, $drive, $this->f());
         return ['redirigir' => '?vista=cliente&id=' . $id . '&ok=1'];
     }
 
@@ -350,8 +354,9 @@ final class Centro
         }
         $titulo = self::texto($post, 'titulo', 200);
         $abierto = self::fechaValida((string) ($post['abierto_en'] ?? '')) ?? $this->hoy;
-        if ($titulo === '') {
-            return self::r('Datos no válidos', '<p>El caso necesita un título. Usa el botón Atrás del navegador para corregirlo.</p>', 400);
+        $drive = self::enlaceDrive($post);
+        if ($titulo === '' || $drive === false) {
+            return self::r('Datos no válidos', '<p>El caso necesita un título y, si pones enlace de Drive, debe empezar por https://drive.google.com/. Usa el botón Atrás del navegador para corregirlo.</p>', 400);
         }
         $estado = isset(CentroDatos::ESTADOS_CASO[(string) ($post['estado'] ?? '')]) ? (string) $post['estado'] : 'abierto';
         $desc = self::texto($post, 'descripcion', 8000);
@@ -376,6 +381,7 @@ final class Centro
             $miembros[] = (int) $u['id'];
         }
         $this->d->ponerMiembros($id, $miembros);
+        $this->d->fijarCarpetaDrive('casos', $id, $drive, $this->f());
         return ['redirigir' => '?vista=caso&id=' . $id . '&ok=1'];
     }
 
@@ -657,6 +663,21 @@ final class Centro
     // Formularios y tablas
     // =====================================================================
 
+    /** Enlace de Google Drive válido o null; false si escribieron algo que no es de Drive. */
+    private static function enlaceDrive(array $post): string|false|null
+    {
+        $u = self::texto($post, 'carpeta_drive', 300);
+        if ($u === '') {
+            return null;
+        }
+        return preg_match('#^https://(drive|docs)\.google\.com/[A-Za-z0-9/_\-?=&.%]+$#', $u) === 1 ? $u : false;
+    }
+
+    private static function botonDrive(?string $url): string
+    {
+        return $url ? '<dt>Carpeta en Drive</dt><dd><a href="' . self::e($url) . '" target="_blank" rel="noopener noreferrer">Abrir en Google Drive ↗</a></dd>' : '';
+    }
+
     private function formCliente(?array $c, array $u, string $accion, string $boton, string $doc = '', string $notas = ''): string
     {
         $v = static fn(string $k): string => self::e((string) ($c[$k] ?? ''));
@@ -669,6 +690,7 @@ final class Centro
             . '<div class="fila"><div><label for="' . $p . 'c-correo">Correo</label><input id="' . $p . 'c-correo" name="correo" type="email" maxlength="254" value="' . $v('correo') . '"></div>'
             . '<div><label for="' . $p . 'c-tel">Teléfono</label><input id="' . $p . 'c-tel" name="telefono" maxlength="40" value="' . $v('telefono') . '"></div>'
             . '<div><label for="' . $p . 'c-ciudad">Ciudad</label><input id="' . $p . 'c-ciudad" name="ciudad" maxlength="80" value="' . $v('ciudad') . '"></div></div>'
+            . '<label for="' . $p . 'c-drive">Carpeta en Google Drive (enlace)</label><input id="' . $p . 'c-drive" name="carpeta_drive" type="url" maxlength="300" placeholder="https://drive.google.com/drive/folders/…" value="' . $v('carpeta_drive') . '">'
             . '<label for="' . $p . 'c-resp">Responsable</label>' . $this->selectEquipo('responsable_id', $p . 'c-resp', (int) ($c['responsable_id'] ?? $u['id']))
             . '<label for="' . $p . 'c-notas">Notas internas (cifradas)</label><textarea id="' . $p . 'c-notas" name="notas" rows="3" maxlength="4000">' . self::e($notas) . '</textarea>'
             . ($c ? '<label class="check"><input type="checkbox" name="estado" value="inactivo"' . ($c['estado'] === 'inactivo' ? ' checked' : '') . '> Cliente inactivo</label>' : '')
@@ -707,6 +729,7 @@ final class Centro
             . '<div><label for="' . $p . 'k-estado">Estado</label><select id="' . $p . 'k-estado" name="estado">' . $estados . '</select></div>'
             . '<div><label for="' . $p . 'k-abierto">Abierto el</label><input id="' . $p . 'k-abierto" name="abierto_en" type="date" value="' . self::e((string) ($k['abierto_en'] ?? $this->hoy)) . '"></div></div>'
             . '<label for="' . $p . 'k-rad">Radicado o número de proceso</label><input id="' . $p . 'k-rad" name="radicado" maxlength="60" value="' . self::e((string) ($k['radicado'] ?? '')) . '">'
+            . '<label for="' . $p . 'k-drive">Carpeta del caso en Google Drive (enlace)</label><input id="' . $p . 'k-drive" name="carpeta_drive" type="url" maxlength="300" placeholder="https://drive.google.com/drive/folders/…" value="' . self::e((string) ($k['carpeta_drive'] ?? '')) . '">'
             . '<label for="' . $p . 'k-resp">Responsable</label>' . $this->selectEquipo('responsable_id', $p . 'k-resp', (int) ($k['responsable_id'] ?? $u['id']))
             . '<fieldset><legend>Equipo del caso</legend>' . $checks . '</fieldset>'
             . '<label for="' . $p . 'k-desc">Descripción (cifrada)</label><textarea id="' . $p . 'k-desc" name="descripcion" rows="4" maxlength="8000">' . self::e($desc) . '</textarea>'

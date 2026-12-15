@@ -119,6 +119,17 @@ ok($get($sl, ['vista' => 'cliente', 'id' => (string) $cli])['codigo'] === 404 &&
 ok(!str_contains($get($sl, ['vista' => 'clientes'])['html'], 'Uno'), '…ni le aparecen en la lista');
 ok($post($sl, ['accion' => 'actuacion_crear', 'caso_id' => (string) $caso, 'fecha' => '2026-12-10', 'descripcion' => 'x'])['codigo'] === 403, '…ni puede escribir en ellos');
 
+echo "Carpeta de Google Drive\n";
+$dr = 'https://drive.google.com/drive/folders/1AbC-dEf_123';
+$r = $post($sa, ['accion' => 'cliente_guardar', 'id' => (string) $cli, 'tipo' => 'empresa', 'nombre' => 'Empresa <b>Uno</b> S.A.S.', 'documento' => '900123456-7', 'correo' => 'gerencia@uno.com', 'carpeta_drive' => $dr]);
+$h = $get($sa, ['vista' => 'cliente', 'id' => (string) $cli])['html'];
+ok(isset($r['redirigir']) && str_contains($h, 'href="' . $dr . '" target="_blank" rel="noopener noreferrer"') && str_contains($h, 'Abrir en Google Drive'), 'la ficha enlaza a la carpeta de Drive del cliente');
+ok(str_contains($h, 'name="carpeta_drive"'), 'el formulario del cliente tiene el campo de Drive');
+$r = $post($sa, ['accion' => 'cliente_guardar', 'id' => (string) $cli, 'tipo' => 'empresa', 'nombre' => 'Empresa <b>Uno</b> S.A.S.', 'carpeta_drive' => 'javascript:alert(1)']);
+ok($r['codigo'] === 400 && $db->query("SELECT carpeta_drive FROM clientes WHERE id = {$cli}")->fetchColumn() === $dr, 'un enlace que no es de Drive se rechaza');
+$post($sa, ['accion' => 'caso_guardar', 'id' => (string) $caso, 'titulo' => 'Despido sin justa causa', 'area' => 'Laboral', 'estado' => 'en_curso', 'abierto_en' => '2026-12-01', 'carpeta_drive' => $dr . '/caso']);
+ok(str_contains($get($sa, ['vista' => 'caso', 'id' => (string) $caso])['html'], 'href="' . $dr . '/caso"'), 'el caso también enlaza a su carpeta');
+
 echo "Pendientes y actuaciones\n";
 $r = $post($sa, ['accion' => 'pendiente_crear', 'caso_id' => (string) $caso, 'titulo' => 'Radicar contestación', 'vence_en' => '2026-12-09', 'prioridad' => 'alta', 'responsable_id' => (string) $laura['id'], 'visible_cliente' => '1']);
 $pen = (int) $db->query('SELECT id FROM pendientes')->fetchColumn();

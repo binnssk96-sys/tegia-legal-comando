@@ -137,6 +137,15 @@ final class CentroDatos
             ->execute([$d['tipo'], $d['nombre'], $d['documento_cifrado'], $d['correo'], $d['telefono'], $d['ciudad'], $d['responsable_id'], $d['notas_cifradas'], $estado, $ahora, $id]);
     }
 
+    /** Enlace a la carpeta de Google Drive (clientes o casos). Solo se guardan enlaces de drive.google.com. */
+    public function fijarCarpetaDrive(string $tabla, int $id, ?string $url, string $ahora): void
+    {
+        if (!in_array($tabla, ['clientes', 'casos'], true)) {
+            return;
+        }
+        $this->db->prepare("UPDATE {$tabla} SET carpeta_drive = ?, actualizado_en = ? WHERE id = ?")->execute([$url, $ahora, $id]);
+    }
+
     public function clientePorContacto(int $contactoId): ?int
     {
         $st = $this->db->prepare('SELECT id FROM clientes WHERE contacto_id = ? ORDER BY id LIMIT 1');

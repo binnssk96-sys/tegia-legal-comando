@@ -268,15 +268,16 @@ final class Correo
 
     private function pieTexto(string $motivo): string
     {
-        return "—\nTEGIA LEGAL · Business Services\nEnvigado, Antioquia, Colombia\n"
-            . "WhatsApp: {$this->cfg['telefono']} · Correo: {$this->cfg['remitente']} · www.tegialegal.com\n\n"
+        return "—\nTEGIA LEGAL · Business Services\nwww.tegialegal.com\n"
+            . "WhatsApp: {$this->cfg['telefono']} · Correo: {$this->cfg['remitente']}\n"
+            . "LinkedIn · Instagram · Facebook: @tegialegal\n\n"
             . "{$motivo}\nPolítica de tratamiento de datos: {$this->cfg['url_politica']}\n";
     }
 
     /**
      * Plantilla común: barra verde, logo, etiqueta y título opcionales, contenido y pie.
-     * Pie (rediseño 15/12/2026, sin recuadro de color): marca, tres datos de contacto en columnas
-     * que se apilan en el celular, redes, y debajo de la tarjeta la letra pequeña (motivo, política y baja).
+     * Pie (rediseño 15/12/2026, sin recuadro de color): marca con la web debajo y los íconos de redes a la derecha,
+     * WhatsApp y correo en columnas que se apilan en el celular, y debajo de la tarjeta la letra pequeña (motivo, política y baja).
      * Hecha con tablas y estilos en línea para que se vea igual en Gmail, Outlook y Apple Mail;
      * se lee completa aunque no carguen las imágenes.
      */
@@ -293,18 +294,24 @@ final class Correo
         $sep = '<span style="color:#c9d1cd">&nbsp;&nbsp;·&nbsp;&nbsp;</span>';
         $cabeza = ($etiqueta !== null ? '<p style="margin:0 0 6px;font-size:11px;letter-spacing:2px;font-weight:700;color:' . $verde . '">' . self::e($etiqueta) . '</p>' : '')
             . ($titulo !== null ? '<h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:700;color:#111312">' . self::e($titulo) . '</h1>' : '');
+        $red = static fn(string $href, string $nombre, string $archivo): string =>
+            '<a href="' . self::e($href) . '" style="display:inline-block;margin-left:8px;text-decoration:none">'
+            . '<img src="' . $img . '/' . $archivo . '" width="32" height="32" alt="' . $nombre . '" style="display:block;width:32px;height:32px;border:0;font-size:11px;color:' . $verde . '"></a>';
         $pie = '<tr><td style="padding:30px 32px 0"><div style="border-top:1px solid #dfe6e2;font-size:0;line-height:0">&nbsp;</div></td></tr>'
-            . '<tr><td style="padding:22px 32px 6px">'
+            . '<tr><td style="padding:22px 32px 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+            . '<td valign="top">'
             . '<p style="margin:0;font-size:12px;letter-spacing:3px;font-weight:700;color:#111312">TEGIA LEGAL</p>'
-            . '<p style="margin:3px 0 18px;font-size:12px;line-height:1.5;color:#6f7673">Business Services · Envigado, Antioquia, Colombia</p>'
+            . '<p style="margin:3px 0 0;font-size:12px;line-height:1.5;color:#6f7673">Business Services</p>'
+            . '<p style="margin:2px 0 0;font-size:13px;line-height:1.5">' . $enlace('https://www.tegialegal.com/', 'www.tegialegal.com') . '</p></td>'
+            . '<td valign="top" align="right" style="white-space:nowrap">'
+            . $red('https://www.linkedin.com/company/tegialegal/', 'LinkedIn', 'red-linkedin.png')
+            . $red('https://instagram.com/tegialegal', 'Instagram', 'red-instagram.png')
+            . $red('https://facebook.com/tegialegal', 'Facebook', 'red-facebook.png') . '</td>'
+            . '</tr></table></td></tr>'
+            . '<tr><td style="padding:16px 32px 14px">'
             . $dato('WHATSAPP', $enlace((string) ($this->cfg['whatsapp'] ?? 'https://wa.me/573046830354'), (string) $this->cfg['telefono']))
             . $dato('CORREO', $enlace('mailto:' . $this->cfg['remitente'], (string) $this->cfg['remitente']))
-            . $dato('SITIO WEB', $enlace('https://www.tegialegal.com/', 'www.tegialegal.com'))
-            . '</td></tr>'
-            . '<tr><td style="padding:0 32px 28px;font-size:12.5px;line-height:1.6">'
-            . $enlace('https://www.linkedin.com/company/tegialegal/', 'LinkedIn', ';font-weight:500') . $sep
-            . $enlace('https://instagram.com/tegialegal', 'Instagram', ';font-weight:500') . $sep
-            . $enlace('https://facebook.com/tegialegal', 'Facebook', ';font-weight:500') . '</td></tr>';
+            . '</td></tr>';
         // clicktracking="off": SendGrid no reescribe el enlace de baja (debe funcionar siempre y sin rastreo).
         $letraPequena = self::e($motivo) . '<br>'
             . '<a href="' . self::e($this->cfg['url_politica']) . '" style="color:#6f7673;text-decoration:underline">Política de tratamiento de datos</a>'

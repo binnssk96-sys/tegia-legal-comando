@@ -115,7 +115,7 @@ ok(isset($m['headers']['List-Unsubscribe'], $m['headers']['List-Unsubscribe-Post
 ok($m['tracking_settings']['open_tracking']['enable'] === true && $m['tracking_settings']['click_tracking']['enable'] === true, 'mide aperturas y clics (numeral 4 de la política)');
 ok(str_contains($m['content'][1]['value'], 'clicktracking="off" href="https://www.tegialegal.com/formulario/baja.php?c=' . $c . '&amp;f='), 'el enlace de baja no se rastrea ni se reescribe');
 ok(str_contains($m['content'][0]['value'], 'Darte de baja: https://www.tegialegal.com/formulario/baja.php?c=' . $c), 'el texto plano también trae la baja');
-ok(str_contains($m['content'][1]['value'], 'Envigado, Antioquia, Colombia'), 'pie con la ubicación de la firma');
+ok(!str_contains($m['content'][1]['value'], 'Envigado') && str_contains($m['content'][1]['value'], '/red-linkedin.png') && str_contains($m['content'][1]['value'], '/red-instagram.png') && str_contains($m['content'][1]['value'], '/red-facebook.png'), 'pie sin la ubicación y con los íconos de redes');
 $h = $m['content'][1]['value'];
 ok(str_contains($h, '>BIENVENIDA</p>') && preg_match('/<h1[^>]*>Hola \S+, ya haces parte de Tegia Legal<\/h1>/u', $h) === 1, 'diseño aprobado: etiqueta y título con el nombre');
 ok(!preg_match('/<p[^>]*>Hola [^<]*:<\/p>/u', $h) && str_contains($m['content'][0]['value'], 'Hola '), 'en HTML el título reemplaza el saludo; el texto plano lo conserva');

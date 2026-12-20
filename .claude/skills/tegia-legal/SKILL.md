@@ -258,7 +258,7 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
 - Buzón: Hostinger "Starter Business Email **Trial**", límite de 1000 salientes cada 24 h y máximo 100 destinatarios por mensaje. **La prueba vence el 05/01/2027 a las 23:42 UTC**, el mismo día del día 10 del warm-up si empieza el 21/12. Hay que pagarlo antes.
 - Base en MySQL (20/12): 76.244 empresas "nuevo" de la Cámara, en 3 lotes de L20261215: con-nombre (8.974), genericos (8.667) y personales (58.603). Se recomienda empezar por con-nombre.
 - Clave: el 20/12 se subió `clave-prospeccion.php` a `public_html/crm-<hex>/index.php` con vencimiento de 24 h. Se llama con /index.php porque `DirectoryIndex` solo abre index.html. La carpeta exacta está solo en el scratchpad (`secretos/clave-carpeta.txt`), nunca en el repo.
-- Muestras de los 6 correos enviadas a bsebastian243@gmail.com el 20/12, desde info@tegialegal.com con el prefijo "[Muestra n/6]".
+- Muestras de los 6 correos enviadas a bsebastian243@gmail.com el 20/12, desde info@tegialegal.com con el prefijo "[Muestra n/6]". **El usuario aprobó las muestras el 20/12.** Faltan pasos en el panel, que solo hace la administradora: guardar la clave, aprobar el flujo id 2 y programar y aprobar el "Calentamiento".
 
 ## Clientes desde Google Drive (en curso desde 15/12/2026)
 - Pedido: ordenar los archivos sueltos de "Mi unidad" (eso es lo que el usuario llama "descargas") y crear un perfil por cliente en el panel. Formato elegido: ficha + casos + enlace a la carpeta de Drive. Los documentos se quedan en Drive y en tegialegal.com solo se guarda el enlace. Los datos de clientes van solo a la base del panel, nunca al repositorio, a artefactos ni a registros.

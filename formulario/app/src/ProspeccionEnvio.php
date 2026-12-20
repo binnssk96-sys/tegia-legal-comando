@@ -15,14 +15,20 @@ use DateTimeZone;
  *  3. La tanda aprobada en el panel por la administradora.
  *  4. Horario de la Ley 2300 (L–V 7–19, sáb 8–15, sin domingos ni festivos) y un comercial por semana a cada correo,
  *     contando también la secuencia del sitio.
- *  5. Cupo diario del calentamiento y pausa si los rebotes suben.
- * Además: pocos correos por pasada del cron (cada 10 min) para que no salgan en ráfaga.
+ *  5. Ventana del plan de warm-up: lunes a viernes de 8:00 a 10:00 a. m. (sin sábados, domingos ni festivos).
+ *  6. Cupo diario del calentamiento (por día hábil) y freno si los rebotes suben.
+ * Además: el cupo del día se reparte entre las pasadas del cron (cada 10 min) que quedan en la ventana, sin ráfagas grandes.
  */
 final class ProspeccionEnvio
 {
-    /** Calentamiento del buzón nuevo (adaptado del plan RIT): correos por día según la semana desde el primer envío. */
-    public const CUPOS = [10, 20, 30, 40, 50];
+    /** Calentamiento del buzón nuevo (Warm-Up Plan RIT revisado el 20/12/2026): correos por día hábil desde el primer día de envío. */
+    public const CUPOS = [20, 30, 50, 70, 92, 150, 250, 350, 450, 550];
+    /** Ventana de envío del plan (hora de Colombia, lunes a viernes). */
+    public const VENTANA = ['08:00', '10:00'];
+    /** Mínimo y máximo de correos por pasada del cron. */
     public const POR_PASADA = 3;
+    public const MAX_POR_PASADA = 60;
+    private const MINUTOS_PASADA = 10;
     private const MAX_INTENTOS = 3;
     private const ZONA = 'America/Bogota';
 
@@ -46,9 +52,67 @@ final class ProspeccionEnvio
         return ($this->cfg['prospeccion_activa'] ?? false) === true && $this->transporte !== null;
     }
 
+    /** ¿Ese día (hora local) hay envío de prospección? Lunes a viernes que no sean festivos. */
+    public static function diaDeEnvio(DateTimeImmutable $dia): bool
+    {
+        $l = $dia->setTimezone(new DateTimeZone(self::ZONA));
+        return (int) $l->format('N') <= 5 && !in_array($l->format('Y-m-d'), Calendario::festivos((int) $l->format('Y')), true);
+    }
+
+    /** @return array{0:DateTimeImmutable,1:DateTimeImmutable} apertura y cierre (hora local) de la ventana de ese día */
+    public static function ventanaDe(DateTimeImmutable $dia): array
+    {
+        $l = $dia->setTimezone(new DateTimeZone(self::ZONA));
+        [$h1, $m1] = array_map('intval', explode(':', self::VENTANA[0]));
+        [$h2, $m2] = array_map('intval', explode(':', self::VENTANA[1]));
+        return [$l->setTime($h1, $m1), $l->setTime($h2, $m2)];
+    }
+
+    /** Primer momento (UTC) desde $desde que cae dentro de la ventana de envío. */
+    public static function siguienteVentana(DateTimeImmutable $desde): DateTimeImmutable
+    {
+        $t = $desde->setTimezone(new DateTimeZone(self::ZONA));
+        for ($i = 0; $i < 60; $i++) {
+            if (self::diaDeEnvio($t)) {
+                [$abre, $cierra] = self::ventanaDe($t);
+                if ($t < $abre) {
+                    $t = $abre;
+                }
+                if ($t < $cierra) {
+                    return $t->setTimezone(new DateTimeZone('UTC'));
+                }
+            }
+            $t = $t->modify('+1 day')->setTime(0, 0);
+        }
+        return $t->setTimezone(new DateTimeZone('UTC'));
+    }
+
+    public static function enVentana(DateTimeImmutable $ahora): bool
+    {
+        return self::siguienteVentana($ahora)->getTimestamp() === $ahora->getTimestamp();
+    }
+
+    /** Número de día hábil del calentamiento (1 = primer día de envío) para la fecha dada. */
+    public static function diaCalentamiento(?string $inicioUtc, DateTimeImmutable $fecha): int
+    {
+        $z = new DateTimeZone(self::ZONA);
+        $hasta = $fecha->setTimezone($z)->setTime(0, 0);
+        if ($inicioUtc === null) {
+            return 1;
+        }
+        $t = (new DateTimeImmutable($inicioUtc, new DateTimeZone('UTC')))->setTimezone($z)->setTime(0, 0);
+        $n = 0;
+        for ($i = 0; $t <= $hasta && $i < 800; $i++, $t = $t->modify('+1 day')) {
+            if (self::diaDeEnvio($t)) {
+                $n++;
+            }
+        }
+        return max(1, $n + (self::diaDeEnvio($hasta) ? 0 : 1));
+    }
+
     /**
      * Cupo del día según el calentamiento.
-     * @return array{cupo:int,semana:int,enviados_hoy:int,rebote:float,alerta:string}
+     * @return array{cupo:int,dia:int,enviados_hoy:int,rebote:float,alerta:string}
      */
     public static function cupo(ProspeccionDatos $d, DateTimeImmutable $ahora): array
     {
@@ -57,13 +121,8 @@ final class ProspeccionEnvio
         $l = $ahora->setTimezone($z);
         $ini = $l->setTime(0, 0);
         $hoy = $d->enviados($ini->setTimezone($utc)->format('Y-m-d H:i:s'), $ini->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s'));
-        $primero = $d->primerEnvio();
-        $semana = 1;
-        if ($primero !== null) {
-            $dias = (int) (new DateTimeImmutable($primero, $utc))->setTimezone($z)->setTime(0, 0)->diff($ini)->days;
-            $semana = intdiv($dias, 7) + 1;
-        }
-        $cupo = self::CUPOS[min($semana, count(self::CUPOS)) - 1];
+        $dia = self::diaCalentamiento($d->inicioCalentamiento(), $l);
+        $cupo = self::CUPOS[min($dia, count(self::CUPOS)) - 1];
         $hace7 = $ahora->setTimezone($utc)->modify('-7 days')->format('Y-m-d H:i:s');
         $enviados7 = $d->enviados($hace7, $ahora->setTimezone($utc)->modify('+1 second')->format('Y-m-d H:i:s'));
         $rebotes7 = $d->rebotes($hace7);
@@ -73,10 +132,24 @@ final class ProspeccionEnvio
             $cupo = 0;
             $alerta = 'Envíos en pausa: más del 5 % de los correos de los últimos 7 días rebotaron. Revisa la base antes de seguir.';
         } elseif ($enviados7 >= 20 && $tasa > 0.03) {
-            $cupo = max(self::CUPOS[0], $cupo - 10);
-            $alerta = 'Los rebotes pasaron del 3 %: el cupo no sube esta semana.';
+            // Plan: si el rebote pasa del 3 %, se repite el volumen del día de envío anterior en lugar de subir.
+            $antes = $ini->modify('-1 day');
+            for ($i = 0; $i < 10 && !self::diaDeEnvio($antes); $i++) {
+                $antes = $antes->modify('-1 day');
+            }
+            $previo = $d->enviados($antes->setTimezone($utc)->format('Y-m-d H:i:s'), $antes->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s'));
+            $cupo = max(self::CUPOS[0], min($cupo, $previo));
+            $alerta = 'Los rebotes pasaron del 3 %: hoy se repite el volumen del día anterior en lugar de subir.';
         }
-        return ['cupo' => $cupo, 'semana' => $semana, 'enviados_hoy' => $hoy, 'rebote' => $tasa, 'alerta' => $alerta];
+        return ['cupo' => $cupo, 'dia' => $dia, 'enviados_hoy' => $hoy, 'rebote' => $tasa, 'alerta' => $alerta];
+    }
+
+    /** Cuántos correos puede mandar esta pasada del cron: el resto del cupo repartido en las pasadas que quedan en la ventana. */
+    public static function porPasada(int $restante, DateTimeImmutable $ahora): int
+    {
+        [, $cierra] = self::ventanaDe($ahora);
+        $pasadas = max(1, (int) ceil(($cierra->getTimestamp() - $ahora->getTimestamp()) / (60 * self::MINUTOS_PASADA)));
+        return min(self::MAX_POR_PASADA, max(self::POR_PASADA, (int) ceil($restante / $pasadas)));
     }
 
     /**
@@ -90,8 +163,10 @@ final class ProspeccionEnvio
             return $r;
         }
         $ahora = ($this->reloj)();
-        foreach ($this->d->porEnviar(self::f($ahora), 20) as $c) {
-            if ($r['enviados'] >= self::POR_PASADA) {
+        $k = self::cupo($this->d, $ahora);
+        $limite = self::porPasada(max(0, $k['cupo'] - $k['enviados_hoy']), $ahora);
+        foreach ($this->d->porEnviar(self::f($ahora), $limite + 20) as $c) {
+            if ($r['enviados'] >= $limite) {
                 break;
             }
             $v = $this->verificar($c, $ahora);
@@ -125,11 +200,11 @@ final class ProspeccionEnvio
     }
 
     /**
-     * Reglas que valen igual para el envío automático y para el manual.
+     * Reglas que valen igual para el envío automático y para el manual (el manual no exige la ventana de 8 a 10).
      * @param array<string,mixed> $c comunicación con estado_prospecto, contacto_id y cliente_id
      * @return array{accion:string,cuando:string,motivo:string} accion: enviar | esperar | cancelar
      */
-    public function verificar(array $c, DateTimeImmutable $ahora): array
+    public function verificar(array $c, DateTimeImmutable $ahora, bool $manual = false): array
     {
         $estado = (string) ($c['estado_prospecto'] ?? '');
         if (in_array($estado, ProspeccionDatos::CERRADOS, true) || in_array($estado, ProspeccionDatos::EN_CONVERSACION, true)
@@ -137,19 +212,22 @@ final class ProspeccionEnvio
             return ['accion' => 'cancelar', 'cuando' => '', 'motivo' => 'El prospecto ya no está para correos de prospección (respondió, se suscribió, es cliente o pidió no más correos).'];
         }
         if (!Calendario::permitido($ahora)) {
-            return ['accion' => 'esperar', 'cuando' => self::f(Calendario::siguientePermitido($ahora)), 'motivo' => 'Fuera del horario permitido por la Ley 2300 (L–V 7 a. m.–7 p. m., sábados 8 a. m.–3 p. m., sin domingos ni festivos).'];
+            return ['accion' => 'esperar', 'cuando' => self::f(self::siguienteVentana($ahora)), 'motivo' => 'Fuera del horario permitido por la Ley 2300 (L–V 7 a. m.–7 p. m., sábados 8 a. m.–3 p. m., sin domingos ni festivos).'];
+        }
+        if (!$manual && !self::enVentana($ahora)) {
+            return ['accion' => 'esperar', 'cuando' => self::f(self::siguienteVentana($ahora)), 'motivo' => 'La prospección sale de lunes a viernes entre las 8:00 y las 10:00 a. m. (plan de warm-up).'];
         }
         $ultimo = $this->d->ultimoComercial((string) $c['correo']);
         if ($ultimo !== null) {
             $libre = (new DateTimeImmutable($ultimo, new DateTimeZone('UTC')))->modify('+7 days');
             if ($libre > $ahora) {
-                return ['accion' => 'esperar', 'cuando' => self::f(Calendario::siguientePermitido($libre)), 'motivo' => 'A ese correo ya le llegó un correo comercial en los últimos 7 días.'];
+                return ['accion' => 'esperar', 'cuando' => self::f(self::siguienteVentana($libre)), 'motivo' => 'A ese correo ya le llegó un correo comercial en los últimos 7 días.'];
             }
         }
         $k = self::cupo($this->d, $ahora);
         if ($k['enviados_hoy'] >= $k['cupo']) {
-            $manana = $ahora->setTimezone(new DateTimeZone(self::ZONA))->modify('+1 day')->setTime(9, 0);
-            return ['accion' => 'esperar', 'cuando' => self::f(Calendario::siguientePermitido($manana)),
+            $manana = $ahora->setTimezone(new DateTimeZone(self::ZONA))->modify('+1 day')->setTime(0, 0);
+            return ['accion' => 'esperar', 'cuando' => self::f(self::siguienteVentana($manana)),
                 'motivo' => $k['alerta'] !== '' ? $k['alerta'] : 'Ya se completó el cupo de hoy del calentamiento (' . $k['cupo'] . ').'];
         }
         return ['accion' => 'enviar', 'cuando' => '', 'motivo' => ''];
@@ -159,6 +237,35 @@ final class ProspeccionEnvio
     public function texto(array $c): string
     {
         return $c['texto_cifrado'] ? $this->cif->descifrar((string) $c['texto_cifrado']) : '';
+    }
+
+    /**
+     * Separa el texto en párrafos. Dos marcas especiales, cada una sola en su párrafo:
+     *  [[Vista previa: texto]] → el texto que muestra la bandeja junto al asunto (oculto dentro del correo);
+     *  [[Texto del botón|https://wa.me/...]] → botón (solo enlaces a wa.me o a www.tegialegal.com; en texto simple va "Texto: enlace").
+     * @return array{0:string,1:list<array{texto:string,url:string}>}
+     */
+    public static function bloques(string $texto): array
+    {
+        $previa = '';
+        $bloques = [];
+        foreach (preg_split('/\n{2,}/', trim($texto)) ?: [] as $p) {
+            $p = trim($p);
+            if (preg_match('/^\[\[Vista previa:\s*(.+?)\]\]$/su', $p, $m)) {
+                $previa = trim($m[1]);
+            } elseif (preg_match('#^\[\[([^|\]]{1,80})\|(https://(?:wa\.me|www\.tegialegal\.com)/[^\s\]"<>]*)\]\]$#u', $p, $m)) {
+                $bloques[] = ['texto' => trim($m[1]), 'url' => $m[2]];
+            } elseif ($p !== '') {
+                $bloques[] = ['texto' => $p, 'url' => ''];
+            }
+        }
+        return [$previa, $bloques];
+    }
+
+    /** El texto como llega en texto simple: sin la vista previa y con cada botón como "Texto: enlace". */
+    public static function textoPlano(string $texto): string
+    {
+        return implode("\n\n", array_map(static fn(array $b): string => $b['url'] !== '' ? $b['texto'] . ': ' . $b['url'] : $b['texto'], self::bloques($texto)[1]));
     }
 
     /** Reemplaza {{empresa}}, {{contacto}} y {{ciudad}}. */
@@ -182,7 +289,8 @@ final class ProspeccionEnvio
     public static function lineaOrigen(array $cfg, string $origen): string
     {
         $politica = (string) ($cfg['url_politica'] ?? 'https://www.tegialegal.com/politica-de-tratamiento-de-datos');
-        return ($origen === 'camara' ? 'Tomamos este correo de contacto del registro mercantil público de la Cámara de Comercio. ' : '')
+        return 'Si prefieres no recibir más correos, responde «No más correos». '
+            . ($origen === 'camara' ? 'Tomamos este correo de contacto del registro mercantil público de la Cámara de Comercio. ' : '')
             . 'Tratamos sus datos conforme a nuestra Política de tratamiento de datos (' . preg_replace('#^https?://#', '', $politica) . ').';
     }
 
@@ -194,10 +302,21 @@ final class ProspeccionEnvio
     {
         $remitente = (string) ($cfg['prospeccion_remitente'] ?? 'info@tegia-legal.com');
         $responder = (string) ($cfg['prospeccion_responder_a'] ?? 'info@tegialegal.com');
-        $parrafos = '';
-        foreach (preg_split('/\n{2,}/', trim($texto)) ?: [] as $p) {
-            $parrafos .= '<p style="margin:0 0 14px">' . nl2br(self::e($p)) . '</p>';
+        [$previa, $bloques] = self::bloques($texto);
+        $parrafos = $previa !== '' ? '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' . self::e($previa) . '</div>' : '';
+        $plano = [];
+        foreach ($bloques as $b) {
+            if ($b['url'] !== '') {
+                $parrafos .= '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 18px"><tr><td style="background:#2a5c44;border-radius:6px">'
+                    . '<a href="' . self::e($b['url']) . '" style="display:inline-block;padding:11px 20px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none">'
+                    . self::e($b['texto']) . '</a></td></tr></table>';
+                $plano[] = $b['texto'] . ': ' . $b['url'];
+            } else {
+                $parrafos .= '<p style="margin:0 0 14px">' . nl2br(self::e($b['texto'])) . '</p>';
+                $plano[] = $b['texto'];
+            }
         }
+        $texto = implode("\n\n", $plano);
         $tel = (string) ($cfg['telefono'] ?? '+57 304 683 0354');
         $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#222">' . $parrafos
             . '<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:6px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#3d4543"><tr>'
@@ -219,7 +338,7 @@ final class ProspeccionEnvio
     /** Enlace mailto para el envío manual (el equipo elige info@tegia-legal.com como remitente en su correo). */
     public static function mailto(array $cfg, string $para, string $asunto, string $texto, string $origen): string
     {
-        return 'mailto:' . rawurlencode($para) . '?subject=' . rawurlencode($asunto) . '&body=' . rawurlencode(trim($texto) . self::pieTexto($cfg, $origen));
+        return 'mailto:' . rawurlencode($para) . '?subject=' . rawurlencode($asunto) . '&body=' . rawurlencode(self::textoPlano($texto) . self::pieTexto($cfg, $origen));
     }
 
     private static function dominio(array $cfg): string

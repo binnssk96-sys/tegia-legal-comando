@@ -632,10 +632,10 @@
     "fechas_sprint": "14 – 25 dic 2026",
     "id": "T58",
     "area": "CRM",
-    "tarea": "Warm-up de info@tegia-legal.com con el Warm-Up Plan: esperar los cambios del usuario y montarlo como flujo",
-    "estado": "usuario",
-    "responsable": "Tú",
-    "fecha": ""
+    "tarea": "Warm-up RIT: motor ajustado (20→550 por día hábil, 8–10 a. m., botón WhatsApp) y flujo creado con los correos #1–#3. Faltan #4 y #5 (precios)",
+    "estado": "hecho",
+    "responsable": "Claude",
+    "fecha": "2026-12-20"
   },
   {
     "sprint": "Sprint 3",
@@ -658,5 +658,38 @@
     "estado": "usuario",
     "responsable": "Tú",
     "fecha": "2026-12-15"
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T61",
+    "area": "CRM",
+    "tarea": "Revisar las 6 muestras del warm-up, aprobar el flujo \"RIT · Ley 2466 (warm-up)\", guardar la clave de info@tegia-legal.com y programar el calentamiento desde el lunes 21/12",
+    "estado": "usuario",
+    "responsable": "Tú",
+    "fecha": "2026-12-20"
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T62",
+    "area": "CRM",
+    "tarea": "Pagar el buzón de tegia-legal.com (la prueba vence el 05/01/2027)",
+    "estado": "usuario",
+    "responsable": "Tú",
+    "fecha": "2026-12-20"
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T63",
+    "area": "CRM",
+    "tarea": "Correos #4 y #5 del warm-up: definir [VALOR], [DESCUENTO] y fecha límite de la oferta para agregarlos al flujo",
+    "estado": "usuario",
+    "responsable": "Tú",
+    "fecha": "2026-12-20"
   }
 ]

@@ -156,15 +156,16 @@ final class Prospeccion
         $primero = $this->d->primerEnvio();
         return '<div class="ficha"><div><h2>Calentamiento del buzón info@tegia-legal.com</h2>'
             . '<p class="sub">Un buzón nuevo debe empezar con poco volumen para no caer en spam. Los correos salen 1 a 1 y nunca más de uno comercial por semana a cada dirección.</p><dl>'
-            . '<dt>Semana</dt><dd>' . ($primero === null ? 'Aún no empieza (empieza con el primer correo enviado)' : (int) $k['semana']) . '</dd>'
+            . '<dt>Día del calentamiento</dt><dd>' . ($primero === null ? 'Aún no empieza (empieza el primer día de envío)' : (int) $k['dia'] . ' de ' . count(ProspeccionEnvio::CUPOS) . (count(ProspeccionEnvio::CUPOS) < (int) $k['dia'] ? ' (completo)' : '')) . '</dd>'
             . '<dt>Cupo de hoy</dt><dd>' . (int) $k['enviados_hoy'] . ' de ' . (int) $k['cupo'] . ' enviados</dd>'
+            . '<dt>Horario</dt><dd>Lunes a viernes de ' . ProspeccionEnvio::VENTANA[0] . ' a ' . ProspeccionEnvio::VENTANA[1] . ' a. m. (sin festivos)</dd>'
             . '<dt>Rebotes (7 días)</dt><dd>' . number_format($k['rebote'] * 100, 1, ',', '.') . ' %</dd>'
             . '<dt>Envío</dt><dd>' . ($auto ? 'Automático desde el servidor (solo lo aprobado)' : 'Manual: nada sale solo. Cada correo aprobado se envía desde info@tegia-legal.com y se marca como enviado.') . '</dd></dl>'
             . ($k['alerta'] !== '' ? '<p class="alerta">' . self::e($k['alerta']) . '</p>' : '') . '</div>'
             . '<div><h3 class="sin-margen">Plan</h3><table><tbody>'
-            . implode('', array_map(static fn(int $i, int $n): string => '<tr><td>Semana ' . ($i + 1) . ($i === count(ProspeccionEnvio::CUPOS) - 1 ? ' en adelante' : '') . '</td><td class="num">' . $n . ' al día</td></tr>',
+            . implode('', array_map(static fn(int $i, int $n): string => '<tr><td>Día ' . ($i + 1) . ($i === count(ProspeccionEnvio::CUPOS) - 1 ? ' en adelante' : '') . '</td><td class="num">' . $n . ' al día</td></tr>',
                 array_keys(ProspeccionEnvio::CUPOS), ProspeccionEnvio::CUPOS))
-            . '</tbody></table><p class="sub">Solo sube si los rebotes siguen bajo el 3 %. Por encima del 5 % se pausa.</p></div></div>';
+            . '</tbody></table><p class="sub">Días hábiles (lunes a viernes). Si los rebotes pasan del 3 %, se repite el volumen del día anterior; por encima del 5 % se pausa.</p></div></div>';
     }
 
     private function prospectos(array $get, array $u): array
@@ -317,7 +318,7 @@ final class Prospeccion
             . '<dt>Responder a</dt><dd>' . self::e((string) ($this->cfg['prospeccion_responder_a'] ?? 'info@tegialegal.com')) . '</dd>'
             . ($muestra['flujo'] ? '<dt>Flujo</dt><dd><a href="?vista=flujo&amp;id=' . (int) $muestra['flujo_id'] . '">' . self::e((string) $muestra['flujo']) . '</a></dd>' : '')
             . '<dt>Asunto</dt><dd>' . self::e((string) $muestra['asunto']) . '</dd></dl>'
-            . '<div class="relato correo">' . nl2br(self::e(trim($texto) . ProspeccionEnvio::pieTexto($this->cfg, (string) ($muestra['origen'] ?? 'camara')))) . '</div></div><div class="columna">';
+            . '<div class="relato correo">' . nl2br(self::e(ProspeccionEnvio::textoPlano($texto) . ProspeccionEnvio::pieTexto($this->cfg, (string) ($muestra['origen'] ?? 'camara')))) . '</div></div><div class="columna">';
         if ($por > 0) {
             $cuerpo .= Permisos::esAdmin($u)
                 ? '<form method="post" class="tarjeta-form lateral">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="tanda_aprobar"><input type="hidden" name="tanda" value="' . self::e($t) . '">'
@@ -453,7 +454,7 @@ final class Prospeccion
                 . '<span class="sub">Paso ' . ($n + 1) . ' · ' . ($correo ? 'Correo' : 'Tarea del equipo') . ($n > 0 ? ' · ' . self::n((int) $p['espera_dias'], 'día', 'días') . ' después del anterior' : ' · al empezar')
                 . ($correo ? ' · ' . self::n((int) $p['enviados'], 'enviado', 'enviados') : '') . '</span>'
                 . '<b>' . self::e($correo ? ProspeccionEnvio::renderizar((string) $p['asunto'], $ejemplo) : (string) $p['tarea']) . '</b>'
-                . ($correo ? '<details class="mini"><summary>Ver el correo</summary><div class="relato correo">' . nl2br(self::e(ProspeccionEnvio::renderizar((string) $p['cuerpo'], $ejemplo)
+                . ($correo ? '<details class="mini"><summary>Ver el correo</summary><div class="relato correo">' . nl2br(self::e(ProspeccionEnvio::textoPlano(ProspeccionEnvio::renderizar((string) $p['cuerpo'], $ejemplo))
                     . ProspeccionEnvio::pieTexto($this->cfg, 'camara'))) . '</div></details>' : '')
                 . '<details class="mini"><summary>Editar</summary>' . $this->formPaso($id, $p, $n === 0)
                 . '<form method="post" class="anular">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="paso_borrar"><input type="hidden" name="flujo" value="' . $id . '"><input type="hidden" name="id" value="' . $pid . '">'
@@ -554,6 +555,8 @@ final class Prospeccion
             . '<label for="' . $x . '-asunto">Asunto (si es correo)</label><input id="' . $x . '-asunto" name="asunto" maxlength="200" value="' . self::e((string) ($p['asunto'] ?? '')) . '">'
             . '<label for="' . $x . '-cuerpo">Texto del correo</label><textarea id="' . $x . '-cuerpo" name="cuerpo" rows="10" maxlength="5000">' . self::e((string) ($p['cuerpo'] ?? '')) . '</textarea>'
             . '<label for="' . $x . '-tarea">Qué debe hacer el equipo (si es tarea)</label><input id="' . $x . '-tarea" name="tarea" maxlength="200" value="' . self::e((string) ($p['tarea'] ?? '')) . '" placeholder="Ej.: Revisar si respondió y cerrar">'
+            . '<p class="sub">En el texto puedes usar {{contacto}}, {{empresa}} y {{ciudad}}. Un párrafo <code>[[Texto del botón|https://wa.me/57...]]</code> se vuelve un botón; '
+            . '<code>[[Vista previa: …]]</code> es la línea que se ve junto al asunto en la bandeja. La firma y el pie se agregan solos.</p>'
             . '<p class="sub">Una tarea pone a la empresa en "Para atender hoy". Solo correo: no se programan llamadas ni WhatsApp a quien no ha escrito (política de datos). Al guardar, el flujo vuelve a borrador.</p>'
             . '<button type="submit">' . ($p ? 'Guardar paso' : 'Agregar paso') . '</button></form>';
     }
@@ -561,7 +564,7 @@ final class Prospeccion
     private function formInscribir(array $f, ?array $prospecto = null): string
     {
         $k = ProspeccionEnvio::cupo($this->d, $this->ahora);
-        $manana = Calendario::siguientePermitido($this->ahora->setTimezone(new DateTimeZone(self::ZONA))->modify('+1 day')->setTime(9, 0));
+        $manana = ProspeccionEnvio::siguienteVentana($this->ahora->setTimezone(new DateTimeZone(self::ZONA))->modify('+1 day')->setTime(0, 0));
         $fecha = '<label for="in-fecha' . (int) $f['id'] . '">Día del primer correo</label><input id="in-fecha' . (int) $f['id'] . '" name="fecha" type="date" min="' . $this->hoy . '" value="' . self::localYmd($manana->format('Y-m-d H:i:s')) . '" required>';
         if ($prospecto !== null) {
             return $fecha . '<input type="hidden" name="prospecto" value="' . (int) $prospecto['id'] . '"><input type="hidden" name="cantidad" value="1">';
@@ -577,9 +580,11 @@ final class Prospeccion
             . '<label for="in-lote">Base</label><select id="in-lote" name="lote">' . $lotes . '</select>'
             . '<label for="in-n">Cuántas empresas por envío</label><input id="in-n" name="cantidad" type="number" min="1" max="' . max(1, (int) $k['cupo']) . '" value="' . max(1, min($disponibles, (int) $k['cupo'])) . '" required>' . $fecha
             . '<label for="in-rep">Repetir</label><select id="in-rep" name="repetir"><option value="1">Solo ese día</option>'
+            . '<option value="calentamiento">Calentamiento: ' . count(ProspeccionEnvio::CUPOS) . ' días hábiles seguidos, con el cupo de cada día</option>'
             . '<option value="2">Cada semana, 2 semanas</option><option value="3">Cada semana, 3 semanas</option><option value="4">Cada semana, 4 semanas</option>'
             . '<option value="6">Cada semana, 6 semanas</option><option value="8">Cada semana, 8 semanas</option></select>'
-            . '<p class="sub">Hoy el cupo es de ' . (int) $k['cupo'] . ' correos al día (calentamiento). Los primeros correos se reparten de 9:00 a. m. a 5:30 p. m. Cada envío queda por aprobar.</p>'
+            . '<p class="sub">Hoy el cupo es de ' . (int) $k['cupo'] . ' correos al día (calentamiento). Los correos se reparten de ' . ProspeccionEnvio::VENTANA[0] . ' a ' . ProspeccionEnvio::VENTANA[1] . ' a. m., de lunes a viernes. '
+            . 'Con "Calentamiento" se programa un envío por día hábil con la cantidad del plan (20, 30, 50… hasta 550); la cantidad de arriba no aplica. Cada envío queda por aprobar.</p>'
             . '<button type="submit"' . ($disponibles ? '' : ' disabled') . '>Programar (queda por aprobar)</button></form>';
     }
 
@@ -1027,8 +1032,12 @@ final class Prospeccion
             return self::r('Flujo sin aprobar', '<p>Solo se puede inscribir en un flujo aprobado. La administradora lo aprueba en su página.</p>' . $volver, 400);
         }
         $fecha = self::fechaValida((string) ($post['fecha'] ?? ''));
-        $pedido = max(0, min(500, (int) ($post['cantidad'] ?? 0)));
-        $repetir = max(1, min(8, (int) ($post['repetir'] ?? 1)));
+        $pedido = max(0, min(max(ProspeccionEnvio::CUPOS), (int) ($post['cantidad'] ?? 0)));
+        $calentar = ($post['repetir'] ?? '') === 'calentamiento';
+        $repetir = $calentar ? count(ProspeccionEnvio::CUPOS) : max(1, min(8, (int) ($post['repetir'] ?? 1)));
+        if ($calentar) {
+            $pedido = max(ProspeccionEnvio::CUPOS);
+        }
         if ($fecha === null || $fecha < $this->hoy || $pedido === 0) {
             return self::r('Datos no válidos', '<p>Revisa la fecha (hoy o después) y la cantidad. Usa el botón Atrás del navegador.</p>', 400);
         }
@@ -1041,10 +1050,20 @@ final class Prospeccion
         $tandas = [];
         $omitidas = [];
         $z = new DateTimeZone(self::ZONA);
+        $diaCal = new DateTimeImmutable($fecha, $z);
         for ($k = 0; $k < $repetir; $k++) {
-            $dia = (new DateTimeImmutable($fecha, $z))->modify('+' . (7 * $k) . ' days');
-            for ($n = 0; $k > 0 && $n < 7 && !self::diaHabil($dia); $n++) {
-                $dia = $dia->modify('+1 day');
+            if ($calentar) {
+                // Calentamiento: un envío por día hábil seguido (lunes a viernes sin festivos), con el cupo de cada día.
+                for ($n = 0; $n < 10 && !self::diaHabil($diaCal); $n++) {
+                    $diaCal = $diaCal->modify('+1 day');
+                }
+                $dia = $diaCal;
+                $diaCal = $diaCal->modify('+1 day');
+            } else {
+                $dia = (new DateTimeImmutable($fecha, $z))->modify('+' . (7 * $k) . ' days');
+                for ($n = 0; $k > 0 && $n < 7 && !self::diaHabil($dia); $n++) {
+                    $dia = $dia->modify('+1 day');
+                }
             }
             $r = $this->programarDia($f, $pasos, $dia->format('Y-m-d'), $pedido, $lote, $pid, $u);
             if (isset($r['tanda'])) {
@@ -1063,7 +1082,7 @@ final class Prospeccion
         foreach ($tandas as $t) {
             $lista .= '<li><a href="?vista=tanda&amp;t=' . self::e($t) . '">Envío ' . self::e($t) . '</a></li>';
         }
-        return self::r('Envíos programados', '<p class="ok" role="status">Quedaron programados ' . self::n(count($tandas), 'envío', 'envíos') . ', uno por semana. Cada uno queda por aprobar: '
+        return self::r('Envíos programados', '<p class="ok" role="status">Quedaron programados ' . self::n(count($tandas), 'envío', 'envíos') . ($calentar ? ', uno por día hábil' : ', uno por semana') . '. Cada uno queda por aprobar: '
             . 'apruébalos en <a href="?vista=tandas">Envíos</a> (puedes aprobarlos todos hoy o semana a semana).</p><ul class="lista">' . $lista . '</ul>'
             . ($omitidas ? '<p class="alerta">No se pudieron programar: ' . self::e(implode('; ', $omitidas)) . '.</p>' : '') . $volver);
     }
@@ -1075,11 +1094,10 @@ final class Prospeccion
         $utc = new DateTimeZone('UTC');
         $dia = new DateTimeImmutable($fecha, $z);
         if (!self::diaHabil($dia)) {
-            return ['titulo' => 'Día sin envíos', 'cuerpo' => '<p>Ese día es domingo o festivo: la Ley 2300 no permite enviar. Elige otro día.</p>'];
+            return ['titulo' => 'Día sin envíos', 'cuerpo' => '<p>La prospección sale de lunes a viernes (sin festivos), de ' . ProspeccionEnvio::VENTANA[0] . ' a ' . ProspeccionEnvio::VENTANA[1] . ' a. m. Elige otro día.</p>'];
         }
-        // Ventana: 9:00 a 17:30 entre semana y 9:00 a 14:30 el sábado (dentro del horario legal, con margen).
-        $inicio = $dia->setTime(9, 0);
-        $finVentana = $dia->format('N') === '6' ? $dia->setTime(14, 30) : $dia->setTime(17, 30);
+        // Ventana del plan de warm-up: lunes a viernes de 8:00 a 10:00 a. m.
+        [$inicio, $finVentana] = ProspeccionEnvio::ventanaDe($dia);
         $minimo = $this->ahora->setTimezone($z)->modify('+15 minutes');
         if ($inicio < $minimo) {
             $inicio = $minimo;
@@ -1087,7 +1105,7 @@ final class Prospeccion
         if ($inicio >= $finVentana) {
             return ['titulo' => 'Sin horario', 'cuerpo' => '<p>Para ese día ya no queda horario de envío. Elige otro día.</p>'];
         }
-        $k = ProspeccionEnvio::cupo($this->d, $dia->setTime(9, 0) > $this->ahora->setTimezone($z) ? $dia->setTime(9, 0) : $this->ahora);
+        $k = ProspeccionEnvio::cupo($this->d, $inicio > $this->ahora->setTimezone($z) ? $inicio : $this->ahora);
         $desdeUtc = $dia->setTimezone($utc)->format('Y-m-d H:i:s');
         $hastaUtc = $dia->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s');
         $libre = max(0, $k['cupo'] - $this->d->enviados($desdeUtc, $hastaUtc) - $this->d->agendados($desdeUtc, $hastaUtc));
@@ -1106,8 +1124,7 @@ final class Prospeccion
 
     private static function diaHabil(DateTimeImmutable $dia): bool
     {
-        [$abre] = Calendario::ventana((int) $dia->format('N'));
-        return $abre !== null && !in_array($dia->format('Y-m-d'), Calendario::festivos((int) $dia->format('Y')), true);
+        return ProspeccionEnvio::diaDeEnvio($dia);
     }
 
     private static function fechaLocal(string $ymd): string
@@ -1156,7 +1173,7 @@ final class Prospeccion
             return self::r('No disponible', '<p>Ese correo no está aprobado o ya se marcó. <a href="?vista=tandas">Volver</a></p>', 400);
         }
         $p = $c['prospecto_id'] ? $this->d->prospecto((int) $c['prospecto_id']) : null;
-        $v = $this->envio->verificar($c + ['estado_prospecto' => $p['estado'] ?? '', 'contacto_id' => $p['contacto_id'] ?? null, 'cliente_id' => $p['cliente_id'] ?? null], $this->ahora);
+        $v = $this->envio->verificar($c + ['estado_prospecto' => $p['estado'] ?? '', 'contacto_id' => $p['contacto_id'] ?? null, 'cliente_id' => $p['cliente_id'] ?? null], $this->ahora, true);
         if ($v['accion'] === 'cancelar') {
             $this->d->marcar((int) $id, 'cancelado', $this->f());
             return self::r('Se canceló', '<p>' . self::e($v['motivo']) . ' No lo envíes.</p><p><a href="?vista=tandas">Volver</a></p>', 409);

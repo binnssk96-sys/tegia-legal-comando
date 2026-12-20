@@ -369,6 +369,14 @@ final class ProspeccionDatos
         return $v ?: null;
     }
 
+    /** Inicio del calentamiento: el primer correo enviado o, si aún no sale ninguno, el primero programado o por aprobar. */
+    public function inicioCalentamiento(): ?string
+    {
+        $v = $this->db->query("SELECT MIN(CASE WHEN estado = 'enviado' THEN ocurrido_en ELSE programado_en END) FROM comunicaciones
+            WHERE direccion = 'enviado' AND estado IN ('enviado', 'programado', 'por_aprobar')")->fetchColumn();
+        return $v ?: null;
+    }
+
     public function rebotes(string $desde): int
     {
         $st = $this->db->prepare("SELECT COUNT(*) FROM comunicaciones WHERE tipo = 'rebote' AND ocurrido_en >= ?");

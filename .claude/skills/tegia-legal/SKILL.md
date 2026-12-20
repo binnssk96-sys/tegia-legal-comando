@@ -235,8 +235,30 @@ description: Contexto, decisiones y reglas del proyecto Tegia Legal (firma de ab
 - 15/12: la secuencia completa (5 correos, con asunto "[Muestra n/5 · cuándo]") se envió de prueba a bsebastian243@gmail.com para revisión. `secuencia_activa` sigue en false.
 - Pruebas: 598 en total (pruebas-bandeja 99).
 
-## Warm-up de info@tegia-legal.com (prospección)
-- El usuario compartió el "Warm-Up Plan RIT 23nov 2026" (docx): warm-up de 20 a 550 envíos/día en 10 días hábiles (20, 30, 50, 70, 92, 150, 250, 350, 450, 550) con el Correo #1, luego #2 reenvío a no abiertos, #3 riesgo real, #4 oferta de cierre de año, #5 último llamado, #6 seguimiento personal a quienes hicieron clic. Botón a WhatsApp. Envío 8–10 a. m.; si rebote > 3 % o quejas, repetir el volumen del día anterior. El usuario dijo que le hará cambios: ESPERAR su versión antes de construir. Ojo: nuestros correos de prospección no miden aperturas ni clics, así que los pasos "no abiertos" y "hicieron clic" hay que redefinirlos (p. ej. "no respondieron").
+## Warm-up de info@tegia-legal.com (prospección), DESPLEGADO el 20/12/2026
+- El 20/12 el usuario envió el Warm-Up Plan RIT revisado (docx) para empezar el lunes 21/12. Sus cambios: textos del #1, #2 y #3, asuntos sin emojis y "Agéndate aquí" en el #6. Las fechas del docx siguen siendo las de nov–dic, pero se ignoran: el calendario sale del motor.
+- Textos en `formulario/herramientas/warmup/warmup-rit.json`, con los 6 correos y `en_flujo`.
+- Flujo **id 2 "RIT · Ley 2466 (warm-up)"**, creado en BORRADOR en MySQL con #1 (día 0), #2 (+7) y #3 (+7). Lo aprueba la administradora en el panel.
+- #4 y #5 quedan fuera hasta definir [VALOR], [DESCUENTO] y la fecha límite. La del docx, 18/12, ya pasó. Al agregarlos, el flujo vuelve a borrador y hay que aprobarlo otra vez.
+- #6 es personal, a mano: no hay registro de clics y decir "vi que revisaste" a todos sería falso.
+- "No abiertos" pasa a ser "no respondieron": quien responde sale solo del flujo.
+- Adaptaciones aplicadas a los textos:
+  - {{nombre}} pasa a {{contacto}} (el representante legal de la Cámara; si falta, dice "equipo").
+  - La firma sale del cuerpo porque el sistema la agrega.
+  - El preheader se escribe `[[Vista previa: …]]`.
+  - El botón a WhatsApp se escribe `[[Texto|https://wa.me/…]]`. Solo se aceptan enlaces a wa.me o a tegialegal.com.
+  - El pie de todo correo de prospección ahora incluye «Si prefieres no recibir más correos, responde "No más correos"».
+- Motor (`ProspeccionEnvio`):
+  - `CUPOS = [20,30,50,70,92,150,250,350,450,550]` por día hábil (L–V sin festivos), contados desde `inicioCalentamiento()`. Ese inicio es el primer enviado o, si aún no hay, el primero programado o por aprobar.
+  - `VENTANA` de 8:00 a 10:00 L–V; la prospección no sale los sábados. `Flujos::horaDeEnvio` usa la misma ventana.
+  - Ritmo: `porPasada` reparte lo que queda del cupo entre las pasadas que faltan en la ventana, con un mínimo de 3 y un máximo de 60 por pasada. Con 550 salen unos 46 cada 10 min.
+  - Rebotes: más del 3 % repite el volumen del día de envío anterior; más del 5 % pausa.
+  - El "Marcar enviado" manual no exige la ventana, solo la Ley 2300.
+  - En "Programar un envío", Repetir tiene la opción "Calentamiento": 10 tandas, una por día hábil, con el cupo de cada día. Todas quedan por aprobar.
+- Buzón: Hostinger "Starter Business Email **Trial**", límite de 1000 salientes cada 24 h y máximo 100 destinatarios por mensaje. **La prueba vence el 05/01/2027 a las 23:42 UTC**, el mismo día del día 10 del warm-up si empieza el 21/12. Hay que pagarlo antes.
+- Base en MySQL (20/12): 76.244 empresas "nuevo" de la Cámara, en 3 lotes de L20261215: con-nombre (8.974), genericos (8.667) y personales (58.603). Se recomienda empezar por con-nombre.
+- Clave: el 20/12 se subió `clave-prospeccion.php` a `public_html/crm-<hex>/index.php` con vencimiento de 24 h. Se llama con /index.php porque `DirectoryIndex` solo abre index.html. La carpeta exacta está solo en el scratchpad (`secretos/clave-carpeta.txt`), nunca en el repo.
+- Muestras de los 6 correos enviadas a bsebastian243@gmail.com el 20/12, desde info@tegialegal.com con el prefijo "[Muestra n/6]".
 
 ## Clientes desde Google Drive (en curso desde 15/12/2026)
 - Pedido: ordenar los archivos sueltos de "Mi unidad" (eso es lo que el usuario llama "descargas") y crear un perfil por cliente en el panel. Formato elegido: ficha + casos + enlace a la carpeta de Drive. Los documentos se quedan en Drive y en tegialegal.com solo se guarda el enlace. Los datos de clientes van solo a la base del panel, nunca al repositorio, a artefactos ni a registros.

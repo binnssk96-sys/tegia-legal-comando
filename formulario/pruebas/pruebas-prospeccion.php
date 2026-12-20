@@ -140,28 +140,29 @@ $post($sb, ['accion' => 'paso_borrar', 'flujo' => $f2, 'id' => (string) $pd->pas
 ok($pd->pasos((int) $f2) === [], 'se puede borrar un paso');
 
 echo "Inscripción\n";
-ok(str_contains($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-13', 'cantidad' => '5'])['html'], 'domingo o festivo'), 'no se inscribe para un domingo');
-ok(str_contains($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-25', 'cantidad' => '5'])['html'], 'domingo o festivo'), 'no se inscribe para un festivo');
+ok(str_contains($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-13', 'cantidad' => '5'])['html'], 'lunes a viernes (sin festivos)'), 'no se inscribe para un domingo');
+ok(str_contains($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-25', 'cantidad' => '5'])['html'], 'lunes a viernes (sin festivos)'), 'no se inscribe para un festivo');
+ok(str_contains($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-12', 'cantidad' => '5'])['html'], 'lunes a viernes (sin festivos)'), 'ni para un sábado (el plan es de lunes a viernes)');
 ok($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-09', 'cantidad' => '5'])['codigo'] === 400, 'no se inscribe en el pasado');
-// 10 empresas más para probar el cupo del calentamiento (10 al día la primera semana).
-for ($i = 1; $i <= 10; $i++) {
+// 20 empresas más para probar el cupo del calentamiento (20 el primer día hábil).
+for ($i = 1; $i <= 20; $i++) {
     $pd->crear(['empresa' => "Empresa {$i} S.A.S.", 'nit' => null, 'correo' => "e{$i}@empresas.co", 'contacto' => null, 'cargo' => null, 'telefono' => null, 'ciudad' => 'Envigado',
         'sector' => null, 'origen' => 'camara', 'origen_detalle' => null, 'responsable_id' => 2, 'notas_cifradas' => null, 'creado_por' => 2], '2026-12-10 15:00:00');
 }
-ok(str_contains($get($sb, ['vista' => 'flujo', 'id' => $fid])['html'], '14 empresas disponibles'), 'el flujo dice cuántas empresas se pueden inscribir');
+ok(str_contains($get($sb, ['vista' => 'flujo', 'id' => $fid])['html'], '24 empresas disponibles'), 'el flujo dice cuántas empresas se pueden inscribir');
 $r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-11', 'cantidad' => '50']);
 ok((bool) preg_match('/t=(T20261211-[a-f0-9]{6})/', (string) $r['redirigir'], $mt), 'inscribe empresas desde el viernes');
 $tanda = $mt[1] ?? '';
 $items = $pd->tandaDetalle($tanda);
-ok(count($items) === 10, 'respeta el cupo de la primera semana (10 al día)');
-ok(count(array_filter($items, static fn($c) => $c['estado'] === 'por_aprobar')) === 10, 'todo queda por aprobar');
+ok(count($items) === 20, 'respeta el cupo del primer día (20)');
+ok(count(array_filter($items, static fn($c) => $c['estado'] === 'por_aprobar')) === 20, 'todo queda por aprobar');
 $ins = $db->query("SELECT estado, esperando_id FROM inscripciones WHERE tanda = " . $db->quote($tanda))->fetchAll(PDO::FETCH_ASSOC);
-ok(count($ins) === 10 && count(array_filter($ins, static fn($x) => $x['estado'] === 'por_aprobar' && $x['esperando_id'] !== null)) === 10, 'cada empresa queda inscrita por aprobar, esperando su primer correo');
+ok(count($ins) === 20 && count(array_filter($ins, static fn($x) => $x['estado'] === 'por_aprobar' && $x['esperando_id'] !== null)) === 20, 'cada empresa queda inscrita por aprobar, esperando su primer correo');
 $correos = array_column($items, 'correo');
 ok(!in_array('suscrito@delta.com', $correos, true) && !in_array('baja@epsilon.com', $correos, true), 'no incluye suscriptores ni bajas');
 $horas = array_map(static fn($c) => (new DateTimeImmutable($c['programado_en'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Bogota'))->format('H:i'), $items);
-ok(min($horas) >= '09:00' && max($horas) <= '17:30', 'reparte los correos entre 9:00 y 17:30 del día');
-ok(count(array_unique(array_column($items, 'programado_en'))) === 10, 'cada correo a una hora distinta');
+ok(min($horas) >= '08:00' && max($horas) < '10:00', 'reparte los correos entre las 8:00 y las 10:00 a. m.');
+ok(count(array_unique(array_column($items, 'programado_en'))) === 20, 'cada correo a una hora distinta');
 $it = $items[0];
 ok($it['asunto'] === 'Reforma laboral: ¿ya revisaron su Reglamento Interno?' && str_starts_with($cif->descifrar($it['texto_cifrado']), 'Buenos días, equipo de Alfa Ingeniería S.A.S.:')
     && $it['tipo'] === 'flujo' && (int) $it['paso_id'] === (int) $p1['id'], 'arma el texto del paso 1 con el nombre de la empresa');
@@ -174,15 +175,15 @@ ok($post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $tanda])['codigo'] === 40
 $r = $get($sa, ['vista' => 'inicio']);
 ok(str_contains($r['html'], 'espera aprobación'), 'el inicio avisa que hay un envío por aprobar');
 $r = $get($sb, ['vista' => 'crm']);
-ok(str_contains($r['html'], 'class="hecho"') && str_contains($r['html'], 'Aprueba el envío') && str_contains($r['html'], '10 empresas esperan tu aprobación'), 'el inicio del CRM marca los pasos hechos y el siguiente');
+ok(str_contains($r['html'], 'class="hecho"') && str_contains($r['html'], 'Aprueba el envío') && str_contains($r['html'], '20 empresas esperan tu aprobación'), 'el inicio del CRM marca los pasos hechos y el siguiente');
 
 echo "Nada sale sin aprobación ni con el envío apagado\n";
 $reloj['t'] = col('2026-12-11 18:00');
 ok($envioAuto->procesar()['enviados'] === 0 && count($salidos) === 0, 'una tanda sin aprobar no sale aunque el envío esté encendido');
 [$sa, $sb, $sc] = $sesiones();
 $post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $tanda, 'confirmo' => '1']);
-ok(count(array_filter($pd->tandaDetalle($tanda), static fn($c) => $c['estado'] === 'programado' && (int) $c['aprobada_por'] === 1)) === 10, 'al aprobar queda programado y se guarda quién aprobó');
-ok((int) $db->query("SELECT COUNT(*) FROM inscripciones WHERE estado = 'activa' AND aprobado_por = 1")->fetchColumn() === 10, 'y las inscripciones quedan en curso');
+ok(count(array_filter($pd->tandaDetalle($tanda), static fn($c) => $c['estado'] === 'programado' && (int) $c['aprobada_por'] === 1)) === 20, 'al aprobar queda programado y se guarda quién aprobó');
+ok((int) $db->query("SELECT COUNT(*) FROM inscripciones WHERE estado = 'activa' AND aprobado_por = 1")->fetchColumn() === 20, 'y las inscripciones quedan en curso');
 $r = $envioApagado->procesar();
 ok($r['activa'] === false && count($salidos) === 0, 'con prospeccion_activa apagada no sale nada aunque haya clave');
 ok($envioManual->procesar()['activa'] === false, 'sin clave no hay envío automático');
@@ -190,9 +191,11 @@ ok($envioManual->procesar()['activa'] === false, 'sin clave no hay envío autom�
 echo "Envío automático\n";
 $reloj['t'] = col('2026-12-11 06:30');
 ok($envioAuto->procesar()['enviados'] === 0, 'antes de la hora programada no sale');
-$reloj['t'] = col('2026-12-11 17:45');
+$reloj['t'] = col('2026-12-11 07:30');
+ok($envioAuto->procesar()['enviados'] === 0, 'antes de las 8:00 no sale prospección');
+$reloj['t'] = col('2026-12-11 09:00');
 $r = $envioAuto->procesar();
-ok($r['enviados'] === ProspeccionEnvio::POR_PASADA && count($salidos) === 3, 'sale de a pocos por pasada (sin ráfagas)');
+ok($r['enviados'] === ProspeccionEnvio::porPasada(20, $reloj['t']) && $r['enviados'] === 4 && count($salidos) === 4, 'reparte el cupo entre las pasadas que quedan (20 en 6 pasadas: 4)');
 $m = $salidos[0];
 ok($m['from']['email'] === 'info@tegia-legal.com' && $m['reply_to']['email'] === 'info@tegialegal.com' && $m['personalizations'][0]['to'][0]['email'] === 'gerencia@alfa.com', 'sale de info@tegia-legal.com y las respuestas van a info@tegialegal.com');
 ok(str_contains($m['content'][0]['value'], 'Buenos días, equipo de Alfa Ingeniería S.A.S.:') && str_contains($m['content'][0]['value'], "María Camila Ramírez\nAbogada · Tegia Legal Business Services")
@@ -202,24 +205,31 @@ $c1 = $pd->comunicaciones('gerencia@alfa.com')[0];
 ok($c1['estado'] === 'enviado' && $c1['message_id'] === '<' . $m['message_id'] . '@tegia-legal.com>' && $pd->prospectoPorCorreo('gerencia@alfa.com')['estado'] === 'contactado', 'guarda el Message-ID y el prospecto pasa a contactado');
 $mime = Smtp::mensaje($m, null, $m['message_id']);
 ok(str_contains($mime['datos'], 'Message-ID: <' . $m['message_id'] . '@tegia-legal.com>') && str_contains($mime['datos'], 'List-Unsubscribe:'), 'el SMTP usa ese mismo Message-ID');
-$envioAuto->procesar(); $envioAuto->procesar(); $envioAuto->procesar();
-ok(count($salidos) === 10 && ProspeccionEnvio::cupo($pd, $reloj['t'])['enviados_hoy'] === 10, 'en varias pasadas salen los 10 del día');
+$reloj['t'] = col('2026-12-11 09:10'); $envioAuto->procesar();
+$reloj['t'] = col('2026-12-11 09:59:30'); $envioAuto->procesar();
+ok(count($salidos) === 20 && ProspeccionEnvio::cupo($pd, $reloj['t'])['enviados_hoy'] === 20, 'en varias pasadas salen los 20 del día dentro de la ventana');
+ok(ProspeccionEnvio::porPasada(550, col('2026-12-11 08:00')) === 46 && ProspeccionEnvio::porPasada(5, col('2026-12-11 08:00')) === 3 && ProspeccionEnvio::porPasada(900, col('2026-12-11 09:55')) === 60, 'el ritmo por pasada tiene mínimo 3 y máximo 60');
 
 echo "Reglas al enviar\n";
-// Un correo extra aprobado para el mismo día: el cupo ya se llenó → pasa al lunes (el sábado 12 sí se puede, a las 9:00).
-$extra = $pd->registrar(['prospecto_id' => (int) $pd->prospectoPorCorreo('e10@empresas.co')['id'], 'correo' => 'e10@empresas.co', 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1,
-    'asunto' => 'A', 'estado' => 'programado', 'tanda' => 'T20261211-aaaaaa', 'programado_en' => col('2026-12-11 17:00')->format('Y-m-d H:i:s'), 'texto_cifrado' => $cif->cifrar('Hola'), 'creado_en' => '2026-12-11 12:00:00']);
+// Un correo extra aprobado para el mismo día: el cupo ya se llenó → pasa al lunes a las 8:00 (el sábado no hay prospección).
+$pd->crear(['empresa' => 'Extra S.A.S.', 'nit' => null, 'correo' => 'extra@empresas.co', 'contacto' => null, 'cargo' => null, 'telefono' => null, 'ciudad' => 'Envigado',
+    'sector' => null, 'origen' => 'camara', 'origen_detalle' => null, 'responsable_id' => 2, 'notas_cifradas' => null, 'creado_por' => 2], '2026-12-11 15:00:00');
+$extra = $pd->registrar(['prospecto_id' => (int) $pd->prospectoPorCorreo('extra@empresas.co')['id'], 'correo' => 'extra@empresas.co', 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1,
+    'asunto' => 'A', 'estado' => 'programado', 'tanda' => 'T20261211-aaaaaa', 'programado_en' => col('2026-12-11 09:30')->format('Y-m-d H:i:s'), 'texto_cifrado' => $cif->cifrar('Hola'), 'creado_en' => '2026-12-11 12:00:00']);
 $envioAuto->procesar();
-ok($pd->comunicacion($extra)['estado'] === 'programado' && $pd->comunicacion($extra)['programado_en'] === col('2026-12-12 09:00')->format('Y-m-d H:i:s'), 'con el cupo lleno pasa al siguiente día hábil');
+ok($pd->comunicacion($extra)['estado'] === 'programado' && $pd->comunicacion($extra)['programado_en'] === col('2026-12-14 08:00')->format('Y-m-d H:i:s'), 'con el cupo lleno pasa al siguiente día hábil a las 8:00');
 $reloj['t'] = col('2026-12-12 09:05');
 $envioAuto->procesar();
-ok($pd->comunicacion($extra)['estado'] === 'enviado' && count($salidos) === 11, 'el sábado en horario sí sale');
+ok($pd->comunicacion($extra)['estado'] === 'programado' && count($salidos) === 20, 'el sábado no sale prospección');
 $dom = $pd->registrar(['prospecto_id' => (int) $pd->prospectoPorCorreo('e9@empresas.co')['id'], 'correo' => 'e9@empresas.co', 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1,
     'asunto' => 'A', 'estado' => 'programado', 'tanda' => 'T20261212-bbbbbb', 'programado_en' => col('2026-12-12 14:59')->format('Y-m-d H:i:s'), 'texto_cifrado' => $cif->cifrar('Hola'), 'creado_en' => '2026-12-12 12:00:00']);
 $reloj['t'] = col('2026-12-13 10:00');
 $envioAuto->procesar();
-ok($pd->comunicacion($dom)['estado'] === 'programado' && count($salidos) === 11 && $pd->comunicacion($dom)['programado_en'] === col('2026-12-14 07:00')->format('Y-m-d H:i:s'), 'el domingo no sale nada: pasa al lunes a las 7:00');
+ok($pd->comunicacion($dom)['estado'] === 'programado' && count($salidos) === 20 && $pd->comunicacion($dom)['programado_en'] === col('2026-12-14 08:00')->format('Y-m-d H:i:s'), 'el domingo no sale nada: pasa al lunes a las 8:00');
 $pd->marcar($dom, 'cancelado', '2026-12-13 15:00:00');
+$reloj['t'] = col('2026-12-14 08:05');
+$envioAuto->procesar();
+ok($pd->comunicacion($extra)['estado'] === 'enviado' && count($salidos) === 21 && ProspeccionEnvio::cupo($pd, $reloj['t'])['dia'] === 2 && ProspeccionEnvio::cupo($pd, $reloj['t'])['cupo'] === 30, 'el lunes a las 8 sale: segundo día hábil, cupo de 30');
 // Ley 2300: uno comercial por semana sumando la secuencia del sitio.
 $db->exec("UPDATE envios SET estado = 'enviado', enviado_en = '" . col('2026-12-12 08:30')->format('Y-m-d H:i:s') . "' WHERE paso = 'oferta'");
 $id14 = $pd->registrar(['prospecto_id' => null, 'correo' => 'suscrito@delta.com', 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1, 'asunto' => 'B', 'estado' => 'programado',
@@ -232,14 +242,17 @@ $v = $envioAuto->verificar(['correo' => 'x@x.co', 'estado_prospecto' => 'interes
 ok($v['accion'] === 'cancelar', 'a quien está en conversación no le salen correos automáticos');
 
 echo "Envío manual\n";
-$reloj['t'] = col('2026-12-14 10:00');
+$reloj['t'] = col('2026-12-14 08:00');
 [$sa, $sb, $sc] = $sesiones();
 $r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-14', 'cantidad' => '2']);
 preg_match('/t=(T20261214-[a-f0-9]{6})/', (string) $r['redirigir'], $mt);
 $t2 = $mt[1] ?? '';
 $post($sa, ['accion' => 'tanda_aprobar', 'tanda' => $t2, 'confirmo' => '1']);
 $pend = $pd->tandaDetalle($t2);
-ok(count($pend) === 2 && min(array_column($pend, 'programado_en')) >= col('2026-12-14 10:15')->format('Y-m-d H:i:s'), 'una tanda para hoy empieza al menos 15 minutos después');
+ok(count($pend) === 2 && min(array_column($pend, 'programado_en')) >= col('2026-12-14 08:15')->format('Y-m-d H:i:s'), 'una tanda para hoy empieza al menos 15 minutos después');
+$reloj['t'] = col('2026-12-14 10:00');
+[$sa, $sb, $sc] = $sesiones();
+ok(str_contains($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-14', 'cantidad' => '2'])['html'], 'ya no queda horario'), 'después de las 10:00 ya no se programa para hoy');
 $reloj['t'] = col('2026-12-14 18:00');
 [$sa, $sb, $sc] = $sesiones();
 $r = $get($sb, ['vista' => 'tandas']);
@@ -320,20 +333,27 @@ ok($pd->prospecto((int) $alfa['id'])['estado'] === 'cliente' && (int) $pd->prosp
 
 echo "Calentamiento\n";
 $k = ProspeccionEnvio::cupo($pd, col('2026-12-18 10:00'));
-ok($k['semana'] === 2 && $k['cupo'] === 20, 'la segunda semana sube a 20 al día');
-for ($i = 0; $i < 12; $i++) {
+ok($k['dia'] === 6 && $k['cupo'] === 150, 'cuenta días hábiles: el viernes 18 es el día 6 (150 al día)');
+ok(ProspeccionEnvio::diaCalentamiento(col('2026-12-11 09:00')->format('Y-m-d H:i:s'), col('2026-12-29 09:00')) === 12
+    && ProspeccionEnvio::CUPOS[min(12, count(ProspeccionEnvio::CUPOS)) - 1] === 550, 'salta sábados, domingos y festivos; desde el día 10 se queda en 550');
+for ($i = 0; $i < 20; $i++) {
     $pd->registrar(['correo' => "r{$i}@x.co", 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1, 'estado' => 'enviado', 'ocurrido_en' => col('2026-12-17 10:00')->format('Y-m-d H:i:s'), 'creado_en' => '2026-12-17']);
 }
 $pd->registrar(['correo' => 'r0@x.co', 'direccion' => 'recibido', 'tipo' => 'rebote', 'estado' => 'registrado', 'ocurrido_en' => col('2026-12-17 11:00')->format('Y-m-d H:i:s'), 'creado_en' => '2026-12-17']);
 $k = ProspeccionEnvio::cupo($pd, col('2026-12-18 10:00'));
 ok($k['cupo'] === 0 && str_contains($k['alerta'], 'pausa'), 'con más del 5 % de rebotes se pausa');
+for ($i = 20; $i < 50; $i++) {
+    $pd->registrar(['correo' => "r{$i}@x.co", 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1, 'estado' => 'enviado', 'ocurrido_en' => col('2026-12-17 09:00')->format('Y-m-d H:i:s'), 'creado_en' => '2026-12-17']);
+}
+$k = ProspeccionEnvio::cupo($pd, col('2026-12-18 10:00'));
+ok($k['cupo'] === 50 && str_contains($k['alerta'], 'repite el volumen'), 'entre 3 % y 5 % de rebotes repite el volumen del día anterior (50) en lugar de subir');
 
 echo "Motor de los flujos\n";
 $e1 = $pd->prospectoPorCorreo('e1@empresas.co');
 $insE1 = static fn() => $db->query('SELECT * FROM inscripciones WHERE prospecto_id = ' . (int) $e1['id'])->fetch(PDO::FETCH_ASSOC);
 $enviado1 = $db->query('SELECT ocurrido_en FROM comunicaciones WHERE paso_id = ' . (int) $p1['id'] . ' AND prospecto_id = ' . (int) $e1['id'])->fetchColumn();
 ok($insE1()['paso_orden'] == 2 && $insE1()['esperando_id'] === null && $insE1()['proximo_en'] === utc($enviado1)->modify('+7 days')->format('Y-m-d H:i:s'), 'enviado el primer correo, el paso 2 queda para 7 días después');
-$reloj['t'] = col('2026-12-18 10:00');
+$reloj['t'] = col('2026-12-18 07:00');
 ok($flujos->avanzar()['programados'] === 0, 'antes de los 7 días no se programa el seguimiento');
 ok($db->query('SELECT motivo_fin FROM inscripciones WHERE prospecto_id = ' . (int) $beta['id'])->fetchColumn() === 'suscrito', 'quien se suscribió sale del flujo');
 ok($db->query('SELECT motivo_fin FROM inscripciones WHERE prospecto_id = ' . (int) $e3['id'])->fetchColumn() === 'rebote', 'quien rebotó sale del flujo');
@@ -342,11 +362,12 @@ $fa = $flujos->avanzar();
 $c2 = $pd->comunicacion((int) $insE1()['esperando_id']);
 ok($fa['programados'] >= 5 && $c2 !== null && $c2['estado'] === 'programado' && $c2['asunto'] === 'Seguimiento: Reglamento Interno de Empresa 1 S.A.S.' && (int) $c2['paso_id'] === (int) $pasos[1]['id'],
     'a los 7 días deja programado el seguimiento 1 (ya aprobado con el envío), con el nombre de la empresa');
-ok($c2['programado_en'] === col('2026-12-19 09:00')->format('Y-m-d H:i:s'), 'después de las 5:30 p. m. lo deja para el siguiente día hábil a las 9:00');
+ok($c2['programado_en'] === col('2026-12-21 08:00')->format('Y-m-d H:i:s'), 'fuera de la ventana lo deja para el siguiente día hábil a las 8:00 (salta el fin de semana)');
 ok($flujos->avanzar()['programados'] === 0, 'no lo duplica en la siguiente pasada');
 ok(!in_array('gerencia@alfa.com', $db->query("SELECT correo FROM comunicaciones WHERE paso_id = " . (int) $pasos[1]['id'])->fetchAll(PDO::FETCH_COLUMN), true), 'a quien respondió no le llega el seguimiento');
 $c2v = $c2 + ['estado_prospecto' => 'contactado', 'contacto_id' => null, 'cliente_id' => null];
-ok($envioAuto->verificar($c2v, col('2026-12-19 09:00'))['accion'] === 'enviar' && $envioAuto->verificar($c2v, col('2026-12-20 10:00'))['accion'] === 'esperar', 'al enviar se aplican las mismas reglas (sale el sábado, el domingo no)');
+ok($envioAuto->verificar($c2v, col('2026-12-21 09:00'))['accion'] === 'enviar' && $envioAuto->verificar($c2v, col('2026-12-19 09:00'))['accion'] === 'esperar'
+    && $envioAuto->verificar($c2v, col('2026-12-21 11:00'))['accion'] === 'esperar', 'al enviar se aplican las mismas reglas (lunes en la ventana sí; sábado o a las 11:00 no)');
 // Pausa: los correos del flujo esperan
 [$sa, $sb, $sc] = $sesiones();
 $post($sb, ['accion' => 'flujo_pausar', 'id' => $fid]);
@@ -390,7 +411,9 @@ $i4 = $pd->inscripcion((int) $i4['id']);
 ok($i4['estado'] === 'detenida' && $i4['motivo_fin'] === 'manual' && (int) $db->query("SELECT COUNT(*) FROM comunicaciones WHERE inscripcion_id = " . (int) $i4['id'] . " AND estado IN ('programado', 'por_aprobar')")->fetchColumn() === 0, 'detenerlo cancela lo que tenía pendiente');
 ok($post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'prospecto' => (string) $e4['id'], 'fecha' => '2026-12-30', 'cantidad' => '1'])['codigo'] === 400, 'no se vuelve a inscribir en el mismo flujo');
 // Inscribir una sola empresa desde su ficha, y cancelar ese envío
-$e9 = $pd->prospectoPorCorreo('e9@empresas.co');
+$pd->crear(['empresa' => 'Nueve S.A.S.', 'nit' => null, 'correo' => 'nueve@empresas.co', 'contacto' => null, 'cargo' => null, 'telefono' => null, 'ciudad' => 'Envigado',
+    'sector' => null, 'origen' => 'camara', 'origen_detalle' => null, 'responsable_id' => 2, 'notas_cifradas' => null, 'creado_por' => 2], '2026-12-29 15:00:00');
+$e9 = $pd->prospectoPorCorreo('nueve@empresas.co');
 ok(str_contains($get($sb, ['vista' => 'prospecto', 'id' => (string) $e9['id']])['html'], 'Inscribir en un flujo'), 'la ficha ofrece inscribirla');
 $r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'prospecto' => (string) $e9['id'], 'fecha' => '2026-12-30', 'cantidad' => '1']);
 preg_match('/t=(T20261230-[a-f0-9]{6})/', (string) $r['redirigir'], $mt);
@@ -404,8 +427,19 @@ $sem = $db->query("SELECT DISTINCT tanda FROM comunicaciones WHERE tanda LIKE 'T
 ok($disp >= 3 ? (str_contains($r['html'], 'Quedaron programados 3 envíos') && count($sem) === 3) : count($sem) === min($disp, 3), 'repetir cada semana crea un envío por semana');
 ok($disp < 3 || (str_starts_with((string) ($sem[1] ?? ''), 'T20270112') && str_starts_with((string) ($sem[2] ?? ''), 'T20270118')), 'la semana que cae en festivo pasa al siguiente día hábil');
 ok((int) $db->query("SELECT COUNT(*) FROM comunicaciones WHERE tanda LIKE 'T202701%' AND estado <> 'por_aprobar'")->fetchColumn() === 0, 'cada envío semanal queda por aprobar');
+// Calentamiento: un envío por día hábil seguido desde la fecha elegida, con el cupo de cada día.
+for ($i = 1; $i <= 3; $i++) {
+    $pd->crear(['empresa' => "Cal {$i} S.A.S.", 'nit' => null, 'correo' => "cal{$i}@empresas.co", 'contacto' => null, 'cargo' => null, 'telefono' => null, 'ciudad' => 'Envigado',
+        'sector' => null, 'origen' => 'camara', 'origen_detalle' => null, 'responsable_id' => 2, 'notas_cifradas' => null, 'creado_por' => 2], '2026-12-29 15:00:00');
+}
+ok(str_contains($get($sb, ['vista' => 'flujo', 'id' => $fid])['html'], 'value="calentamiento"'), 'el formulario ofrece programar el calentamiento');
+$r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2027-01-15', 'cantidad' => '1', 'repetir' => 'calentamiento']);
+$cal = $db->query("SELECT tanda, COUNT(*) n FROM comunicaciones WHERE tanda LIKE 'T2027011%' GROUP BY tanda ORDER BY tanda")->fetchAll(PDO::FETCH_ASSOC);
+$t15 = array_values(array_filter($cal, static fn($x) => str_starts_with((string) $x['tanda'], 'T20270115')));
+ok(count($t15) === 1 && (int) $t15[0]['n'] === 3 && str_contains($r['html'], 'uno por día hábil') && str_contains($r['html'], '18/01/2027: Nadie para inscribir') && !str_contains($r['html'], '16/01/2027'),
+    'el calentamiento toma el cupo completo del día (no la cantidad escrita)');
 $r = $get($sb, ['vista' => 'calendario', 'mes' => '2026-12']);
-ok(str_contains($r['html'], 'Diciembre de 2026') && str_contains($r['html'], 'Festivo: sin envíos') && str_contains($r['html'], '10 enviados') && str_contains($r['html'], 'de la secuencia'), 'el calendario muestra festivos, enviados y la secuencia del sitio');
+ok(str_contains($r['html'], 'Diciembre de 2026') && str_contains($r['html'], 'Festivo: sin envíos') && str_contains($r['html'], '20 enviados') && str_contains($r['html'], 'de la secuencia'), 'el calendario muestra festivos, enviados y la secuencia del sitio');
 ok(str_contains($get($sb, ['vista' => 'calendario', 'mes' => 'basura'])['html'], 'Diciembre de 2026'), 'un mes inválido muestra el actual');
 
 echo "Historial por correo\n";
@@ -432,6 +466,18 @@ ok(str_contains($paginas[1], 'aria-current="page"><svg class="icono" viewBox="0 
 $s0 = [];
 ok(str_contains($panel->atender([], [], $s0, '9.9.9.9', 'GET')['html'], 'class="acceso-logo"'), 'la página de ingreso lleva el logo');
 ok(str_contains($get($sb, ['vista' => 'historial', 'correo' => 'no es correo'])['html'], 'correo válido'), 'pide un correo válido');
+
+echo "Botón, vista previa y baja en los correos\n";
+$txt = "[[Vista previa: Un RIT viejo puede costarte una indemnización.]]\n\nHola, Ana:\n\nTexto del correo.\n\n[[Quiero actualizar el RIT|https://wa.me/573046830354?text=Hola%2C%20RIT]]\n\nSaludos,";
+$m = ProspeccionEnvio::mensaje($cfg, 'a@b.co', 'Asunto', $txt, 'camara', 'idx');
+ok(str_contains($m['content'][0]['value'], "Quiero actualizar el RIT: https://wa.me/573046830354?text=Hola%2C%20RIT") && !str_contains($m['content'][0]['value'], 'Vista previa') && !str_contains($m['content'][0]['value'], '[['),
+    'en texto simple el botón va como "texto: enlace" y la vista previa no aparece');
+ok(str_contains($m['content'][1]['value'], 'href="https://wa.me/573046830354?text=Hola%2C%20RIT"') && str_contains($m['content'][1]['value'], 'background:#2a5c44') && str_contains($m['content'][1]['value'], 'display:none;max-height:0') && str_contains($m['content'][1]['value'], 'Un RIT viejo puede costarte'),
+    'en HTML el botón es un enlace verde y la vista previa va oculta al inicio');
+$malo = ProspeccionEnvio::bloques("[[Clic aquí|https://evil.example/x]]");
+ok($malo[1][0]['url'] === '' && str_contains($malo[1][0]['texto'], 'evil.example'), 'solo se vuelven botón los enlaces a wa.me o a tegialegal.com');
+ok(str_contains($m['content'][0]['value'], 'responde «No más correos»') && str_contains($m['content'][1]['value'], 'No más correos'), 'todo correo de prospección dice cómo pedir no más correos');
+ok(!str_contains(ProspeccionEnvio::mailto($cfg, 'a@b.co', 'A', $txt, 'camara'), '%5B%5B'), 'el enlace para enviar a mano tampoco lleva las marcas');
 
 echo "Bitácora\n";
 $acc = $db->query('SELECT accion FROM registro_panel')->fetchAll(PDO::FETCH_COLUMN);

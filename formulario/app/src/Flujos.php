@@ -104,7 +104,7 @@ final class Flujos
         $utc = new DateTimeZone('UTC');
         $f = self::f(($this->reloj)());
         $tanda = 'T' . str_replace('-', '', $fecha) . '-' . bin2hex(random_bytes(3));
-        $salto = max(240, intdiv($fin->getTimestamp() - $inicio->getTimestamp(), max(1, count($prospectos))));
+        $salto = max(5, intdiv($fin->getTimestamp() - $inicio->getTimestamp(), max(1, count($prospectos))));
         foreach (array_values($prospectos) as $n => $p) {
             $hora = $inicio->modify('+' . ($n * $salto + random_int(0, min(180, intdiv($salto, 3)))) . ' seconds');
             if ($hora >= $fin) {
@@ -120,24 +120,10 @@ final class Flujos
         return $tanda;
     }
 
-    /** Siguiente hora buena para un correo: 9:00 a 17:30 entre semana y 9:00 a 14:30 el sábado; nunca domingos ni festivos. */
+    /** Siguiente hora buena para un correo: la ventana de la prospección (lunes a viernes, 8:00 a 10:00 a. m., sin festivos). */
     public static function horaDeEnvio(DateTimeImmutable $desde): DateTimeImmutable
     {
-        $t = $desde->setTimezone(new DateTimeZone(self::ZONA));
-        for ($i = 0; $i < 40; $i++) {
-            $dia = $t->format('Y-m-d');
-            $cerrado = $t->format('N') === '7' || in_array($dia, Calendario::festivos((int) $t->format('Y')), true);
-            $abre = $t->setTime(9, 0);
-            $cierra = $t->format('N') === '6' ? $t->setTime(14, 30) : $t->setTime(17, 30);
-            if (!$cerrado && $t < $abre) {
-                $t = $abre;
-            }
-            if (!$cerrado && $t < $cierra) {
-                return $t->setTimezone(new DateTimeZone('UTC'));
-            }
-            $t = $t->modify('+1 day')->setTime(9, 0);
-        }
-        return $t->setTimezone(new DateTimeZone('UTC'));
+        return ProspeccionEnvio::siguienteVentana($desde);
     }
 
     /** ¿Por qué ya no le toca nada más del flujo? null si sigue. */

@@ -687,7 +687,7 @@
     "fechas_sprint": "14 – 25 dic 2026",
     "id": "T63",
     "area": "CRM",
-    "tarea": "Warm-up: los 6 correos ya están en el flujo (21/12). Para que salgan #4 y #5, pasa el [VALOR] y el [DESCUENTO]. Para el #6, el enlace de agenda. Mientras falten, nadie los recibe (la empresa espera en ese paso).",
+    "tarea": "Warm-up: los 6 correos están en el flujo y sus fechas se ajustan solas a cada empresa. El #6 tiene un botón de WhatsApp. Para que salgan #4 y #5 faltan [VALOR] y [DESCUENTO]; mientras falten, nadie los recibe.",
     "estado": "usuario",
     "responsable": "Tú",
     "fecha": "2026-12-20"

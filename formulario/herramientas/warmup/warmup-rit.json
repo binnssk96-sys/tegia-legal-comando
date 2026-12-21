@@ -44,11 +44,11 @@
     },
     {
       "n": 6,
-      "cuando": "7 días después del #5 (agregado al flujo; no sale mientras diga \"(link de calendario)\")",
+      "cuando": "7 días después del #5. Botón de WhatsApp para agendar (21/12); más adelante se cambia por la agenda de Google Calendar.",
       "en_flujo": true,
       "espera_dias": 7,
       "asunto": "{{contacto}}, ¿te ayudo con el reglamento de {{empresa}}?",
-      "cuerpo": "Hola, {{contacto}}:\n\nVi que revisaste nuestra información sobre la actualización del Reglamento Interno de Trabajo.\n\nSi te sirve, puedo revisar el reglamento actual de {{empresa}} y decirte en una llamada de 15 minutos qué le falta frente a la Ley 2466 de 2025. Sin costo y sin compromiso.\n\n¿Te queda bien esta semana o prefieres la próxima?\n\nAgéndate aquí: (link de calendario)\n\nSaludos,"
+      "cuerpo": "Hola, {{contacto}}:\n\nVi que revisaste nuestra información sobre la actualización del Reglamento Interno de Trabajo.\n\nSi te sirve, puedo revisar el reglamento actual de {{empresa}} y decirte en una llamada de 15 minutos qué le falta frente a la Ley 2466 de 2025. Sin costo y sin compromiso.\n\n¿Te queda bien esta semana o prefieres la próxima?\n\n[[Agendar por WhatsApp|https://wa.me/573046830354?text=Hola%2C%20quiero%20agendar%20la%20llamada%20de%2015%20minutos%20para%20revisar%20el%20Reglamento%20Interno%20de%20Trabajo%20de%20mi%20empresa]]\n\nSaludos,"
     }
   ]
 }

@@ -271,10 +271,9 @@ final class ProspeccionEnvio
     /** Reemplaza {{empresa}}, {{contacto}} y {{ciudad}}. */
     public static function renderizar(string $plantilla, array $p): string
     {
-        $contacto = trim((string) ($p['contacto'] ?? ''));
         return strtr($plantilla, [
             '{{empresa}}' => trim((string) ($p['empresa'] ?? '')),
-            '{{contacto}}' => $contacto !== '' ? self::nombrePropio($contacto) : 'equipo',
+            '{{contacto}}' => self::nombreSaludo((string) ($p['contacto'] ?? '')),
             '{{ciudad}}' => trim((string) ($p['ciudad'] ?? '')),
         ]);
     }
@@ -344,6 +343,20 @@ final class ProspeccionEnvio
     private static function dominio(array $cfg): string
     {
         return substr((string) strrchr((string) ($cfg['prospeccion_remitente'] ?? 'info@tegia-legal.com'), '@'), 1) ?: 'tegia-legal.com';
+    }
+
+    /**
+     * Nombre para el saludo: el representante legal en mayúscula inicial. Si el dato no parece el nombre de una persona
+     * (vacío, una empresa como representante, números, comas o arrobas), el saludo va a "equipo" para no saludar mal a nadie.
+     */
+    public static function nombreSaludo(string $contacto): string
+    {
+        $n = trim((string) preg_replace('/\s+/u', ' ', $contacto));
+        if ($n === '' || preg_match('/[\d,@;:()\/]/u', $n) || count(explode(' ', $n)) < 2
+            || preg_match('/\b(S\.?\s?A\.?\s?S|LTDA|S\.?\s?A|E\.?\s?U|S\.?\s?C\.?\s?A|SOCIEDAD|CORPORACI[OÓ]N|FUNDACI[OÓ]N|ASOCIACI[OÓ]N|COOPERATIVA|INVERSIONES|COMPA[NÑ][IÍ]A|GRUPO|CONSORCIO|UNI[OÓ]N TEMPORAL|HOLDING|EMPRESA)\b\.?/iu', $n)) {
+            return 'equipo';
+        }
+        return self::nombrePropio($n);
     }
 
     private static function nombrePropio(string $v): string

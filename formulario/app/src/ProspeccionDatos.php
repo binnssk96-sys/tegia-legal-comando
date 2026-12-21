@@ -285,7 +285,7 @@ final class ProspeccionDatos
     /** @return list<array<string,mixed>> */
     public function tandaDetalle(string $tanda): array
     {
-        $st = $this->db->prepare('SELECT c.*, p.empresa, p.origen, f.nombre AS flujo, f.id AS flujo_id FROM comunicaciones c LEFT JOIN prospectos p ON p.id = c.prospecto_id
+        $st = $this->db->prepare('SELECT c.*, p.empresa, p.origen, p.contacto, f.nombre AS flujo, f.id AS flujo_id FROM comunicaciones c LEFT JOIN prospectos p ON p.id = c.prospecto_id
             LEFT JOIN flujo_pasos fp ON fp.id = c.paso_id LEFT JOIN flujos f ON f.id = fp.flujo_id WHERE c.tanda = ? ORDER BY c.programado_en, c.id');
         $st->execute([$tanda]);
         return $st->fetchAll(PDO::FETCH_ASSOC);

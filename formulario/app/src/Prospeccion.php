@@ -77,6 +77,20 @@ final class Prospeccion
         };
     }
 
+    /** Avisos de flujos en borrador con pasos: para la administradora, enlace directo a aprobarlos; para el equipo, quién debe hacerlo. */
+    private function avisoFlujos(array $u): string
+    {
+        $h = '';
+        foreach ($this->d->flujos() as $f) {
+            if ($f['estado'] !== 'borrador' || (int) $f['pasos'] === 0) {
+                continue;
+            }
+            $h .= '<p class="alerta">El flujo «' . self::e((string) $f['nombre']) . '» espera aprobación'
+                . (Permisos::esAdmin($u) ? '. <a href="?vista=flujo&amp;id=' . (int) $f['id'] . '">Revisar y aprobar</a>' : ' de la administradora (entra con la cuenta madre para aprobarlo).') . '</p>';
+        }
+        return $h;
+    }
+
     /** Bloque para el inicio del panel: envíos por aprobar y seguimientos del día. */
     public function bloqueInicio(array $u): string
     {
@@ -85,10 +99,11 @@ final class Prospeccion
         }
         $por = array_filter($this->d->tandas(), static fn(array $t): bool => (int) $t['por_aprobar'] > 0);
         $seg = $this->d->seguimientos($this->hoy, 10);
-        if (!$por && !$seg) {
+        $avisos = $this->avisoFlujos($u);
+        if (!$por && !$seg && $avisos === '') {
             return '';
         }
-        $h = '<div class="cabecera"><h2>CRM</h2><a href="?vista=crm">Ir al CRM</a></div>';
+        $h = '<div class="cabecera"><h2>CRM</h2><a href="?vista=crm">Ir al CRM</a></div>' . $avisos;
         if ($por) {
             $h .= '<p class="alerta">' . self::n(count($por), 'envío del CRM espera', 'envíos del CRM esperan') . ' aprobación. <a href="?vista=tandas">Revisar</a></p>';
         }
@@ -131,7 +146,7 @@ final class Prospeccion
         $auto = $this->envio->automatico();
         $cuerpo = $this->subnav('crm') . '<p class="lead">Escríbele a empresas con flujos de correo aprobados y atiende a las que responden. Si una empresa responde, se suscribe, se vuelve cliente o pide no más correos, su flujo se detiene solo.</p>'
             . '<p class="pastilla ' . ($auto ? 'encendido' : 'apagado') . '">' . ($auto ? 'Envío automático encendido: los correos aprobados salen solos desde info@tegia-legal.com' : 'Envío manual: los correos aprobados aparecen en Envíos para mandarlos a mano') . '</p>'
-            . $guia;
+            . $guia . $this->avisoFlujos($u);
         if ($tandasPor) {
             $cuerpo .= '<p class="alerta">' . self::n(count($tandasPor), 'envío espera', 'envíos esperan') . ' aprobación. <a href="?vista=tandas">Revisar</a></p>';
         }
@@ -338,10 +353,12 @@ final class Prospeccion
         foreach ($items as $c) {
             $filas .= '<tr><td class="fecha">' . self::local((string) ($c['ocurrido_en'] ?? $c['programado_en'])) . '</td>'
                 . '<td><a href="?vista=prospecto&amp;id=' . (int) $c['prospecto_id'] . '">' . self::e((string) ($c['empresa'] ?? '')) . '</a><span class="sub">' . self::e((string) $c['correo']) . '</span></td>'
+                . '<td>' . self::e(self::saludoDe($this->envio->texto($c))) . '</td>'
                 . '<td>' . self::estadoEnvio((string) $c['estado']) . '</td></tr>';
         }
         $cuerpo .= '<div class="cabecera"><h2>' . count($items) . ' correos · ' . self::e(self::nombreCorreo($items[0])) . '</h2></div>'
-            . '<div class="tabla"><table><thead><tr><th scope="col">Hora</th><th scope="col">Para</th><th scope="col">Estado</th></tr></thead><tbody>' . $filas . '</tbody></table></div>';
+            . '<p class="sub">La columna Saludo muestra cómo empieza cada correo, con el representante legal registrado en la Cámara de Comercio. Si el dato no parece el nombre de una persona, el saludo va a «equipo». Si ves uno mal, cancélalo antes de aprobar o corrige el nombre en la ficha de la empresa.</p>'
+            . '<div class="tabla"><table><thead><tr><th scope="col">Hora</th><th scope="col">Para</th><th scope="col">Saludo</th><th scope="col">Estado</th></tr></thead><tbody>' . $filas . '</tbody></table></div>';
         return self::r('Envío del ' . self::fecha(self::localYmd((string) $items[0]['programado_en'])), $cuerpo);
     }
 
@@ -1120,6 +1137,13 @@ final class Prospeccion
                 : 'No hay empresas disponibles: sin contactar o sin respuesta, que no estén en otro flujo ni hayan estado en este.') . '</p>'];
         }
         return ['tanda' => $this->flujos->programarTanda($f, $pasos[0], $lista, $fecha, $inicio, $finVentana, (int) $u['id'])];
+    }
+
+    /** Primera línea del correo tal como sale (el saludo), para revisar a quién se le habla antes de aprobar. */
+    private static function saludoDe(string $texto): string
+    {
+        $plano = ProspeccionEnvio::textoPlano($texto);
+        return mb_substr(trim(strtok($plano, "\n") ?: ''), 0, 80);
     }
 
     private static function diaHabil(DateTimeImmutable $dia): bool

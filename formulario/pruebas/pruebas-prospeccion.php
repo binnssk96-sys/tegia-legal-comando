@@ -119,6 +119,10 @@ ok(str_contains($r['html'], 'Buenos días, equipo de Ejemplo S.A.S.:') && str_co
 ok(!str_contains($r['html'], 'flujo_aprobar') && str_contains($r['html'], 'espera la aprobación'), 'quien no es administradora no ve el botón de aprobar');
 ok(str_contains($get($sb, ['vista' => 'flujos'])['html'], 'Reforma laboral (RIT)'), 'la lista de flujos lo muestra');
 ok($post($sb, ['accion' => 'flujo_aprobar', 'id' => $fid, 'confirmo' => '1'])['codigo'] === 403, 'solo la administradora aprueba flujos');
+$enlaceAprobar = 'Revisar y aprobar';
+ok(str_contains($get($sa, ['vista' => 'crm'])['html'], '?vista=flujo&amp;id=' . $fid . '">' . $enlaceAprobar) && str_contains($get($sa, ['vista' => 'inicio'])['html'], $enlaceAprobar),
+    'el resumen del CRM y el inicio le avisan a la administradora que hay un flujo por aprobar, con enlace directo');
+ok(str_contains($get($sb, ['vista' => 'crm'])['html'], 'cuenta madre') && !str_contains($get($sb, ['vista' => 'crm'])['html'], $enlaceAprobar), 'al equipo le dice que lo aprueba la cuenta madre');
 $r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-11', 'cantidad' => '5']);
 ok($r['codigo'] === 400 && str_contains($r['html'], 'flujo aprobado'), 'no se inscribe a nadie en un flujo en borrador');
 $p1 = $pasos[0];
@@ -129,6 +133,7 @@ ok($post($sa, ['accion' => 'flujo_aprobar', 'id' => $fid])['codigo'] === 400, 'a
 $post($sa, ['accion' => 'paso_guardar', 'flujo' => $fid, 'id' => (string) $p1['id'], 'tipo' => 'correo', 'espera_dias' => '0', 'asunto' => $p1['asunto'], 'cuerpo' => $p1['cuerpo']]);
 $r = $post($sa, ['accion' => 'flujo_aprobar', 'id' => $fid, 'confirmo' => '1']);
 ok(str_contains((string) $r['redirigir'], 'ok=aprobado') && $pd->flujo((int) $fid)['estado'] === 'aprobado' && $pd->paso((int) $p1['id'])['cuerpo'] === $p1['cuerpo'], 'la administradora lo aprueba');
+ok(!str_contains($get($sa, ['vista' => 'crm'])['html'], $enlaceAprobar), 'aprobado el flujo, el aviso desaparece');
 $r = $post($sb, ['accion' => 'flujo_crear', 'nombre' => 'Datos personales', 'descripcion' => 'Prueba']);
 preg_match('/id=(\d+)/', (string) $r['redirigir'], $mf);
 $f2 = $mf[1] ?? '0';
@@ -478,6 +483,17 @@ $malo = ProspeccionEnvio::bloques("[[Clic aquí|https://evil.example/x]]");
 ok($malo[1][0]['url'] === '' && str_contains($malo[1][0]['texto'], 'evil.example'), 'solo se vuelven botón los enlaces a wa.me o a tegialegal.com');
 ok(str_contains($m['content'][0]['value'], 'responde «No más correos»') && str_contains($m['content'][1]['value'], 'No más correos'), 'todo correo de prospección dice cómo pedir no más correos');
 ok(!str_contains(ProspeccionEnvio::mailto($cfg, 'a@b.co', 'A', $txt, 'camara'), '%5B%5B'), 'el enlace para enviar a mano tampoco lleva las marcas');
+
+echo "Nombre en el saludo\n";
+ok(ProspeccionEnvio::nombreSaludo('JUAN CARLOS PEREZ DE LA OSSA') === 'Juan Carlos Perez de la Ossa' && ProspeccionEnvio::nombreSaludo('  maría   GÓMEZ ') === 'María Gómez', 'el representante legal va con mayúscula inicial');
+ok(ProspeccionEnvio::nombreSaludo('') === 'equipo' && ProspeccionEnvio::nombreSaludo('INVERSIONES ABC S.A.S.') === 'equipo' && ProspeccionEnvio::nombreSaludo('CONSTRUCTORA XYZ SAS') === 'equipo'
+    && ProspeccionEnvio::nombreSaludo('PEREZ, JUAN') === 'equipo' && ProspeccionEnvio::nombreSaludo('JUAN') === 'equipo' && ProspeccionEnvio::nombreSaludo('GRUPO EMPRESARIAL DEL SUR') === 'equipo'
+    && ProspeccionEnvio::nombreSaludo('C.C. 123456') === 'equipo', 'si no parece el nombre de una persona, saluda a «equipo»');
+ok(ProspeccionEnvio::renderizar('Hola, {{contacto}}:', ['contacto' => 'ANA SASTRE LOPEZ']) === 'Hola, Ana Sastre Lopez:', 'no confunde apellidos con siglas de empresa');
+$reloj['t'] = $reloj['t']->modify('+2 minutes');
+[$sa, $sb, $sc] = $sesiones();
+$ht = $get($sb, ['vista' => 'tanda', 't' => $tanda])['html'];
+ok(str_contains($ht, '<th scope="col">Saludo</th>') && str_contains($ht, '<td>Buenos días, equipo de Alfa Ingeniería S.A.S.:</td>'), 'el envío muestra el saludo de cada correo antes de aprobar');
 
 echo "Bitácora\n";
 $acc = $db->query('SELECT accion FROM registro_panel')->fetchAll(PDO::FETCH_COLUMN);

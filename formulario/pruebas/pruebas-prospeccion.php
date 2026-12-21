@@ -507,6 +507,8 @@ echo "\nDatos por completar en un correo del flujo\n";
 ok(ProspeccionEnvio::pendientes('Reciben [DESCUENTO] sobre [VALOR]. Agéndate aquí: (link de calendario) [[Vista previa: x]] [[Ir|https://wa.me/1]] [Muestra 1/6] {{contacto}}')
     === ['[DESCUENTO]', '[VALOR]', '(link de calendario)'], 'detecta [VALOR], [DESCUENTO] y (link de …), pero no los botones, la vista previa ni las variables');
 ok(ProspeccionEnvio::pendientes('Hola, {{contacto}}: sin nada pendiente.') === [], 'un texto completo no tiene pendientes');
+ok(count(ProspeccionEnvio::pendientes("Hola, {{nombre}}:")) === 1 && str_starts_with(ProspeccionEnvio::pendientes("Hola, {{nombre}}:")[0], '{{nombre}}'), 'una variable que no existe ({{nombre}}) cuenta como dato por completar');
+ok(count(ProspeccionEnvio::pendientes("[[Vista previa: El jueves se acaba.\nHola, {{contacto}}: hasta el {{fecha_limite}}.")) === 1, 'una marca [[ sin cerrar cuenta como dato por completar; {{fecha_limite}} sí es válida');
 $ff = (string) $reloj['t']->format('Y-m-d H:i:s');
 $fp = $pd->crearFlujo('Prueba de pendientes', null, 1, $ff);
 $pd->guardarPaso($fp, null, ['tipo' => 'correo', 'espera_dias' => 0, 'asunto' => 'Uno', 'cuerpo' => 'Hola, {{contacto}}:', 'tarea' => null], $ff);

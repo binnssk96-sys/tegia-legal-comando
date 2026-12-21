@@ -280,6 +280,19 @@ final class ProspeccionEnvio
                 $r[$x] = true;
             }
         }
+        // Variables que el sistema no conoce (p. ej. {{nombre}}): saldrían tal cual en el correo.
+        preg_match_all('/\{\{\s*([^{}]*?)\s*\}\}/u', $texto, $v);
+        foreach ($v[1] as $i => $nombre) {
+            if (!in_array($nombre, ['contacto', 'empresa', 'ciudad', 'fecha_limite'], true)) {
+                $r[$v[0][$i] . ' (usa {{contacto}}, {{empresa}}, {{ciudad}} o {{fecha_limite}})'] = true;
+            }
+        }
+        // Una marca [[ … ]] sin cerrar (o al revés) se vería como texto suelto dentro del correo.
+        foreach (preg_split('/\R/u', $texto) as $linea) {
+            if (substr_count($linea, '[[') !== substr_count($linea, ']]')) {
+                $r['cerrar [[ … ]] en «' . mb_substr(trim($linea), 0, 40) . '…»'] = true;
+            }
+        }
         return array_keys($r);
     }
 

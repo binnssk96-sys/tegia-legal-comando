@@ -339,7 +339,8 @@ echo "Calentamiento\n";
 $k = ProspeccionEnvio::cupo($pd, col('2026-12-18 10:00'));
 ok($k['dia'] === 6 && $k['cupo'] === 150, 'cuenta días hábiles: el viernes 18 es el día 6 (150 al día)');
 ok(ProspeccionEnvio::diaCalentamiento(col('2026-12-11 09:00')->format('Y-m-d H:i:s'), col('2026-12-29 09:00')) === 12
-    && ProspeccionEnvio::CUPOS[min(12, count(ProspeccionEnvio::CUPOS)) - 1] === 550, 'salta sábados, domingos y festivos; desde el día 10 se queda en 550');
+    && ProspeccionEnvio::CUPOS[min(12, count(ProspeccionEnvio::CUPOS)) - 1] === 900 && ProspeccionEnvio::CUPOS[10] === 700,
+    'salta sábados, domingos y festivos; el día 11 son 700 y desde el día 12 se queda en 900');
 for ($i = 0; $i < 20; $i++) {
     $pd->registrar(['correo' => "r{$i}@x.co", 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1, 'estado' => 'enviado', 'ocurrido_en' => col('2026-12-17 10:00')->format('Y-m-d H:i:s'), 'creado_en' => '2026-12-17']);
 }
@@ -653,6 +654,35 @@ $h = $get($sa, ['vista' => 'flujo', 'id' => (string) $fz])['html'];
 ok(str_contains($h, '✓ 12 enviados') && str_contains($h, '12 programados') && str_contains($h, '✓ Aprobado por María Camila'), 'el calendario y los correos muestran lo enviado, lo programado y quién aprobó');
 $h = $get($sa, ['vista' => 'analiticas'])['html'];
 ok(str_contains($h, 'Warm-up de prueba') && str_contains($h, 'Email #1'), 'las analíticas muestran el flujo por su ID y cada email');
+
+echo "El email #1 va primero\n";
+$reloj['t'] = col('2027-01-22 09:00');
+$k = ProspeccionEnvio::cupo($pd, $reloj['t']);
+$libre = $k['cupo'] - $k['enviados_hoy'];
+$sueltos = [];
+for ($i = 0; $i < $libre; $i++) {
+    $sueltos[] = $pd->registrar(['correo' => "primero{$i}@x.co", 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1, 'estado' => 'programado',
+        'programado_en' => col('2027-01-22 09:50')->format('Y-m-d H:i:s'), 'creado_en' => '2027-01-21']);
+}
+$antes = $seg(2);
+$envioAuto->procesar();
+ok($libre > 0 && $seg(2) === $antes, 'si los #1 de hoy necesitan todo el cupo, los seguimientos esperan aunque ya les toque');
+$db->exec("UPDATE comunicaciones SET programado_en = '" . col('2027-01-22 08:30')->format('Y-m-d H:i:s') . "' WHERE id = " . (int) $sueltos[0]);
+$cola = $pd->porEnviar(col('2027-01-22 09:00')->format('Y-m-d H:i:s'), 5);
+ok((int) $cola[0]['id'] === (int) $sueltos[0] && ProspeccionEnvio::esPrimero($cola[0]) && !ProspeccionEnvio::esPrimero($cola[1]), 'en la cola, el #1 va antes que los seguimientos que llevan más tiempo esperando');
+$db->exec("UPDATE comunicaciones SET estado = 'cancelado' WHERE id IN (" . implode(',', array_map('intval', $sueltos)) . ")");
+$envioAuto->procesar();
+ok($seg(2) < $antes, 'sin #1 pendientes, los seguimientos usan el cupo');
+$pp = [['tipo' => 'correo', 'espera_dias' => 0], ['tipo' => 'correo', 'espera_dias' => 7]];
+$sim = Flujos::simular([['g' => 'A', 'orden' => 1, 'n' => 10, 'dia' => '2027-02-01'], ['g' => 'B', 'orden' => 1, 'n' => 10, 'dia' => '2027-02-08']], $pp, '2027-02-01', fn(string $d): int => 10);
+ok($sim['A'][1] === ['2027-02-01', '2027-02-01'] && $sim['A'][2] === ['2027-02-09', '2027-02-09'] && $sim['B'][2] === ['2027-02-15', '2027-02-15'],
+    'la simulación pone primero el #1 del grupo nuevo y corre un día el #2 del grupo anterior');
+$sim = Flujos::simular([['g' => 'A', 'orden' => 1, 'n' => 10, 'dia' => '2027-02-01']], $pp, '2027-02-01', fn(string $d): int => 6);
+ok($sim['A'][1] === ['2027-02-01', '2027-02-02'] && $sim['A'][2] === ['2027-02-08', '2027-02-09'], 'si el cupo no alcanza, el grupo sale en varios días y cada empresa recibe el #2 una semana después del #1');
+ProspeccionEnvio::fijarVentana('09:00', '12:00');
+$hor = ProspeccionEnvio::horario();
+ProspeccionEnvio::fijarVentana('08:00', '10:00');
+ok($hor === '9:00 a. m. a 12:00 m.' && ProspeccionEnvio::horario() === '8:00 a 10:00 a. m.', 'el horario se escribe bien con la ventana de 9:00 a 12:00');
 
 echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
 exit($fallas ? 1 : 0);

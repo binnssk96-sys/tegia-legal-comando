@@ -15,14 +15,19 @@ use DateTimeZone;
  *  3. La tanda aprobada en el panel por la administradora.
  *  4. Horario de la Ley 2300 (L–V 7–19, sáb 8–15, sin domingos ni festivos) y un comercial por semana a cada correo,
  *     contando también la secuencia del sitio.
- *  5. Ventana del plan de warm-up: lunes a viernes, 2 horas (por defecto 8:00 a 10:00; en producción 9:00 a 11:00, ver bootstrap), sin sábados, domingos ni festivos.
+ *  5. Ventana de envío: lunes a viernes (por defecto 8:00 a 10:00; en producción 9:00 a 12:00, ver bootstrap), sin sábados, domingos ni festivos.
  *  6. Cupo diario del calentamiento (por día hábil) y freno si los rebotes suben.
  * Además: el cupo del día se reparte entre las pasadas del cron (cada 10 min) que quedan en la ventana, sin ráfagas grandes.
+ * El email #1 va primero: los seguimientos solo usan el cupo que no necesitan los #1 programados para hoy (pedido del usuario, 21/12/2026:
+ * que toda la base reciba el #1 antes del 19 de enero y después salgan los demás lo antes posible).
  */
 final class ProspeccionEnvio
 {
-    /** Calentamiento del buzón nuevo (Warm-Up Plan RIT revisado el 20/12/2026): correos por día hábil desde el primer día de envío. */
-    public const CUPOS = [20, 30, 50, 70, 92, 150, 250, 350, 450, 550];
+    /**
+     * Calentamiento del buzón nuevo (Warm-Up Plan RIT revisado el 20/12/2026) y luego 700 y 900: correos por día hábil desde el primer día de envío.
+     * 900 deja margen bajo el límite de Hostinger (1.000 salientes cada 24 h) para las respuestas desde el mismo buzón.
+     */
+    public const CUPOS = [20, 30, 50, 70, 92, 150, 250, 350, 450, 550, 700, 900];
     /** Ventana de envío del plan (hora de Colombia, lunes a viernes). */
     public const VENTANA = ['08:00', '10:00'];
     /** Ventana vigente (la fija el bootstrap con fijarVentana; las pruebas usan la de por defecto). */
@@ -42,15 +47,19 @@ final class ProspeccionEnvio
         return self::$ventana;
     }
 
-    /** "9:00 a 11:00 a. m." */
+    /** "9:00 a 11:00 a. m." o "9:00 a. m. a 12:00 m." */
     public static function horario(): string
     {
         $h = static function (string $x): string {
             [$hh, $mm] = array_map('intval', explode(':', $x));
             return ($hh > 12 ? $hh - 12 : $hh) . ':' . str_pad((string) $mm, 2, '0', STR_PAD_LEFT);
         };
+        $suf = static function (string $x): string {
+            $m = (int) substr($x, 0, 2) * 60 + (int) substr($x, 3, 2);
+            return $m < 720 ? 'a. m.' : ($m === 720 ? 'm.' : 'p. m.');
+        };
         [$a, $b] = self::$ventana;
-        return $h($a) . ' a ' . $h($b) . ((int) substr($b, 0, 2) < 12 ? ' a. m.' : ((int) substr($a, 0, 2) >= 12 ? ' p. m.' : ''));
+        return $suf($a) === $suf($b) ? $h($a) . ' a ' . $h($b) . ' ' . $suf($b) : $h($a) . ' ' . $suf($a) . ' a ' . $h($b) . ' ' . $suf($b);
     }
     /** Mínimo y máximo de correos por pasada del cron. */
     public const POR_PASADA = 3;
@@ -191,10 +200,19 @@ final class ProspeccionEnvio
         }
         $ahora = ($this->reloj)();
         $k = self::cupo($this->d, $ahora);
-        $limite = self::porPasada(max(0, $k['cupo'] - $k['enviados_hoy']), $ahora);
+        $restante = max(0, $k['cupo'] - $k['enviados_hoy']);
+        $limite = self::porPasada($restante, $ahora);
+        // Cupo guardado para los #1 que faltan hoy: los seguimientos solo usan lo que sobra.
+        $finDeHoy = $ahora->setTimezone(new DateTimeZone(self::ZONA))->modify('+1 day')->setTime(0, 0);
+        $reserva = $this->d->primerosPorEnviar(self::f($finDeHoy));
         foreach ($this->d->porEnviar(self::f($ahora), $limite + 20) as $c) {
             if ($r['enviados'] >= $limite) {
                 break;
+            }
+            if (self::esPrimero($c)) {
+                $reserva = max(0, $reserva - 1);
+            } elseif ($restante - $r['enviados'] <= $reserva) {
+                break;   // vienen ordenados: primero los #1, después los seguimientos
             }
             $v = $this->verificar($c, $ahora);
             if ($v['accion'] === 'cancelar') {
@@ -224,6 +242,12 @@ final class ProspeccionEnvio
             }
         }
         return $r;
+    }
+
+    /** ¿Es un email #1 (o un envío suelto)? Esos van antes que los seguimientos. */
+    public static function esPrimero(array $c): bool
+    {
+        return ($c['paso_id'] ?? null) === null || (int) ($c['paso_orden'] ?? 1) === 1;
     }
 
     /**

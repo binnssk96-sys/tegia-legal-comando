@@ -170,6 +170,68 @@ final class Flujos
         return $r;
     }
 
+    /**
+     * Simula la cola de envíos día a día con el cupo del calentamiento: primero los email #1 (en su día), después los seguimientos en orden de llegada,
+     * cada uno al menos 7 días después del anterior de esa empresa (Ley 2300). Supone que nadie responde.
+     * @param list<array{g:string,orden:int,n:int,dia:string}> $items lo que falta: grupo, paso, empresas y desde qué día (Y-m-d, hora de Colombia)
+     * @param list<array<string,mixed>> $pasos del flujo, en orden
+     * @param callable(string):int $cupoDe cupo libre de ese día (Y-m-d)
+     * @return array<string,array<int,array{0:string,1:string}>> grupo => paso => [primer día, último día]
+     */
+    public static function simular(array $items, array $pasos, string $hoy, callable $cupoDe, int $maxDias = 400): array
+    {
+        $pasos = array_values($pasos);
+        $r = [];
+        $cola = [];
+        // Pone en $destino lo que le toca a la empresa desde el paso $orden; las tareas no gastan cupo y pasan el mismo día.
+        $poner = static function (array &$destino, string $g, int $orden, int $n, string $dia) use (&$r, $pasos): void {
+            while ($n > 0 && isset($pasos[$orden - 1]) && $pasos[$orden - 1]['tipo'] !== 'correo') {
+                $r[$g][$orden] ??= [$dia, $dia];
+                $orden++;
+            }
+            if ($n > 0 && isset($pasos[$orden - 1])) {
+                $destino[] = ['g' => $g, 'orden' => $orden, 'n' => $n, 'dia' => $dia];
+            }
+        };
+        foreach ($items as $x) {
+            $poner($cola, (string) $x['g'], (int) $x['orden'], (int) $x['n'], max($hoy, (string) $x['dia']));
+        }
+        $d = new DateTimeImmutable($hoy, new DateTimeZone(self::ZONA));
+        for ($k = 0; $k < $maxDias && $cola; $k++, $d = $d->modify('+1 day')) {
+            if (!ProspeccionEnvio::diaDeEnvio($d)) {
+                continue;
+            }
+            $ymd = $d->format('Y-m-d');
+            $cupo = $cupoDe($ymd);
+            usort($cola, static fn(array $a, array $b): int => [$a['orden'] === 1 ? 0 : 1, $a['dia'], $a['g']] <=> [$b['orden'] === 1 ? 0 : 1, $b['dia'], $b['g']]);
+            $sigue = [];
+            foreach ($cola as $x) {
+                if ($x['dia'] > $ymd || $cupo <= 0) {
+                    $sigue[] = $x;
+                    continue;
+                }
+                $m = min($cupo, $x['n']);
+                $cupo -= $m;
+                $r[$x['g']][$x['orden']] = [$r[$x['g']][$x['orden']][0] ?? $ymd, $ymd];
+                $sig = $x['orden'] + 1;
+                if (isset($pasos[$sig - 1])) {
+                    $espera = max((int) $pasos[$sig - 1]['espera_dias'], $pasos[$sig - 1]['tipo'] === 'correo' ? 7 : 0);
+                    $prox = $d->modify('+' . $espera . ' days');
+                    for ($j = 0; $j < 15 && !ProspeccionEnvio::diaDeEnvio($prox); $j++) {
+                        $prox = $prox->modify('+1 day');
+                    }
+                    $poner($sigue, $x['g'], $sig, $m, $prox->format('Y-m-d'));
+                }
+                if ($x['n'] > $m) {
+                    $x['n'] -= $m;
+                    $sigue[] = $x;
+                }
+            }
+            $cola = $sigue;
+        }
+        return $r;
+    }
+
     /** Días desde el paso $orden (1, 2…) hasta el último paso posterior que también usa {{fecha_limite}}: así el #4 y el #5 dicen la misma fecha. */
     public static function diasHastaElUltimoConFecha(array $pasos, int $orden): int
     {

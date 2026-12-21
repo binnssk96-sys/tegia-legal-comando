@@ -736,9 +736,19 @@ final class Prospeccion
         foreach ($this->d->matrizFlujo($id) as $m) {
             $matriz[(string) $m['tanda']][(int) $m['paso_id']][(string) $m['estado']] = $m;
         }
+        // Un grupo que se canceló entero antes de salir no aporta nada al calendario.
+        $grupos = array_values(array_filter($grupos, static function (array $g) use ($matriz): bool {
+            foreach ($matriz[(string) $g['tanda']] ?? [] as $porEstado) {
+                if (isset($porEstado['enviado'])) {
+                    return true;
+                }
+            }
+            return (int) $g['activas'] + (int) $g['por_aprobar'] > 0;
+        }));
         $celdas = [];
         $rango = [];
         $proximo = null;
+        $sim = $this->simularFlujo($grupos, $matriz, $pasos);
         foreach ($grupos as $g) {
             $t = (string) $g['tanda'];
             $vivas = (int) $g['activas'] + (int) $g['por_aprobar'];
@@ -748,13 +758,23 @@ final class Prospeccion
                 $orden = $i + 1;
                 $x = $matriz[$t][(int) $p['id']] ?? [];
                 $c = ['enviado' => (int) ($x['enviado']['n'] ?? 0), 'programado' => (int) ($x['programado']['n'] ?? 0), 'por_aprobar' => (int) ($x['por_aprobar']['n'] ?? 0),
-                    'cancelado' => (int) ($x['cancelado']['n'] ?? 0) + (int) ($x['fallido']['n'] ?? 0), 'fecha' => null, 'prevista' => false, 'vivas' => $vivas];
+                    'cancelado' => (int) ($x['cancelado']['n'] ?? 0) + (int) ($x['fallido']['n'] ?? 0), 'fecha' => null, 'hasta' => null, 'prevista' => false, 'vivas' => $vivas];
                 foreach (['enviado', 'programado', 'por_aprobar'] as $e) {
                     if (isset($x[$e]) && ($c['fecha'] === null || (string) $x[$e]['desde'] < $c['fecha'])) {
                         $c['fecha'] = (string) $x[$e]['desde'];
                     }
                 }
-                if ($c['fecha'] === null && $vivas > 0 && isset($prev[$orden])) {
+                $s = $sim[$t][$orden] ?? null;
+                if ($s !== null && $c['enviado'] === 0 && $c['programado'] + $c['por_aprobar'] > 0 && $s[0] > self::localYmd((string) $c['fecha'])) {
+                    // Programado, pero la cola no alcanza ese día: sale cuando le toque.
+                    $c['fecha'] = $this->inicioVentana($s[0]);
+                    $c['hasta'] = $s[1];
+                } elseif ($c['fecha'] === null && $vivas > 0 && $s !== null) {
+                    // Prevista según la cola de envíos (cupo diario, el #1 primero, 7 días entre correos).
+                    $c['fecha'] = $this->inicioVentana($s[0]);
+                    $c['hasta'] = $s[1];
+                    $c['prevista'] = true;
+                } elseif ($c['fecha'] === null && $vivas > 0 && isset($prev[$orden])) {
                     // Prevista: desde la fecha real del paso anterior, si ya existe; si no, desde el inicio del grupo.
                     $c['fecha'] = ($base !== null ? Flujos::horaDeEnvio($base->modify('+' . max(0, (int) $p['espera_dias']) . ' days')) : $prev[$orden])->format('Y-m-d H:i:s');
                     $c['prevista'] = true;
@@ -773,13 +793,81 @@ final class Prospeccion
         return ['grupos' => $grupos, 'celdas' => $celdas, 'rango' => $rango, 'proximo' => $proximo];
     }
 
+    /**
+     * Fechas que salen de la cola de envíos para cada grupo y correo que falta.
+     * @return array<string,array<int,array{0:string,1:string}>>
+     */
+    private function simularFlujo(array $grupos, array $matriz, array $pasos): array
+    {
+        $items = [];
+        foreach ($grupos as $g) {
+            $t = (string) $g['tanda'];
+            $vivas = (int) $g['activas'] + (int) $g['por_aprobar'];
+            if ($vivas === 0) {
+                continue;
+            }
+            $libres = $vivas;
+            foreach ($pasos as $i => $p) {
+                $x = $matriz[$t][(int) $p['id']] ?? [];
+                foreach (['programado', 'por_aprobar'] as $e) {
+                    if (isset($x[$e]) && $libres > 0) {
+                        $n = min($libres, (int) $x[$e]['n']);
+                        $libres -= $n;
+                        $items[] = ['g' => $t, 'orden' => $i + 1, 'n' => $n, 'dia' => self::localYmd((string) $x[$e]['desde'])];
+                    }
+                }
+            }
+            // Las que ya recibieron un correo y esperan el siguiente.
+            foreach ($pasos as $i => $p) {
+                $sig = $pasos[$i + 1] ?? null;
+                $x = $matriz[$t][(int) $p['id']]['enviado'] ?? null;
+                if ($sig === null || $x === null || $libres <= 0) {
+                    continue;
+                }
+                $y = $matriz[$t][(int) $sig['id']] ?? [];
+                $tocadas = array_sum(array_map(static fn(array $v): int => (int) $v['n'], $y));
+                $n = min($libres, (int) $x['n'] - $tocadas);
+                if ($n > 0) {
+                    $libres -= $n;
+                    $dia = Flujos::horaDeEnvio((new DateTimeImmutable((string) $x['hasta'], new DateTimeZone('UTC')))->modify('+' . max(0, (int) $sig['espera_dias']) . ' days'));
+                    $items[] = ['g' => $t, 'orden' => $i + 2, 'n' => $n, 'dia' => self::localYmd($dia->format('Y-m-d H:i:s'))];
+                }
+            }
+        }
+        if ($items === []) {
+            return [];
+        }
+        $hoy = $this->ahora->setTimezone(new DateTimeZone(self::ZONA));
+        [, $cierra] = ProspeccionEnvio::ventanaDe($hoy);
+        $k = ProspeccionEnvio::cupo($this->d, $this->ahora);
+        $inicio = $this->d->inicioCalentamiento();
+        $cupoDe = static function (string $ymd) use ($hoy, $cierra, $k, $inicio): int {
+            if ($ymd === $hoy->format('Y-m-d')) {
+                return $hoy >= $cierra ? 0 : max(0, $k['cupo'] - $k['enviados_hoy']);
+            }
+            $dia = ProspeccionEnvio::diaCalentamiento($inicio, new DateTimeImmutable($ymd . ' 12:00', new DateTimeZone(self::ZONA)));
+            return ProspeccionEnvio::CUPOS[min($dia, count(ProspeccionEnvio::CUPOS)) - 1];
+        };
+        return Flujos::simular($items, $pasos, $hoy->format('Y-m-d'), $cupoDe);
+    }
+
+    /** Apertura de la ventana de envío de ese día (Y-m-d, hora de Colombia), en UTC. */
+    private function inicioVentana(string $ymd): string
+    {
+        [$abre] = ProspeccionEnvio::ventanaDe(new DateTimeImmutable($ymd . ' 12:00', new DateTimeZone(self::ZONA)));
+        return $abre->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    }
+
     /** Una celda del calendario: fecha y estado de un correo para un grupo. */
     private function celda(?array $c, array $paso, bool $conFecha = true): string
     {
         if ($c === null || $c['fecha'] === null) {
             return '<span class="sub">—</span>';
         }
-        $fecha = $conFecha ? '<span class="cel-fecha">' . ($c['prevista'] ? '<span class="prev">≈</span> ' : '') . self::fechaCorta((string) $c['fecha']) . '</span>' : '';
+        $texto = $c['hasta'] ?? null
+            ? self::fechaDia(self::localYmd((string) $c['fecha'])) . ($c['hasta'] !== self::localYmd((string) $c['fecha']) ? ' – ' . self::fechaDia((string) $c['hasta']) : '')
+            : self::fechaCorta((string) $c['fecha']);
+        $fecha = $conFecha ? '<span class="cel-fecha">' . ($c['prevista'] ? '<span class="prev">≈</span> ' : '') . $texto . '</span>' : '';
         if ($c['prevista']) {
             if (ProspeccionEnvio::pendientes((string) $paso['asunto'] . "\n" . (string) $paso['cuerpo'])) {
                 return $fecha . '<span class="chip alerta">Falta completar</span>';
@@ -803,6 +891,15 @@ final class Prospeccion
     }
 
     /** "mar 22 dic, 9:00" (hora de Colombia) */
+    /** "mié 20 ene" (Y-m-d, hora de Colombia). */
+    private static function fechaDia(string $ymd): string
+    {
+        $d = new DateTimeImmutable($ymd);
+        $dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+        $meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        return $dias[(int) $d->format('N') - 1] . ' ' . (int) $d->format('j') . ' ' . $meses[(int) $d->format('n') - 1];
+    }
+
     private static function fechaCorta(string $utc): string
     {
         $d = (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(self::ZONA));
@@ -838,7 +935,7 @@ final class Prospeccion
             . '<label for="pg-lote">Base</label><select id="pg-lote" name="lote" required><option value="" disabled selected>Elige una base…</option>' . $opc . '</select>'
             . '<label for="in-fecha' . $fid . '">Primer día</label><input id="in-fecha' . $fid . '" name="fecha" type="date" min="' . $this->hoy . '" value="' . self::localYmd($dia->format('Y-m-d H:i:s')) . '" required>'
             . '<fieldset class="opciones"><legend>¿A cuántas?</legend>'
-            . '<label class="check"><input type="radio" name="repetir" value="toda" checked> <span><b>A toda la base</b>, con el plan de calentamiento: 20, 30, 50… hasta 550 correos al día, contando los seguimientos. '
+            . '<label class="check"><input type="radio" name="repetir" value="toda" checked> <span><b>A toda la base</b>, con el plan de calentamiento: 20, 30, 50… hasta 900 correos al día. El email #1 va primero; los seguimientos usan el cupo que sobra. '
             . 'El sistema reparte las empresas en grupos diarios hasta terminar la base.</span></label>'
             . '<label class="check"><input type="radio" name="repetir" value="1"> <span><b>Un solo grupo</b>, ese día, de <input name="cantidad" type="number" min="1" max="' . max(1, max(ProspeccionEnvio::CUPOS)) . '" value="' . max(1, (int) $k['cupo']) . '" class="corto" aria-label="Cuántas empresas"> empresas (como máximo, el cupo del día).</span></label>'
             . '</fieldset>'
@@ -919,7 +1016,7 @@ final class Prospeccion
             . '<option value="2">Cada semana, 2 semanas</option><option value="3">Cada semana, 3 semanas</option><option value="4">Cada semana, 4 semanas</option>'
             . '<option value="6">Cada semana, 6 semanas</option><option value="8">Cada semana, 8 semanas</option></select>'
             . '<p class="sub">Hoy el cupo es de ' . (int) $k['cupo'] . ' correos al día (calentamiento). Los correos se reparten de ' . ProspeccionEnvio::horario() . ', de lunes a viernes. '
-            . 'Con "Calentamiento" se programa un envío por día hábil con la cantidad del plan (20, 30, 50… hasta 550); la cantidad de arriba no aplica. Cada envío queda por aprobar.</p>'
+            . 'Con "Calentamiento" se programa un envío por día hábil con la cantidad del plan (20, 30, 50… hasta 900); la cantidad de arriba no aplica. Cada envío queda por aprobar.</p>'
             . '<button type="submit"' . ($disponibles ? '' : ' disabled') . '>Programar (queda por aprobar)</button></form>';
     }
 

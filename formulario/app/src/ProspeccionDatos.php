@@ -325,13 +325,24 @@ final class ProspeccionDatos
     /** @return list<array<string,mixed>> aprobados cuya hora ya llegó (o llega antes de $hasta); los de un flujo en pausa esperan */
     public function porEnviar(string $hasta, int $limite = 50): array
     {
-        $st = $this->db->prepare("SELECT c.*, p.empresa, p.origen, p.estado AS estado_prospecto, p.contacto_id, p.cliente_id FROM comunicaciones c
+        $st = $this->db->prepare("SELECT c.*, p.empresa, p.origen, p.estado AS estado_prospecto, p.contacto_id, p.cliente_id, fp.orden AS paso_orden FROM comunicaciones c
             LEFT JOIN prospectos p ON p.id = c.prospecto_id LEFT JOIN inscripciones i ON i.id = c.inscripcion_id LEFT JOIN flujos f ON f.id = i.flujo_id
             LEFT JOIN flujo_pasos fp ON fp.id = c.paso_id
             WHERE c.estado = 'programado' AND c.programado_en <= ? AND (c.inscripcion_id IS NULL OR f.estado = 'aprobado') AND (c.paso_id IS NULL OR fp.aprobado_en IS NOT NULL)
-            ORDER BY c.programado_en, c.id LIMIT " . max(1, $limite));
+            ORDER BY CASE WHEN c.paso_id IS NULL OR fp.orden = 1 THEN 0 ELSE 1 END, c.programado_en, c.id LIMIT " . max(1, $limite));
         $st->execute([$hasta]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Emails #1 (y envíos sueltos) listos para salir y programados hasta $hasta (UTC): el cupo que se les guarda antes de mandar seguimientos. */
+    public function primerosPorEnviar(string $hasta): int
+    {
+        $st = $this->db->prepare("SELECT COUNT(*) FROM comunicaciones c LEFT JOIN inscripciones i ON i.id = c.inscripcion_id LEFT JOIN flujos f ON f.id = i.flujo_id
+            LEFT JOIN flujo_pasos fp ON fp.id = c.paso_id
+            WHERE c.estado = 'programado' AND c.direccion = 'enviado' AND c.programado_en < ? AND (c.inscripcion_id IS NULL OR f.estado = 'aprobado')
+            AND (c.paso_id IS NULL OR (fp.aprobado_en IS NOT NULL AND fp.orden = 1))");
+        $st->execute([$hasta]);
+        return (int) $st->fetchColumn();
     }
 
     public function marcar(int $id, string $estado, string $ahora, ?string $messageId = null, ?int $usuario = null): void

@@ -665,10 +665,10 @@
     "fechas_sprint": "14 – 25 dic 2026",
     "id": "T61",
     "area": "CRM",
-    "tarea": "Muestras APROBADAS y clave de info@tegia-legal.com GUARDADA (20/12). Falta en el panel: aprobar el flujo \"RIT · Ley 2466 (warm-up)\" y programar y aprobar el \"Calentamiento\" desde el lunes 21/12",
+    "tarea": "Muestras APROBADAS y clave GUARDADA (20/12). El calentamiento con la base «con nombre» está programado: 10 grupos del 22/12 al 6/1, 2.012 empresas. Falta aprobar en el panel (CRM → Flujos → FL-002) el email #1 antes de las 9:00 a. m. del 22/12, y después el #2 y el #3.",
     "estado": "usuario",
     "responsable": "Tú",
-    "fecha": "2026-12-20"
+    "fecha": "2026-12-21"
   },
   {
     "sprint": "Sprint 3",
@@ -691,5 +691,16 @@
     "estado": "usuario",
     "responsable": "Tú",
     "fecha": "2026-12-20"
+  },
+  {
+    "sprint": "Sprint 3",
+    "nombre_sprint": "Agentes y CRM",
+    "fechas_sprint": "14 – 25 dic 2026",
+    "id": "T64",
+    "area": "CRM",
+    "tarea": "CRM 2.0: flujo con ID único (FL-002), emails #1–#6 con su texto, fechas y botón de aprobar, calendario por grupo, programar toda la base, Envíos por fecha y Analíticas por flujo (desplegado)",
+    "estado": "hecho",
+    "responsable": "Claude",
+    "fecha": "2026-12-21"
   }
 ]

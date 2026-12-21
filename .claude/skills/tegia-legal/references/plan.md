@@ -63,6 +63,7 @@ Estados: ✅ hecho · 🔄 en curso · ⏳ pendiente · 👤 depende del usuario
 - ✅ WordPress retirado (15/12): archivos y base borrados, copia en respaldo-wordpress-20261130/.
 - ✅ Bandeja de Aprobaciones, API de agentes y 3 tareas programadas (revisor diario, contenido semanal, pedidos a la IA) — 15/12. Pendiente del usuario: crear la llave del agente en el panel y guardarla con el formulario seguro.
 - ✅ CRM: programar envíos semanales por flujo y seguimiento de interesados — 15/12.
+- ✅ CRM 2.0 (21/12): flujo con ID único (FL-002), cada email #n con texto, fechas y botón de aprobar, calendario por grupo, «Programar toda la base», Envíos por fecha y Analíticas por flujo. Migración 010 aplicada. Falta que el usuario apruebe los emails del FL-002 en el panel.
 - ⏳ Conectar Meta (Instagram/Facebook) y agente de mensajes, cuando el usuario dé acceso.
 
 ## Agentes y "turnos" (tareas programadas)

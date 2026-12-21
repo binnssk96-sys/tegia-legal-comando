@@ -41,7 +41,7 @@ final class Panel
         'flujos' => 'Un flujo es la serie de correos (y tareas del equipo) que recibe una empresa, con los días de espera entre uno y otro. Se detiene solo cuando la empresa responde.',
         'flujo' => 'Los pasos del flujo, la programación de envíos (cuándo arranca cada uno y cómo le va) y los interesados a los que les das seguimiento uno a uno. Cualquier cambio en los pasos lo devuelve a borrador hasta que la administradora lo apruebe.',
         'tandas' => 'Los envíos: lo que espera aprobación, lo que hay que enviar hoy a mano (si el envío automático está apagado) y el ritmo del calentamiento.',
-        'tanda' => 'Un envío: así llega el correo y a quiénes. Nada sale hasta que la administradora lo aprueba.',
+        'tanda' => 'Un envío: así llega el correo y a quiénes. Nada sale hasta que la administradora (o alguien con el permiso de aprobar) lo aprueba.',
         'calendario' => 'Qué sale cada día: correos del CRM, de la secuencia del sitio y seguimientos. Domingos y festivos no se envía nada (Ley 2300).',
         'bases' => 'Las bases importadas y los suscriptores del sitio. Busca un correo para ver todo lo que ha recibido por cualquier vía.',
         'historial' => 'Todo lo que se ha cruzado con un correo: CRM, formularios del sitio, secuencia y bajas.',
@@ -54,7 +54,7 @@ final class Panel
         'sitio' => 'Lo automático del sitio web: los correos que salen cuando alguien envía el formulario y la secuencia para quien marca la casilla de recibir contenidos. Aquí ves en qué va cada suscriptor.',
         'plantillas' => 'Todos los correos que salen solos, separados por uso: prospección (los de cada flujo), formularios y secuencias del sitio, y avisos de servicio.',
         'plantilla' => 'Una plantilla con datos de ejemplo: asunto, cuándo sale y el texto. «Ver cómo llega» la abre con el diseño completo.',
-        'equipo' => 'Las personas con acceso al panel y sus permisos. Solo la administradora invita y cambia permisos.',
+        'equipo' => 'Las personas con acceso al panel y sus permisos. Solo la administradora invita y cambia permisos; el permiso «Aprobar» no da acceso a esta página.',
         'mi_acceso' => 'Para vincular otro celular a tu cuenta (si cambias de celular o la cuenta pasa a otra persona) y, si quieres, cambiar la contraseña.',
         'actividad' => 'Bitácora de seguridad: quién entró y qué cambió. Las direcciones IP se guardan cifradas.',
     ];
@@ -190,7 +190,7 @@ final class Panel
             return $this->miAcceso($s, $usuario, null);
         }
         if ($vista === 'actividad') {
-            return Permisos::esAdmin($usuario) ? $this->actividad($s, $usuario) : $sinAcceso();
+            return Permisos::puedeAprobar($usuario) ? $this->actividad($s, $usuario) : $sinAcceso();
         }
         if ($vista === 'consultas') {
             return $this->consultas($get, $s, $usuario);
@@ -750,10 +750,10 @@ final class Panel
         if (Permisos::tiene($usuario, 'consultas')) {
             $items['consultas'] = ['?vista=consultas', 'Consultas'];
         }
-        if (Permisos::esAdmin($usuario)) {
-            if ($this->centroDatos !== null) {
-                $items['equipo'] = ['?vista=equipo', 'Equipo'];
-            }
+        if (Permisos::esAdmin($usuario) && $this->centroDatos !== null) {
+            $items['equipo'] = ['?vista=equipo', 'Equipo'];
+        }
+        if (Permisos::puedeAprobar($usuario)) {
             $items['actividad'] = ['?vista=actividad', 'Actividad'];
         }
         $seccion = match (true) {

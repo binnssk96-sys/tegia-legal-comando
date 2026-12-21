@@ -42,6 +42,9 @@ $db->prepare("INSERT INTO usuarios_panel (correo, nombre, clave_hash, totp_cifra
 $secC = Totp::nuevoSecreto();
 $db->prepare("INSERT INTO usuarios_panel (correo, nombre, clave_hash, totp_cifrado, creado_en, rol, permisos) VALUES ('juan@tegialegal.com', 'Juan Ruiz', ?, ?, '2026-12-09', 'equipo', 'consultas')")
     ->execute([password_hash('clave de juan 2026!', PASSWORD_DEFAULT), $cif->cifrar($secC)]);
+$secD = Totp::nuevoSecreto();
+$db->prepare("INSERT INTO usuarios_panel (correo, nombre, clave_hash, totp_cifrado, creado_en, rol, permisos) VALUES ('ana@tegialegal.com', 'Ana Ruiz', ?, ?, '2026-12-09', 'equipo', 'prospeccion,aprobar')")
+    ->execute([password_hash('clave de ana 2026', PASSWORD_DEFAULT), $cif->cifrar($secD)]);
 $entrar = static function (string $c, string $k, string $sec) use ($panel, $reloj): array {
     $s = [];
     $panel->atender([], [], $s, '9.9.9.9', 'GET');
@@ -53,6 +56,7 @@ $get = static fn(array &$s, array $q): array => $panel->atender($q, [], $s, '9.9
 $sa = $entrar('mariaramirez@tegialegal.com', 'clave de la cuenta madre', $secA);
 $sb = $entrar('sofia@tegialegal.com', 'clave de sofia 2026', $secB);
 $sc = $entrar('juan@tegialegal.com', 'clave de juan 2026!', $secC);
+$sd = $entrar('ana@tegialegal.com', 'clave de ana 2026', $secD);
 
 // Datos de contexto: un flujo con un paso, una empresa y una consulta del sitio con relato cifrado (no debe salir por la API).
 $fid = $pd->crearFlujo('Reforma laboral (RIT)', 'Empresas de Antioquia', 1, '2026-12-10 00:00:00');
@@ -117,6 +121,8 @@ $d = $get($sa, ['vista' => 'aprobacion', 'id' => (string) $id1])['html'];
 ok(str_contains($d, 'Una llamada de 20 minutos, Ejemplo S.A.S.') && str_contains($d, 'Hay 1 empresa interesada.') && str_contains($d, 'Agregar como último paso de «Reforma laboral (RIT)»'), 'el detalle muestra la vista previa, el porqué y el destino');
 ok(!str_contains($get($sb, ['vista' => 'aprobacion', 'id' => (string) $id1])['html'], 'name="accion" value="bandeja_aprobar"'), 'quien no es administradora no ve el botón de aprobar');
 ok($post($sb, ['accion' => 'bandeja_aprobar', 'id' => (string) $id1, 'confirmo' => '1', 'cuerpo' => 'x', 'asunto' => 'y'])['codigo'] === 403, 'y no puede aprobar');
+ok(str_contains($get($sd, ['vista' => 'aprobacion', 'id' => (string) $id1])['html'], 'name="accion" value="bandeja_aprobar"'), 'con el permiso de aprobar sí ve el botón');
+ok($post($sd, ['accion' => 'llave_crear', 'nombre' => 'x'])['codigo'] === 403 && !str_contains($get($sd, ['vista' => 'aprobaciones'])['html'], 'llave_crear'), 'pero no crea ni ve las llaves de los agentes');
 
 echo "Pedir cambios y versión nueva\n";
 ok($post($sb, ['accion' => 'bandeja_cambios', 'id' => (string) $id2, 'comentario' => ''])['codigo'] === 400, 'pedir cambios exige decir qué');

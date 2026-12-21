@@ -8,7 +8,7 @@ use DateTimeZone;
 
 /**
  * Aprobaciones: la bandeja donde caen los borradores de los agentes de IA (correos, publicaciones, respuestas, informes),
- * las solicitudes "Pedir a la IA" y las llaves de los agentes. Solo la administradora aprueba, descarta o crea llaves;
+ * las solicitudes "Pedir a la IA" y las llaves de los agentes. La administradora (o quien tenga el permiso "aprobar") aprueba o descarta; solo la administradora crea llaves;
  * quien tenga el permiso del CRM puede ver, pedir cambios y pedir borradores. Nada se envía desde aquí: aprobar un correo
  * lo agrega a un flujo (que sigue necesitando su aprobación) y aprobar una publicación la deja lista para copiar.
  */
@@ -200,7 +200,7 @@ final class Bandeja
         if ($x === null) {
             return self::r('No encontrado', '<p>Ese borrador no existe. <a href="?vista=aprobaciones">Volver</a></p>', 404);
         }
-        $admin = Permisos::esAdmin($u);
+        $admin = Permisos::puedeAprobar($u);
         $esCorreo = $x['tipo'] === 'correo';
         $avisos = ['aprobado' => 'Aprobado.', 'flujo' => 'Aprobado y agregado al flujo. El flujo quedó en borrador: revísalo y apruébalo para que empiece a salir.',
             'nuevo' => 'Aprobado. Se creó un flujo nuevo con este correo: revísalo y apruébalo.', 'publicado' => 'Marcado como publicado.'];
@@ -291,9 +291,12 @@ final class Bandeja
         if (!self::puedeVer($u)) {
             return self::r('Sin acceso', '<p>No tienes permiso para esto.</p>', 403);
         }
-        $soloAdmin = ['bandeja_aprobar', 'bandeja_descartar', 'bandeja_publicado', 'llave_crear', 'llave_revocar'];
+        $soloAdmin = ['llave_crear', 'llave_revocar'];   // dar acceso a un agente: solo la administradora
         if (in_array($accion, $soloAdmin, true) && !Permisos::esAdmin($u)) {
             return self::r('Sin acceso', '<p>Solo la administradora puede hacer esto.</p>', 403);
+        }
+        if (in_array($accion, ['bandeja_aprobar', 'bandeja_descartar', 'bandeja_publicado'], true) && !Permisos::puedeAprobar($u)) {
+            return self::r('Sin acceso', '<p>Solo la administradora o quien tenga el permiso de aprobar puede hacer esto.</p>', 403);
         }
         return match ($accion) {
             'bandeja_aprobar' => $this->aprobar($post, $u),

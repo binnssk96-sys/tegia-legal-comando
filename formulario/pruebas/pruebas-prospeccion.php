@@ -122,7 +122,7 @@ ok($post($sb, ['accion' => 'flujo_aprobar', 'id' => $fid, 'confirmo' => '1'])['c
 $enlaceAprobar = 'Revisar y aprobar';
 ok(str_contains($get($sa, ['vista' => 'crm'])['html'], '?vista=flujo&amp;id=' . $fid . '">' . $enlaceAprobar) && str_contains($get($sa, ['vista' => 'inicio'])['html'], $enlaceAprobar),
     'el resumen del CRM y el inicio le avisan a la administradora que hay un flujo por aprobar, con enlace directo');
-ok(str_contains($get($sb, ['vista' => 'crm'])['html'], 'cuenta madre') && !str_contains($get($sb, ['vista' => 'crm'])['html'], $enlaceAprobar), 'al equipo le dice que lo aprueba la cuenta madre');
+ok(str_contains($get($sb, ['vista' => 'crm'])['html'], 'permiso de aprobar') && !str_contains($get($sb, ['vista' => 'crm'])['html'], $enlaceAprobar), 'al equipo le dice quién puede aprobarlo');
 $r = $post($sb, ['accion' => 'flujo_inscribir', 'flujo' => $fid, 'fecha' => '2026-12-11', 'cantidad' => '5']);
 ok($r['codigo'] === 400 && str_contains($r['html'], 'flujo aprobado'), 'no se inscribe a nadie en un flujo en borrador');
 $p1 = $pasos[0];
@@ -550,6 +550,38 @@ $diaPropuesto = static function (string $hora) use (&$sa, &$sb, &$sc, $reloj, $s
 ok($diaPropuesto('2027-01-08 11:00') === '2027-01-12', 'si hoy ya pasó la ventana, propone el siguiente día hábil (salta el fin de semana y el festivo del 11/1)');
 ok($diaPropuesto('2027-01-12 03:08') === '2027-01-12', 'de madrugada propone el mismo día (todavía queda la ventana de 8 a 10)');
 ok($diaPropuesto('2027-01-12 09:50') === '2027-01-13', 'a las 9:50 ya no alcanza: propone el día siguiente');
+
+echo "\nPermiso de aprobar (como la administradora, sin dar accesos)\n";
+$secD = Totp::nuevoSecreto();
+$db->prepare("INSERT INTO usuarios_panel (correo, nombre, clave_hash, totp_cifrado, creado_en, rol, permisos) VALUES ('ana@tegialegal.com', 'Ana Ruiz', ?, ?, '2026-12-09', 'equipo', 'todos_clientes,facturacion,consultas,prospeccion,aprobar')")
+    ->execute([password_hash('clave de ana 2026', PASSWORD_DEFAULT), $cif->cifrar($secD)]);
+$reloj['t'] = col('2027-01-13 06:00');   // miércoles
+[$sa, $sb, $sc] = $sesiones();
+$sd = $entrar('ana@tegialegal.com', 'clave de ana 2026', $secD);
+ok(str_contains(Permisos::LISTA['aprobar'], 'No puede dar accesos'), 'el permiso explica que no da accesos');
+$fx = $pd->crearFlujo('Flujo de Ana', null, 1, '2027-01-13 11:00:00');
+$pd->guardarPaso($fx, null, ['tipo' => 'correo', 'espera_dias' => 0, 'asunto' => 'Hola', 'cuerpo' => 'Hola, {{contacto}}:', 'tarea' => null], '2027-01-13 11:00:00');
+$h = $get($sd, ['vista' => 'flujo', 'id' => (string) $fx])['html'];
+ok(str_contains($h, 'value="flujo_aprobar"') && str_contains($get($sd, ['vista' => 'crm'])['html'], 'Revisar y aprobar'), 'con el permiso ve el botón y el aviso para aprobar el flujo');
+$r = $post($sd, ['accion' => 'flujo_aprobar', 'id' => (string) $fx, 'confirmo' => '1']);
+ok(str_contains((string) $r['redirigir'], 'ok=aprobado') && $pd->flujo($fx)['estado'] === 'aprobado', 'y lo aprueba');
+$r = $post($sd, ['accion' => 'flujo_inscribir', 'flujo' => (string) $fx, 'fecha' => '2027-01-13', 'cantidad' => '3']);
+preg_match('/t=(T[0-9]{8}-[a-f0-9]{6})/', (string) ($r['redirigir'] ?? ''), $mt);
+$tx = $mt[1] ?? '';
+ok($tx !== '' && str_contains($get($sd, ['vista' => 'tanda', 't' => $tx])['html'], 'value="tanda_aprobar"'), 'programa un envío y ve el botón para aprobarlo');
+$post($sd, ['accion' => 'tanda_aprobar', 'tanda' => $tx, 'confirmo' => '1']);
+ok((int) $db->query("SELECT COUNT(*) FROM comunicaciones WHERE tanda = " . $db->quote($tx) . " AND estado = 'programado'")->fetchColumn() > 0, 'y lo aprueba');
+ok($get($sd, ['vista' => 'actividad'])['codigo'] === 200, 've la actividad');
+ok($get($sd, ['vista' => 'equipo'])['codigo'] === 403 && !str_contains($get($sd, ['vista' => 'inicio'])['html'], '?vista=equipo'), 'no ve la página del equipo ni el enlace');
+ok($post($sd, ['accion' => 'equipo_invitar', 'nombre' => 'Tercero', 'correo' => 'tercero@ejemplo.com', 'permisos' => ['aprobar']])['codigo'] === 403
+    && (int) $db->query("SELECT COUNT(*) FROM usuarios_panel WHERE correo = 'tercero@ejemplo.com'")->fetchColumn() === 0, 'no puede invitar a nadie');
+$idAna = (int) $db->query("SELECT id FROM usuarios_panel WHERE correo = 'ana@tegialegal.com'")->fetchColumn();
+$idSofia = (int) $db->query("SELECT id FROM usuarios_panel WHERE correo = 'sofia@tegialegal.com'")->fetchColumn();
+ok($post($sd, ['accion' => 'equipo_guardar', 'id' => (string) $idSofia, 'nombre' => 'Sofía Díaz', 'permisos' => ['aprobar'], 'activo' => '1'])['codigo'] === 403
+    && !str_contains((string) $db->query("SELECT permisos FROM usuarios_panel WHERE id = {$idSofia}")->fetchColumn(), 'aprobar'), 'no puede dar ni cambiar permisos a otros');
+ok($post($sd, ['accion' => 'equipo_reinvitar', 'id' => (string) $idAna])['codigo'] === 403, 'ni reenviar invitaciones');
+ok($post($sd, ['accion' => 'llave_crear', 'nombre' => 'Agente externo'])['codigo'] === 403, 'ni crear llaves para agentes');
+ok($post($sb, ['accion' => 'flujo_aprobar', 'id' => (string) $fx, 'confirmo' => '1'])['codigo'] === 403, 'sin el permiso de aprobar, el equipo sigue sin poder aprobar');
 
 echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
 exit($fallas ? 1 : 0);

@@ -96,7 +96,7 @@ final class Prospeccion
                 continue;
             }
             $h .= '<p class="alerta">El flujo «' . self::e((string) $f['nombre']) . '» espera aprobación'
-                . (Permisos::esAdmin($u) ? '. <a href="?vista=flujo&amp;id=' . (int) $f['id'] . '">Revisar y aprobar</a>' : ' de la administradora (entra con la cuenta madre para aprobarlo).') . '</p>';
+                . (Permisos::puedeAprobar($u) ? '. <a href="?vista=flujo&amp;id=' . (int) $f['id'] . '">Revisar y aprobar</a>' : ' de la administradora o de alguien con el permiso de aprobar.') . '</p>';
         }
         return $h;
     }
@@ -345,7 +345,7 @@ final class Prospeccion
             . '<dt>Asunto</dt><dd>' . self::e((string) $muestra['asunto']) . '</dd></dl>'
             . '<div class="relato correo">' . nl2br(self::e(ProspeccionEnvio::textoPlano($texto) . ProspeccionEnvio::pieTexto($this->cfg, (string) ($muestra['origen'] ?? 'camara')))) . '</div></div><div class="columna">';
         if ($por > 0) {
-            $cuerpo .= Permisos::esAdmin($u)
+            $cuerpo .= Permisos::puedeAprobar($u)
                 ? '<form method="post" class="tarjeta-form lateral">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="tanda_aprobar"><input type="hidden" name="tanda" value="' . self::e($t) . '">'
                     . '<p class="sin-margen"><b>' . $por . '</b> correos esperan tu aprobación.</p>'
                     . '<label class="check"><input type="checkbox" name="confirmo" value="1" required> Revisé el texto y la lista, y apruebo que se envíen 1 a 1 en las horas indicadas'
@@ -501,7 +501,7 @@ final class Prospeccion
             . '<button type="submit">Guardar</button></form></details>';
         $der = '';
         if ($f['estado'] !== 'aprobado') {
-            $der .= Permisos::esAdmin($u)
+            $der .= Permisos::puedeAprobar($u)
                 ? '<form method="post" class="tarjeta-form lateral">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="flujo_aprobar"><input type="hidden" name="id" value="' . $id . '">'
                     . '<h3 class="sin-margen">Aprobar el flujo</h3><p class="sub">Al aprobar, cada empresa que inscribas (y cuya inscripción apruebes) recibirá estos correos en orden mientras no responda.</p>'
                     . '<label class="check"><input type="checkbox" name="confirmo" value="1" required> Revisé todos los pasos y apruebo los textos y las esperas.</label><button type="submit">Aprobar flujo</button></form>'
@@ -726,8 +726,8 @@ final class Prospeccion
         if (!Permisos::tiene($u, 'prospeccion')) {
             return self::r('Sin acceso', '<p>No tienes permiso para el CRM.</p>', 403);
         }
-        if (in_array($accion, ['tanda_aprobar', 'flujo_aprobar'], true) && !Permisos::esAdmin($u)) {
-            return self::r('Sin acceso', '<p>Solo la administradora puede aprobar.</p>', 403);
+        if (in_array($accion, ['tanda_aprobar', 'flujo_aprobar'], true) && !Permisos::puedeAprobar($u)) {
+            return self::r('Sin acceso', '<p>Solo la administradora o quien tenga el permiso de aprobar puede hacerlo.</p>', 403);
         }
         return match ($accion) {
             'prospectos_importar' => $this->importar($post, $u, $archivos['archivo'] ?? null),

@@ -342,11 +342,12 @@ final class ProspeccionEnvio
      * Fecha de cierre de la oferta para una empresa: 31 días después de su primer correo y al menos 3 días después del correo que se está armando
      * (si algo se retrasó, la fecha se corre y nunca queda en el pasado); si cae en fin de semana o festivo, pasa al siguiente día hábil.
      */
-    public static function fechaLimite(?DateTimeImmutable $inicio, DateTimeImmutable $envio): DateTimeImmutable
+    public static function fechaLimite(?DateTimeImmutable $inicio, DateTimeImmutable $envio, int $diasHastaElUltimo = 0): DateTimeImmutable
     {
+        // $diasHastaElUltimo: días hasta el último correo que repite la fecha (p. ej. el #4 cuenta los 7 días hasta el #5), para que todos digan la misma.
         $z = new DateTimeZone(self::ZONA);
         $a = ($inicio ?? $envio)->setTimezone($z)->setTime(12, 0)->modify('+' . self::DIAS_OFERTA . ' days');
-        $b = $envio->setTimezone($z)->setTime(12, 0)->modify('+3 days');
+        $b = $envio->setTimezone($z)->setTime(12, 0)->modify('+' . (3 + max(0, $diasHastaElUltimo)) . ' days');
         $d = $a > $b ? $a : $b;
         while (!self::diaDeEnvio($d)) {
             $d = $d->modify('+1 day');

@@ -79,7 +79,8 @@ final class Flujos
                 $vence = new DateTimeImmutable((string) $i['proximo_en'], new DateTimeZone('UTC'));
                 $hora = self::horaDeEnvio($vence > $ahora ? $vence : $ahora);
                 $ini = $this->d->inicioInscripcion($id);
-                $i['fecha_limite'] = ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($ini !== null ? new DateTimeImmutable($ini, new DateTimeZone('UTC')) : null, $hora));
+                $i['fecha_limite'] = ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($ini !== null ? new DateTimeImmutable($ini, new DateTimeZone('UTC')) : null, $hora,
+                    self::diasHastaElUltimoConFecha($pasos[$fid], $orden)));
                 $com = $this->d->registrar(['prospecto_id' => (int) $i['prospecto_id'], 'correo' => (string) $i['correo'], 'direccion' => 'enviado', 'tipo' => 'flujo', 'comercial' => 1,
                     'asunto' => mb_substr(ProspeccionEnvio::renderizar((string) $paso['asunto'], $i), 0, 250), 'estado' => 'programado', 'programado_en' => self::f($hora),
                     'texto_cifrado' => $this->cif->cifrar(ProspeccionEnvio::renderizar((string) $paso['cuerpo'], $i)), 'creado_en' => $f,
@@ -167,6 +168,20 @@ final class Flujos
             $r[$i + 1] = $t;
         }
         return $r;
+    }
+
+    /** Días desde el paso $orden (1, 2…) hasta el último paso posterior que también usa {{fecha_limite}}: así el #4 y el #5 dicen la misma fecha. */
+    public static function diasHastaElUltimoConFecha(array $pasos, int $orden): int
+    {
+        $dias = 0;
+        $hasta = 0;
+        foreach (array_slice(array_values($pasos), $orden) as $p) {
+            $dias += max(0, (int) $p['espera_dias']);
+            if ($p['tipo'] === 'correo' && str_contains((string) $p['asunto'] . (string) $p['cuerpo'], '{{fecha_limite}}')) {
+                $hasta = $dias;
+            }
+        }
+        return $hasta;
     }
 
     /** Siguiente hora buena para un correo: la ventana de la prospección (lunes a viernes, ProspeccionEnvio::horario(), sin festivos). */

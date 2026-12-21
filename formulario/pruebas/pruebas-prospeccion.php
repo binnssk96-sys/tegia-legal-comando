@@ -540,6 +540,11 @@ $u1 = utc('2026-12-23 13:30');   // miércoles: el día 31 cae en sábado
 ok(ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($u1, $u1->modify('+28 days'))) === 'lunes 25 de enero', 'si el cierre cae en fin de semana pasa al siguiente día hábil');
 ok(ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($u0, $u0->modify('+30 days'))) === 'lunes 25 de enero', 'si el correo se retrasó, la fecha se corre: nunca quedan menos de 3 días');
 ok(ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite(utc('2027-01-05 13:30'), utc('2027-02-02 13:30'))) === 'viernes 5 de febrero', 'quien empieza el último día del calentamiento (5/1) cierra el viernes 5 de febrero');
+$pp = [['tipo' => 'correo', 'espera_dias' => 0, 'asunto' => 'a', 'cuerpo' => 'x'], ['tipo' => 'correo', 'espera_dias' => 7, 'asunto' => 'b', 'cuerpo' => 'hasta el {{fecha_limite}}'],
+    ['tipo' => 'correo', 'espera_dias' => 7, 'asunto' => 'c', 'cuerpo' => 'termina el {{fecha_limite}}'], ['tipo' => 'correo', 'espera_dias' => 7, 'asunto' => 'd', 'cuerpo' => 'sin fecha']];
+ok(Flujos::diasHastaElUltimoConFecha($pp, 2) === 7 && Flujos::diasHastaElUltimoConFecha($pp, 3) === 0, 'el correo que anuncia la fecha cuenta los días hasta el último que la repite');
+$g4 = utc('2026-12-28 14:00'); $c4 = utc('2027-01-19 14:00'); $c5 = utc('2027-01-26 14:00');
+ok(ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($g4, $c4, 7)) === ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($g4, $c5)), 'el #4 y el #5 dicen la misma fecha aunque un festivo corra el calendario');
 ok(ProspeccionEnvio::renderizar('Hasta el {{fecha_limite}}', []) === 'Hasta el {{fecha_limite}}' && str_contains($get($sa, ['vista' => 'flujo', 'id' => (string) $fp])['html'], 'Vale $1.000.000 hasta el '),
     'sin fecha no se inventa una; la página del flujo muestra un ejemplo');
 

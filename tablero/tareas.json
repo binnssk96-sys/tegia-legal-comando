@@ -687,10 +687,10 @@
     "fechas_sprint": "14 – 25 dic 2026",
     "id": "T63",
     "area": "CRM",
-    "tarea": "Warm-up: los 6 correos están en el flujo y sus fechas se ajustan solas a cada empresa. El #6 tiene un botón de WhatsApp. Para que salgan #4 y #5 faltan [VALOR] y [DESCUENTO]; mientras falten, nadie los recibe.",
+    "tarea": "Warm-up FL-002: los 6 correos están en el flujo. El #1 ya está aprobado. El #4 y el #5 dicen la fecha de cierre de cada empresa (31 días después de su primer correo). Falta que apruebes el #2 (antes del 29/12), el #3 (antes del 5/1), el #4, el #5 y el #6 en la página del flujo.",
     "estado": "usuario",
     "responsable": "Tú",
-    "fecha": "2026-12-20"
+    "fecha": "2026-12-21"
   },
   {
     "sprint": "Sprint 3",

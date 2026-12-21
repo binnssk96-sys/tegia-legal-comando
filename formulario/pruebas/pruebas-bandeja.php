@@ -142,7 +142,7 @@ $r = $post($sa, ['accion' => 'bandeja_aprobar', 'id' => (string) $id1, 'confirmo
 ok($r['redirigir'] === '?vista=flujo&id=' . $fid . '&ok=paso', 'aprobar un correo lo agrega al flujo');
 $pasos = $pd->pasos($fid);
 ok(count($pasos) === 2 && (int) $pasos[1]['espera_dias'] === 7 && str_contains((string) $pasos[1]['cuerpo'], '(editado)'), 'queda como último paso, 7 días después, con el texto editado');
-ok($pd->flujo($fid)['estado'] === 'borrador', 'el flujo vuelve a borrador: necesita su aprobación (nada sale solo)');
+ok($pasos[1]['aprobado_en'] === null, 'el correo nuevo queda sin aprobar: nada sale solo');
 ok($bd->borrador($id1)['estado'] === 'aprobado' && $bd->borrador($id1)['destino'] === 'flujo:' . $fid, 'el borrador queda aprobado con su destino');
 ok($post($sa, ['accion' => 'bandeja_aprobar', 'id' => (string) $id1, 'confirmo' => '1', 'cuerpo' => 'x', 'asunto' => 'y'])['codigo'] === 409, 'no se aprueba dos veces');
 $r5 = $borr(['tipo' => 'correo', 'canal' => 'correo', 'titulo' => 'Protección de datos para pymes', 'asunto' => 'Datos personales en {{empresa}}', 'cuerpo' => 'Hola', 'agente' => 'contenido']);

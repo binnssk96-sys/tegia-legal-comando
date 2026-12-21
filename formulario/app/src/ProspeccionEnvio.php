@@ -15,7 +15,7 @@ use DateTimeZone;
  *  3. La tanda aprobada en el panel por la administradora.
  *  4. Horario de la Ley 2300 (L–V 7–19, sáb 8–15, sin domingos ni festivos) y un comercial por semana a cada correo,
  *     contando también la secuencia del sitio.
- *  5. Ventana del plan de warm-up: lunes a viernes de 8:00 a 10:00 a. m. (sin sábados, domingos ni festivos).
+ *  5. Ventana del plan de warm-up: lunes a viernes, 2 horas (por defecto 8:00 a 10:00; en producción 9:00 a 11:00, ver bootstrap), sin sábados, domingos ni festivos.
  *  6. Cupo diario del calentamiento (por día hábil) y freno si los rebotes suben.
  * Además: el cupo del día se reparte entre las pasadas del cron (cada 10 min) que quedan en la ventana, sin ráfagas grandes.
  */
@@ -25,6 +25,33 @@ final class ProspeccionEnvio
     public const CUPOS = [20, 30, 50, 70, 92, 150, 250, 350, 450, 550];
     /** Ventana de envío del plan (hora de Colombia, lunes a viernes). */
     public const VENTANA = ['08:00', '10:00'];
+    /** Ventana vigente (la fija el bootstrap con fijarVentana; las pruebas usan la de por defecto). */
+    private static array $ventana = self::VENTANA;
+
+    public static function fijarVentana(string $abre, string $cierra): void
+    {
+        if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $abre) !== 1 || preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $cierra) !== 1 || $abre >= $cierra || $abre < '07:00' || $cierra > '19:00') {
+            throw new \InvalidArgumentException('Ventana de envío no válida (debe estar entre 07:00 y 19:00).');
+        }
+        self::$ventana = [$abre, $cierra];
+    }
+
+    /** @return array{0:string,1:string} */
+    public static function ventana(): array
+    {
+        return self::$ventana;
+    }
+
+    /** "9:00 a 11:00 a. m." */
+    public static function horario(): string
+    {
+        $h = static function (string $x): string {
+            [$hh, $mm] = array_map('intval', explode(':', $x));
+            return ($hh > 12 ? $hh - 12 : $hh) . ':' . str_pad((string) $mm, 2, '0', STR_PAD_LEFT);
+        };
+        [$a, $b] = self::$ventana;
+        return $h($a) . ' a ' . $h($b) . ((int) substr($b, 0, 2) < 12 ? ' a. m.' : ((int) substr($a, 0, 2) >= 12 ? ' p. m.' : ''));
+    }
     /** Mínimo y máximo de correos por pasada del cron. */
     public const POR_PASADA = 3;
     public const MAX_POR_PASADA = 60;
@@ -63,8 +90,8 @@ final class ProspeccionEnvio
     public static function ventanaDe(DateTimeImmutable $dia): array
     {
         $l = $dia->setTimezone(new DateTimeZone(self::ZONA));
-        [$h1, $m1] = array_map('intval', explode(':', self::VENTANA[0]));
-        [$h2, $m2] = array_map('intval', explode(':', self::VENTANA[1]));
+        [$h1, $m1] = array_map('intval', explode(':', self::$ventana[0]));
+        [$h2, $m2] = array_map('intval', explode(':', self::$ventana[1]));
         return [$l->setTime($h1, $m1), $l->setTime($h2, $m2)];
     }
 
@@ -215,7 +242,7 @@ final class ProspeccionEnvio
             return ['accion' => 'esperar', 'cuando' => self::f(self::siguienteVentana($ahora)), 'motivo' => 'Fuera del horario permitido por la Ley 2300 (L–V 7 a. m.–7 p. m., sábados 8 a. m.–3 p. m., sin domingos ni festivos).'];
         }
         if (!$manual && !self::enVentana($ahora)) {
-            return ['accion' => 'esperar', 'cuando' => self::f(self::siguienteVentana($ahora)), 'motivo' => 'La prospección sale de lunes a viernes entre las 8:00 y las 10:00 a. m. (plan de warm-up).'];
+            return ['accion' => 'esperar', 'cuando' => self::f(self::siguienteVentana($ahora)), 'motivo' => 'La prospección sale de lunes a viernes de ' . self::horario() . ' (plan de warm-up).'];
         }
         $ultimo = $this->d->ultimoComercial((string) $c['correo']);
         if ($ultimo !== null) {

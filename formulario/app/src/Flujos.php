@@ -69,6 +69,9 @@ final class Flujos
                 $r['terminadas']++;
                 continue;
             }
+            if ($paso['tipo'] === 'correo' && $paso['aprobado_en'] === null) {
+                continue;   // ese correo todavía no está aprobado: la empresa espera aquí
+            }
             if ($paso['tipo'] === 'correo' && ProspeccionEnvio::pendientes((string) $paso['asunto'] . "\n" . (string) $paso['cuerpo'])) {
                 continue;   // tiene datos por completar ([VALOR], (link de …)): espera aquí sin salir
             }
@@ -126,7 +129,47 @@ final class Flujos
         return $tanda;
     }
 
-    /** Siguiente hora buena para un correo: la ventana de la prospección (lunes a viernes, 8:00 a 10:00 a. m., sin festivos). */
+    /**
+     * Un correo del flujo cambió: lo que todavía no ha salido se rehace con el texto nuevo.
+     * Los del primer paso vuelven a esperar aprobación; los de seguimiento se borran y la empresa espera ese paso hasta que se apruebe.
+     */
+    public function reiniciarPaso(int $pasoId): void
+    {
+        $paso = $this->d->paso($pasoId);
+        if ($paso === null) {
+            return;
+        }
+        $f = self::f(($this->reloj)());
+        foreach ($this->d->vivasDePaso($pasoId) as $c) {
+            if ((int) ($c['paso_orden'] ?? 1) === 1 && $c['tanda'] !== null) {
+                $i = $c + ['fecha_limite' => ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite(null, new DateTimeImmutable((string) $c['programado_en'], new DateTimeZone('UTC'))))];
+                $this->d->rehacerPorAprobar((int) $c['id'], mb_substr(ProspeccionEnvio::renderizar((string) $paso['asunto'], $i), 0, 250),
+                    $this->cif->cifrar(ProspeccionEnvio::renderizar((string) $paso['cuerpo'], $i)), $c['inscripcion_id'] !== null ? (int) $c['inscripcion_id'] : null, $f);
+            } elseif ($c['inscripcion_id'] !== null) {
+                $this->d->deshacerProgramado((int) $c['id'], (int) $c['inscripcion_id'], (string) $c['programado_en'], $f);
+            }
+        }
+    }
+
+    /**
+     * Fechas previstas de cada paso para un grupo cuyo primer correo sale en $inicio (UTC), si nadie responde y todo sale a tiempo.
+     * @param list<array<string,mixed>> $pasos en orden
+     * @return array<int,DateTimeImmutable> orden del paso (1, 2…) => fecha y hora UTC
+     */
+    public static function fechasPrevistas(DateTimeImmutable $inicio, array $pasos): array
+    {
+        $r = [];
+        $t = $inicio;
+        foreach (array_values($pasos) as $i => $p) {
+            if ($i > 0) {
+                $t = self::horaDeEnvio($t->modify('+' . max(0, (int) $p['espera_dias']) . ' days'));
+            }
+            $r[$i + 1] = $t;
+        }
+        return $r;
+    }
+
+    /** Siguiente hora buena para un correo: la ventana de la prospección (lunes a viernes, ProspeccionEnvio::horario(), sin festivos). */
     public static function horaDeEnvio(DateTimeImmutable $desde): DateTimeImmutable
     {
         return ProspeccionEnvio::siguienteVentana($desde);

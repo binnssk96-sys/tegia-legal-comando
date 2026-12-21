@@ -52,55 +52,44 @@ final class Analiticas
             . self::cifra($t['bajas'], 'Pidieron no más correos', self::pct($t['bajas'], $t['contactadas']) . ' de las contactadas')
             . self::cifra($t['rebotes'], 'Correos que no existen', self::pct($t['rebotes'], $t['enviados']) . ' de los enviados', $t['enviados'] >= 20 && $t['rebotes'] / max(1, $t['enviados']) > 0.03 ? 'rojo' : '')
             . '</div>';
-        $semanas = [];
-        for ($i = 0; $i < 12; $i++) {
-            $d = $lunes->modify('+' . $i . ' weeks');
-            $semanas[$d->format('Y-m-d')] = 0;
-        }
-        $porSemana = static function (array $fechas) use ($semanas, $z): array {
-            foreach ($fechas as $f) {
-                $k = (new DateTimeImmutable($f, new DateTimeZone('UTC')))->setTimezone($z)->modify('monday this week')->format('Y-m-d');
-                if (isset($semanas[$k])) {
-                    $semanas[$k]++;
-                }
-            }
-            return $semanas;
-        };
-        $primera = array_key_first($semanas);
-        $etiqueta = fn(string $ymd): string => (int) substr($ymd, 8, 2) . ((int) substr($ymd, 8, 2) <= 7 || $ymd === $primera ? ' ' . self::MESES[(int) substr($ymd, 5, 2) - 1] : '');
-        $env = $porSemana($x['enviados']);
-        $res = $porSemana($x['respuestas']);
-        $h .= '<div class="graficos">'
-            . self::columnas('Correos enviados por semana', self::etiquetar($env, $etiqueta), 'Semana del', 'correo enviado', 'correos enviados')
-            . self::columnas('Respuestas por semana', self::etiquetar($res, $etiqueta), 'Semana del', 'respuesta', 'respuestas')
-            . '</div><p class="sub">Últimas 12 semanas, de lunes a domingo (hora de Colombia).</p>';
-        $h .= '<div class="cabecera"><h2>Por flujo</h2><a href="?vista=flujos">Ver flujos</a></div>';
+        $h .= '<div class="cabecera"><h2>Por flujo</h2><a href="?vista=flujos">Ver flujos</a></div>'
+            . '<p class="sub">Cada flujo tiene un ID único (FL-002…). Abre uno para ver sus correos, sus grupos y las fechas.</p>';
         $conDatos = array_filter($x['flujos'], static fn(array $f): bool => (int) $f['inscritas'] > 0);
         if (!$conDatos) {
-            $h .= '<p class="vacio">Todavía no hay empresas inscritas en ningún flujo.</p>';
+            $h .= '<p class="vacio">Todavía no hay empresas programadas en ningún flujo.</p>';
+        } else {
+            $filas = '';
+            foreach ($conDatos as $f) {
+                $env = array_sum(array_map(static fn(array $p): int => (int) $p['enviados'], $f['pasos']));
+                $aprob = (int) $f['inscritas'] - (int) $f['por_aprobar'];
+                $filas .= '<tr><td><a href="?vista=flujo&amp;id=' . (int) $f['id'] . '"><span class="codigo">' . Prospeccion::codigoFlujo((int) $f['id']) . '</span></a><span class="sub">' . self::e((string) $f['nombre']) . '</span></td>'
+                    . '<td class="num"><span class="m">Empresas: </span>' . number_format((int) $f['inscritas'], 0, ',', '.') . '</td>'
+                    . '<td class="num"><span class="m">Correos enviados: </span>' . number_format($env, 0, ',', '.') . '</td>'
+                    . '<td class="num"><span class="m">En curso: </span>' . number_format((int) $f['activas'], 0, ',', '.') . '</td>'
+                    . '<td class="num"><span class="m">Respondieron: </span>' . (int) $f['respondieron'] . ' <span class="sub en-linea">' . self::pct((int) $f['respondieron'], $aprob) . '</span></td>'
+                    . '<td class="num"><span class="m">Sin responder al final: </span>' . (int) $f['completas'] . '</td></tr>';
+            }
+            $h .= '<div class="tabla"><table><thead><tr><th scope="col">Flujo</th><th scope="col" class="num">Empresas</th><th scope="col" class="num">Correos enviados</th>'
+                . '<th scope="col" class="num">En curso</th><th scope="col" class="num">Respondieron</th><th scope="col" class="num">Recibieron todo sin responder</th></tr></thead><tbody>' . $filas . '</tbody></table></div>';
         }
         foreach ($conDatos as $f) {
-            $h .= '<div class="panel-caja"><h3 class="sin-margen">' . self::e((string) $f['nombre']) . '</h3>'
-                . '<p class="sub">' . self::n((int) $f['inscritas'], 'empresa inscrita', 'empresas inscritas') . ' · ' . (int) $f['activas'] . ' en curso · ' . (int) $f['por_aprobar'] . ' por aprobar · '
-                . (int) $f['respondieron'] . ' respondieron (' . self::pct((int) $f['respondieron'], (int) $f['inscritas'] - (int) $f['por_aprobar']) . ') · '
-                . (int) $f['completas'] . ' recibieron todo sin responder · ' . (int) $f['detenidas'] . ' detenidas</p>';
+            $h .= '<div class="panel-caja"><h3 class="sin-margen"><span class="codigo">' . Prospeccion::codigoFlujo((int) $f['id']) . '</span> ' . self::e((string) $f['nombre']) . '</h3>'
+                . '<p class="sub">' . self::n((int) $f['inscritas'], 'empresa programada', 'empresas programadas') . ' · ' . (int) $f['activas'] . ' en curso · ' . (int) $f['por_aprobar'] . ' por aprobar · '
+                . (int) $f['respondieron'] . ' respondieron · ' . (int) $f['completas'] . ' recibieron todo sin responder · ' . (int) $f['detenidas'] . ' detenidas</p>';
             $filas = [];
             $resp = [];
             $nCorreo = 0;
-            $dia = 0;
-            foreach ($f['pasos'] as $orden => $p) {
-                $dia += $orden === 1 ? 0 : (int) $p['espera_dias'];
+            foreach ($f['pasos'] as $p) {
                 if ($p['tipo'] !== 'correo') {
                     continue;
                 }
                 $nCorreo++;
-                $nombre = 'Correo ' . $nCorreo . ' (día ' . $dia . ')';
-                $filas[$nombre] = (int) $p['enviados'];
-                $resp['Después del correo ' . $nCorreo] = (int) ($f['resp_paso'][$nCorreo] ?? 0);
+                $filas['Email #' . $nCorreo] = (int) $p['enviados'];
+                $resp['Después del email #' . $nCorreo] = (int) ($f['resp_paso'][$nCorreo] ?? 0);
             }
             if ($filas) {
-                $h .= '<div class="graficos">' . self::barras('Correos enviados en cada paso', $filas, 'enviados')
-                    . self::barras('Cuándo respondieron', $resp, 'respuestas') . '</div>';
+                $h .= '<div class="graficos">' . self::barras('Enviados de cada email', $filas, 'enviados')
+                    . self::barras('Respondieron después de cada email', $resp, 'respuestas') . '</div>';
             }
             $h .= '</div>';
         }

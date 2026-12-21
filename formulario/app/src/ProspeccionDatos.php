@@ -327,7 +327,8 @@ final class ProspeccionDatos
     {
         $st = $this->db->prepare("SELECT c.*, p.empresa, p.origen, p.estado AS estado_prospecto, p.contacto_id, p.cliente_id FROM comunicaciones c
             LEFT JOIN prospectos p ON p.id = c.prospecto_id LEFT JOIN inscripciones i ON i.id = c.inscripcion_id LEFT JOIN flujos f ON f.id = i.flujo_id
-            WHERE c.estado = 'programado' AND c.programado_en <= ? AND (c.inscripcion_id IS NULL OR f.estado = 'aprobado')
+            LEFT JOIN flujo_pasos fp ON fp.id = c.paso_id
+            WHERE c.estado = 'programado' AND c.programado_en <= ? AND (c.inscripcion_id IS NULL OR f.estado = 'aprobado') AND (c.paso_id IS NULL OR fp.aprobado_en IS NOT NULL)
             ORDER BY c.programado_en, c.id LIMIT " . max(1, $limite));
         $st->execute([$hasta]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
@@ -451,8 +452,9 @@ final class ProspeccionDatos
     /** @return list<array<string,mixed>> */
     public function pasos(int $flujoId): array
     {
-        $st = $this->db->prepare('SELECT p.*, (SELECT COUNT(*) FROM comunicaciones c WHERE c.paso_id = p.id AND c.estado = \'enviado\') AS enviados
-            FROM flujo_pasos p WHERE p.flujo_id = ? ORDER BY p.orden, p.id');
+        $st = $this->db->prepare('SELECT p.*, u.nombre AS aprobado_por_nombre, (SELECT COUNT(*) FROM comunicaciones c WHERE c.paso_id = p.id AND c.estado = \'enviado\') AS enviados,
+                (SELECT COUNT(*) FROM comunicaciones c WHERE c.paso_id = p.id AND c.estado = \'por_aprobar\') AS por_aprobar
+            FROM flujo_pasos p LEFT JOIN usuarios_panel u ON u.id = p.aprobado_por WHERE p.flujo_id = ? ORDER BY p.orden, p.id');
         $st->execute([$flujoId]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -492,8 +494,59 @@ final class ProspeccionDatos
             $this->db->prepare('UPDATE flujo_pasos SET tipo = ?, espera_dias = ?, asunto = ?, cuerpo = ?, tarea = ?, actualizado_en = ? WHERE id = ? AND flujo_id = ?')
                 ->execute([$d['tipo'], $d['espera_dias'], $d['asunto'], $d['cuerpo'], $d['tarea'], $ahora, $id, $flujoId]);
         }
-        $this->aBorrador($flujoId, $ahora);
+        // Cambiar un correo solo reinicia la aprobación de ese correo: los demás siguen saliendo (CRM 2.0, 21/12/2026).
+        $this->db->prepare('UPDATE flujo_pasos SET aprobado_en = NULL, aprobado_por = NULL WHERE id = ?')->execute([$id]);
         return $id;
+    }
+
+    /**
+     * Aprueba un correo del flujo. Si es el primero, también aprueba los grupos de empresas que esperan (sus correos pasan a programados).
+     * El flujo queda activo (aprobado) salvo que esté en pausa.
+     * @return int correos del primer paso que quedaron programados
+     */
+    public function aprobarPaso(int $flujoId, int $pasoId, int $usuario, string $ahora): int
+    {
+        $this->db->prepare('UPDATE flujo_pasos SET aprobado_en = ?, aprobado_por = ? WHERE id = ? AND flujo_id = ?')->execute([$ahora, $usuario, $pasoId, $flujoId]);
+        $n = 0;
+        $primero = $this->pasos($flujoId)[0] ?? null;
+        if ($primero !== null && (int) $primero['id'] === $pasoId) {
+            $st = $this->db->prepare("UPDATE comunicaciones SET estado = 'programado', aprobada_por = ?, aprobada_en = ? WHERE paso_id = ? AND estado = 'por_aprobar'");
+            $st->execute([$usuario, $ahora, $pasoId]);
+            $n = $st->rowCount();
+            $this->db->prepare("UPDATE inscripciones SET estado = 'activa', aprobado_por = ?, aprobado_en = ?, actualizado_en = ? WHERE flujo_id = ? AND estado = 'por_aprobar'")
+                ->execute([$usuario, $ahora, $ahora, $flujoId]);
+        }
+        $this->db->prepare("UPDATE flujos SET estado = 'aprobado', aprobado_por = ?, aprobado_en = ?, actualizado_en = ? WHERE id = ? AND estado = 'borrador'")
+            ->execute([$usuario, $ahora, $ahora, $flujoId]);
+        return $n;
+    }
+
+    /** Correos de un paso que todavía no salen (programados o por aprobar), con la inscripción y los datos de la empresa para volver a armarlos. */
+    public function vivasDePaso(int $pasoId): array
+    {
+        $st = $this->db->prepare("SELECT c.id, c.estado, c.tanda, c.programado_en, c.inscripcion_id, i.paso_orden, i.estado AS estado_inscripcion, p.empresa, p.contacto, p.ciudad
+            FROM comunicaciones c LEFT JOIN inscripciones i ON i.id = c.inscripcion_id LEFT JOIN prospectos p ON p.id = c.prospecto_id
+            WHERE c.paso_id = ? AND c.estado IN ('por_aprobar', 'programado')");
+        $st->execute([$pasoId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Un correo del primer paso cuyo texto cambió: se rehace y vuelve a esperar aprobación, igual que su inscripción. */
+    public function rehacerPorAprobar(int $id, string $asunto, string $textoCifrado, ?int $inscripcionId, string $ahora): void
+    {
+        $this->db->prepare("UPDATE comunicaciones SET asunto = ?, texto_cifrado = ?, estado = 'por_aprobar', aprobada_por = NULL, aprobada_en = NULL WHERE id = ?")
+            ->execute([$asunto, $textoCifrado, $id]);
+        if ($inscripcionId !== null) {
+            $this->db->prepare("UPDATE inscripciones SET estado = 'por_aprobar', actualizado_en = ? WHERE id = ? AND estado = 'activa' AND paso_orden = 1")->execute([$ahora, $inscripcionId]);
+        }
+    }
+
+    /** Un correo de seguimiento cuyo texto cambió: se borra (nunca salió) y la empresa vuelve a esperar ese paso; se arma de nuevo cuando se apruebe. */
+    public function deshacerProgramado(int $id, int $inscripcionId, string $programadoEn, string $ahora): void
+    {
+        $this->db->prepare("DELETE FROM comunicaciones WHERE id = ? AND estado IN ('por_aprobar', 'programado')")->execute([$id]);
+        $this->db->prepare('UPDATE inscripciones SET esperando_id = NULL, proximo_en = ?, actualizado_en = ? WHERE id = ? AND esperando_id = ?')
+            ->execute([$programadoEn, $ahora, $inscripcionId, $id]);
     }
 
     public function borrarPaso(int $flujoId, int $id, string $ahora): void
@@ -512,9 +565,16 @@ final class ProspeccionDatos
         $this->db->prepare("UPDATE flujos SET estado = 'borrador', aprobado_por = NULL, aprobado_en = NULL, actualizado_en = ? WHERE id = ?")->execute([$ahora, $flujoId]);
     }
 
+    /** Aprueba el flujo completo: todos sus correos sin aprobar quedan aprobados. */
     public function aprobarFlujo(int $id, int $usuario, string $ahora): void
     {
         $this->db->prepare("UPDATE flujos SET estado = 'aprobado', aprobado_por = ?, aprobado_en = ?, actualizado_en = ? WHERE id = ?")->execute([$usuario, $ahora, $ahora, $id]);
+        $this->db->prepare('UPDATE flujo_pasos SET aprobado_en = ?, aprobado_por = ? WHERE flujo_id = ? AND aprobado_en IS NULL')->execute([$ahora, $usuario, $id]);
+    }
+
+    public function reanudarFlujo(int $id, int $usuario, string $ahora): void
+    {
+        $this->db->prepare("UPDATE flujos SET estado = 'aprobado', aprobado_por = ?, aprobado_en = ?, actualizado_en = ? WHERE id = ? AND estado = 'pausado'")->execute([$usuario, $ahora, $ahora, $id]);
     }
 
     public function pausarFlujo(int $id, string $ahora): void
@@ -545,6 +605,42 @@ final class ProspeccionDatos
             ORDER BY CASE p.estado WHEN 'nuevo' THEN 0 ELSE 1 END, p.id LIMIT " . max(0, $limite));
         $st->execute($p);
         return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Cuántas empresas de cada base todavía se pueden programar en este flujo (mismas reglas que inscribibles). @return array<string,int> */
+    public function disponiblesPorLote(int $flujoId): array
+    {
+        $st = $this->db->prepare("SELECT p.lote, COUNT(*) FROM prospectos p WHERE p.lote IS NOT NULL AND p.estado IN ('nuevo', 'contactado') AND p.contacto_id IS NULL AND p.cliente_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM inscripciones i WHERE i.prospecto_id = p.id AND (i.flujo_id = ? OR i.estado IN ('por_aprobar', 'activa')))
+            AND NOT EXISTS (SELECT 1 FROM comunicaciones x WHERE x.correo = p.correo AND x.estado IN ('por_aprobar', 'programado')) GROUP BY p.lote");
+        $st->execute([$flujoId]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+
+    /** Bases (lotes) de las empresas programadas en un flujo. */
+    public function basesDeFlujo(int $flujoId): array
+    {
+        $st = $this->db->prepare('SELECT p.lote, COUNT(*) AS n FROM inscripciones i JOIN prospectos p ON p.id = i.prospecto_id WHERE i.flujo_id = ? GROUP BY p.lote ORDER BY n DESC');
+        $st->execute([$flujoId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Estado de cada correo de cada grupo de un flujo: grupo (tanda) × paso × estado, con cuántos y desde/hasta cuándo. */
+    public function matrizFlujo(int $flujoId): array
+    {
+        $st = $this->db->prepare("SELECT i.tanda, c.paso_id, c.estado, COUNT(*) AS n, MIN(COALESCE(c.ocurrido_en, c.programado_en)) AS desde, MAX(COALESCE(c.ocurrido_en, c.programado_en)) AS hasta
+            FROM comunicaciones c JOIN inscripciones i ON i.id = c.inscripcion_id WHERE i.flujo_id = ? AND i.tanda IS NOT NULL AND c.direccion = 'enviado' AND c.paso_id IS NOT NULL
+            GROUP BY i.tanda, c.paso_id, c.estado");
+        $st->execute([$flujoId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Grupos vivos de todos los flujos (empresas en curso o por aprobar), con el día de su primer correo: sirven para prever los seguimientos de cada día. */
+    public function gruposVivos(): array
+    {
+        return $this->db->query("SELECT i.flujo_id, i.tanda, COUNT(DISTINCT i.id) AS n, MIN(c.programado_en) AS inicio FROM inscripciones i
+            JOIN comunicaciones c ON c.inscripcion_id = i.id AND c.tanda = i.tanda
+            WHERE i.estado IN ('por_aprobar', 'activa') AND i.tanda IS NOT NULL GROUP BY i.flujo_id, i.tanda")->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function contarInscribibles(int $flujoId): int

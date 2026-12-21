@@ -25,6 +25,8 @@ function configuracion(): array
             throw new \RuntimeException('Falta config.php');
         }
         $cfg = require $ruta;
+        // Horario de la prospección: el usuario pidió que el primer correo salga a las 9:00 a. m. (21/12/2026).
+        ProspeccionEnvio::fijarVentana(...($cfg['prospeccion_ventana'] ?? ['09:00', '11:00']));
     }
     return $cfg;
 }

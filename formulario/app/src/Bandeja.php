@@ -202,7 +202,7 @@ final class Bandeja
         }
         $admin = Permisos::puedeAprobar($u);
         $esCorreo = $x['tipo'] === 'correo';
-        $avisos = ['aprobado' => 'Aprobado.', 'flujo' => 'Aprobado y agregado al flujo. El flujo quedó en borrador: revísalo y apruébalo para que empiece a salir.',
+        $avisos = ['aprobado' => 'Aprobado.', 'flujo' => 'Aprobado y agregado al flujo como su último correo. Apruébalo en la página del flujo para que empiece a salir.',
             'nuevo' => 'Aprobado. Se creó un flujo nuevo con este correo: revísalo y apruébalo.', 'publicado' => 'Marcado como publicado.'];
         $cuerpo = '<p><a href="?vista=aprobaciones" class="volver">← Aprobaciones</a></p>' . ($ok !== '' ? '<p class="ok" role="status">' . self::e($avisos[$ok] ?? 'Listo.') . '</p>' : '')
             . '<p>' . self::estado((string) $x['estado']) . ' <span class="sub en-linea">' . self::e(BandejaDatos::TIPOS[$x['tipo']] ?? (string) $x['tipo']) . ' · '

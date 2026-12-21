@@ -38,10 +38,10 @@ final class Panel
         'crm' => 'El CRM en 5 pasos: carga la base, aprueba el flujo, inscribe empresas, aprueba el envío y atiende a quien responde. El embudo muestra en qué etapa está cada empresa.',
         'prospectos' => 'Todas las empresas del CRM. Filtra por etapa o por base. Entra a una para registrar su respuesta, cambiar su etapa o inscribirla en un flujo.',
         'prospecto' => 'La ficha de la empresa: datos, etapa, flujos en los que está y todo lo que se ha cruzado con su correo. Si respondió, regístralo aquí: el flujo se detiene solo.',
-        'flujos' => 'Un flujo es la serie de correos (y tareas del equipo) que recibe una empresa, con los días de espera entre uno y otro. Se detiene solo cuando la empresa responde.',
-        'flujo' => 'Los pasos del flujo, la programación de envíos (cuándo arranca cada uno y cómo le va) y los interesados a los que les das seguimiento uno a uno. Cualquier cambio en los pasos lo devuelve a borrador hasta que la administradora lo apruebe.',
-        'tandas' => 'Los envíos: lo que espera aprobación, lo que hay que enviar hoy a mano (si el envío automático está apagado) y el ritmo del calentamiento.',
-        'tanda' => 'Un envío: así llega el correo y a quiénes. Nada sale hasta que la administradora (o alguien con el permiso de aprobar) lo aprueba.',
+        'flujos' => 'Cada flujo tiene un ID único (FL-002…) y es la serie de correos #1, #2… que recibe una empresa, con los días de espera entre uno y otro. Se detiene solo cuando la empresa responde.',
+        'flujo' => 'Todo el flujo en una página: 1. la base a la que le escribes, 2. cada correo (#1, #2…) con su texto, sus fechas y su botón de aprobar, 3. el calendario de cada grupo y 4. el formulario para programar el email #1. Si editas un correo, solo ese vuelve a esperar aprobación.',
+        'tandas' => 'La agenda de todo lo que sale, en orden de fecha: qué flujo (FL-002), qué correo (#1, #2…), qué grupo y cuántas empresas. Las fechas con ≈ son previstas.',
+        'tanda' => 'Un grupo: las empresas que reciben el email #1 el mismo día, con el saludo de cada correo. Se aprueba desde el email #1 en la página del flujo.',
         'calendario' => 'Qué sale cada día: correos del CRM, de la secuencia del sitio y seguimientos. Domingos y festivos no se envía nada (Ley 2300).',
         'bases' => 'Las bases importadas y los suscriptores del sitio. Busca un correo para ver todo lo que ha recibido por cualquier vía.',
         'historial' => 'Todo lo que se ha cruzado con un correo: CRM, formularios del sitio, secuencia y bajas.',
@@ -695,7 +695,7 @@ final class Panel
             'preparar_tanda' => 'Preparó una tanda de prospección', 'aprobar_tanda' => 'Aprobó un envío del CRM', 'cancelar_tanda' => 'Canceló un envío del CRM',
             'envio_manual' => 'Marcó un correo del CRM como enviado', 'cambio_plantilla' => 'Cambió una plantilla de prospección', 'aprobar_plantilla' => 'Aprobó una plantilla de prospección',
             'ver_historial' => 'Consultó el historial de un correo',
-            'crear_flujo' => 'Creó un flujo del CRM', 'cambio_flujo' => 'Cambió un flujo del CRM', 'aprobar_flujo' => 'Aprobó un flujo del CRM', 'pausar_flujo' => 'Pausó un flujo del CRM',
+            'crear_flujo' => 'Creó un flujo del CRM', 'cambio_flujo' => 'Cambió un flujo del CRM', 'aprobar_flujo' => 'Aprobó un flujo del CRM', 'aprobar_correo' => 'Aprobó un correo de un flujo del CRM', 'reanudar_flujo' => 'Reanudó un flujo del CRM', 'pausar_flujo' => 'Pausó un flujo del CRM',
             'inscribir_flujo' => 'Inscribió empresas en un flujo', 'detener_inscripcion' => 'Detuvo el flujo de una empresa',
             'agente_borrador' => 'Un agente dejó un borrador', 'agente_fallido' => 'Agente: intento con llave no válida', 'aprobar_borrador' => 'Aprobó un borrador de la IA',
             'cambios_borrador' => 'Pidió cambios a un borrador de la IA', 'descartar_borrador' => 'Descartó un borrador de la IA', 'publicar_borrador' => 'Marcó una publicación como publicada',
@@ -717,7 +717,7 @@ final class Panel
         $oscuro = ($usuario['tema'] ?? '') === 'oscuro';
         $cabeza = '<!doctype html><html lang="es"' . ($oscuro ? ' data-tema="oscuro"' : '') . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex, nofollow"><title>' . self::e($titulo) . ' · Panel Tegia Legal</title><link rel="icon" href="caballo.svg" type="image/svg+xml">'
-            . '<link rel="stylesheet" href="panel.css?v=20261215d"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
+            . '<link rel="stylesheet" href="panel.css?v=20261221a"><script src="qrcode.js" defer></script><script src="panel.js" defer></script></head>';
         $pie = '<footer class="pie">Información confidencial: secreto profesional y Ley 1581 de 2012. La sesión se cierra tras 30 minutos sin uso.</footer>';
         if ($usuario === null) {
             $html = $cabeza . '<body class="acceso"><main class="acceso-caja"><img src="logo.svg" alt="Tegia Legal" class="acceso-logo" width="220" height="34">'

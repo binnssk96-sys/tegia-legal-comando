@@ -502,5 +502,31 @@ foreach (['importar_prospectos', 'inscribir_flujo', 'aprobar_tanda', 'aprobar_fl
 }
 ok(str_contains($get($sa, ['vista' => 'actividad'])['html'], 'Aprobó un envío del CRM') && str_contains($get($sa, ['vista' => 'actividad'])['html'], 'Aprobó un flujo del CRM'), 'la actividad lo muestra con nombre');
 
+echo "\nDatos por completar en un correo del flujo\n";
+ok(ProspeccionEnvio::pendientes('Reciben [DESCUENTO] sobre [VALOR]. Agéndate aquí: (link de calendario) [[Vista previa: x]] [[Ir|https://wa.me/1]] [Muestra 1/6] {{contacto}}')
+    === ['[DESCUENTO]', '[VALOR]', '(link de calendario)'], 'detecta [VALOR], [DESCUENTO] y (link de …), pero no los botones, la vista previa ni las variables');
+ok(ProspeccionEnvio::pendientes('Hola, {{contacto}}: sin nada pendiente.') === [], 'un texto completo no tiene pendientes');
+$ff = (string) $reloj['t']->format('Y-m-d H:i:s');
+$fp = $pd->crearFlujo('Prueba de pendientes', null, 1, $ff);
+$pd->guardarPaso($fp, null, ['tipo' => 'correo', 'espera_dias' => 0, 'asunto' => 'Uno', 'cuerpo' => 'Hola, {{contacto}}:', 'tarea' => null], $ff);
+$p2 = $pd->guardarPaso($fp, null, ['tipo' => 'correo', 'espera_dias' => 7, 'asunto' => 'Oferta con [DESCUENTO]', 'cuerpo' => 'Vale [VALOR].', 'tarea' => null], $ff);
+$pd->aprobarFlujo($fp, 1, $ff);
+$db->prepare("INSERT INTO prospectos (empresa, correo, contacto, creado_en, actualizado_en) VALUES ('Pendientes S.A.S.', 'pendientes@empresas.co', 'Ana Pérez', ?, ?)")->execute([$ff, $ff]);
+$ppid = (int) $db->lastInsertId();
+$iid = $pd->inscribir($fp, $ppid, 'T-pend', 1, $ff);
+$db->prepare("UPDATE inscripciones SET estado = 'activa' WHERE id = ?")->execute([$iid]);
+$pd->moverInscripcion($iid, 2, null, utc('2026-01-01 00:00')->format('Y-m-d H:i:s'), $ff);
+$cuenta = static fn(): int => (int) $db->query("SELECT COUNT(*) FROM comunicaciones WHERE paso_id = {$p2}")->fetchColumn();
+$flujos->avanzar();
+ok($cuenta() === 0 && (int) $pd->inscripcion($iid)['paso_orden'] === 2, 'un correo con [VALOR] sin completar no se programa: la empresa espera en ese paso');
+ok(str_contains($get($sa, ['vista' => 'flujo', 'id' => (string) $fp])['html'], 'Falta completar: [DESCUENTO], [VALOR]') && str_contains($get($sa, ['vista' => 'crm'])['html'], 'datos por completar'),
+    'la página del flujo y el resumen del CRM avisan qué falta completar');
+$pd->guardarPaso($fp, $p2, ['tipo' => 'correo', 'espera_dias' => 7, 'asunto' => 'Oferta con 20 %', 'cuerpo' => 'Vale $1.000.000.', 'tarea' => null], $ff);
+$flujos->avanzar();
+ok($cuenta() === 0, 'al editarlo el flujo vuelve a borrador y no avanza hasta aprobarlo de nuevo');
+$pd->aprobarFlujo($fp, 1, $ff);
+$flujos->avanzar();
+ok($cuenta() === 1, 'completado y aprobado de nuevo, el correo se programa');
+
 echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
 exit($fallas ? 1 : 0);

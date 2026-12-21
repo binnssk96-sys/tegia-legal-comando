@@ -69,6 +69,9 @@ final class Flujos
                 $r['terminadas']++;
                 continue;
             }
+            if ($paso['tipo'] === 'correo' && ProspeccionEnvio::pendientes((string) $paso['asunto'] . "\n" . (string) $paso['cuerpo'])) {
+                continue;   // tiene datos por completar ([VALOR], (link de …)): espera aquí sin salir
+            }
             if ($paso['tipo'] === 'correo') {
                 $vence = new DateTimeImmutable((string) $i['proximo_en'], new DateTimeZone('UTC'));
                 $hora = self::horaDeEnvio($vence > $ahora ? $vence : $ahora);

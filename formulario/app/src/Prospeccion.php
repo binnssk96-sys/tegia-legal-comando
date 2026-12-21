@@ -82,6 +82,16 @@ final class Prospeccion
     {
         $h = '';
         foreach ($this->d->flujos() as $f) {
+            $faltan = [];
+            foreach ($this->d->pasos((int) $f['id']) as $n => $p) {
+                if ($p['tipo'] === 'correo' && ProspeccionEnvio::pendientes((string) $p['asunto'] . "\n" . (string) $p['cuerpo'])) {
+                    $faltan[] = $n + 1;
+                }
+            }
+            if ($faltan && $f['estado'] !== 'archivado') {
+                $h .= '<p class="alerta">En el flujo «' . self::e((string) $f['nombre']) . '», ' . (count($faltan) === 1 ? 'el correo ' . $faltan[0] . ' tiene' : 'los correos ' . implode(', ', $faltan) . ' tienen')
+                    . ' datos por completar (como [VALOR] o el enlace de agenda). Nadie los recibe hasta completarlos. <a href="?vista=flujo&amp;id=' . (int) $f['id'] . '">Ver el flujo</a></p>';
+            }
             if ($f['estado'] !== 'borrador' || (int) $f['pasos'] === 0) {
                 continue;
             }
@@ -471,6 +481,8 @@ final class Prospeccion
                 . '<span class="sub">Paso ' . ($n + 1) . ' · ' . ($correo ? 'Correo' : 'Tarea del equipo') . ($n > 0 ? ' · ' . self::n((int) $p['espera_dias'], 'día', 'días') . ' después del anterior' : ' · al empezar')
                 . ($correo ? ' · ' . self::n((int) $p['enviados'], 'enviado', 'enviados') : '') . '</span>'
                 . '<b>' . self::e($correo ? ProspeccionEnvio::renderizar((string) $p['asunto'], $ejemplo) : (string) $p['tarea']) . '</b>'
+                . (($faltan = $correo ? ProspeccionEnvio::pendientes((string) $p['asunto'] . "\n" . (string) $p['cuerpo']) : []) ? '<p class="alerta">Falta completar: ' . self::e(implode(', ', $faltan))
+                    . '. Mientras tanto nadie recibe este correo: las empresas esperan en el paso anterior.</p>' : '')
                 . ($correo ? '<details class="mini"><summary>Ver el correo</summary><div class="relato correo">' . nl2br(self::e(ProspeccionEnvio::textoPlano(ProspeccionEnvio::renderizar((string) $p['cuerpo'], $ejemplo))
                     . ProspeccionEnvio::pieTexto($this->cfg, 'camara'))) . '</div></details>' : '')
                 . '<details class="mini"><summary>Editar</summary>' . $this->formPaso($id, $p, $n === 0)

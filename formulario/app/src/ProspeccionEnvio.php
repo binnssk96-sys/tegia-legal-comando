@@ -240,6 +240,23 @@ final class ProspeccionEnvio
     }
 
     /**
+     * Datos por completar que quedaron en un texto: marcas como [VALOR] o [DESCUENTO] (en mayúsculas, sin doble corchete) y "(link de …)".
+     * Un correo con alguno de estos no sale: las empresas esperan en el paso anterior hasta que se completen.
+     * @return list<string>
+     */
+    public static function pendientes(string $texto): array
+    {
+        preg_match_all('/(?<!\[)\[[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 %$]{2,}\](?!\])|\(link de [^)]*\)/iu', $texto, $m);
+        $r = [];
+        foreach ($m[0] as $x) {
+            if (preg_match('/^\(|^\[[^a-záéíóúñ]+\]$/u', $x)) {
+                $r[$x] = true;
+            }
+        }
+        return array_keys($r);
+    }
+
+    /**
      * Separa el texto en párrafos. Dos marcas especiales, cada una sola en su párrafo:
      *  [[Vista previa: texto]] → el texto que muestra la bandeja junto al asunto (oculto dentro del correo);
      *  [[Texto del botón|https://wa.me/...]] → botón (solo enlaces a wa.me o a www.tegialegal.com; en texto simple va "Texto: enlace").

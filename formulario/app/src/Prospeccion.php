@@ -594,7 +594,7 @@ final class Prospeccion
     private function formInscribir(array $f, ?array $prospecto = null): string
     {
         $k = ProspeccionEnvio::cupo($this->d, $this->ahora);
-        $manana = ProspeccionEnvio::siguienteVentana($this->ahora->setTimezone(new DateTimeZone(self::ZONA))->modify('+1 day')->setTime(0, 0));
+        $manana = ProspeccionEnvio::siguienteVentana($this->ahora->modify('+15 minutes'));   // hoy, si todavía queda horario; si no, el siguiente día hábil
         $fecha = '<label for="in-fecha' . (int) $f['id'] . '">Día del primer correo</label><input id="in-fecha' . (int) $f['id'] . '" name="fecha" type="date" min="' . $this->hoy . '" value="' . self::localYmd($manana->format('Y-m-d H:i:s')) . '" required>';
         if ($prospecto !== null) {
             return $fecha . '<input type="hidden" name="prospecto" value="' . (int) $prospecto['id'] . '"><input type="hidden" name="cantidad" value="1">';

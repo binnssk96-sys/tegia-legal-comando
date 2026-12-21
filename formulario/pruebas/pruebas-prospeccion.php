@@ -540,5 +540,16 @@ ok(ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite(utc('2027-01-05 13
 ok(ProspeccionEnvio::renderizar('Hasta el {{fecha_limite}}', []) === 'Hasta el {{fecha_limite}}' && str_contains($get($sa, ['vista' => 'flujo', 'id' => (string) $fp])['html'], 'Vale $1.000.000 hasta el '),
     'sin fecha no se inventa una; la página del flujo muestra un ejemplo');
 
+echo "\nDía propuesto para programar\n";
+$diaPropuesto = static function (string $hora) use (&$sa, &$sb, &$sc, $reloj, $sesiones, $get, $fp): string {
+    $reloj['t'] = col($hora);
+    [$sa, $sb, $sc] = $sesiones();
+    preg_match('/name="fecha" type="date" min="[^"]*" value="([^"]*)"/', $get($sa, ['vista' => 'flujo', 'id' => (string) $fp])['html'], $m);
+    return $m[1] ?? '';
+};
+ok($diaPropuesto('2027-01-08 11:00') === '2027-01-12', 'si hoy ya pasó la ventana, propone el siguiente día hábil (salta el fin de semana y el festivo del 11/1)');
+ok($diaPropuesto('2027-01-12 03:08') === '2027-01-12', 'de madrugada propone el mismo día (todavía queda la ventana de 8 a 10)');
+ok($diaPropuesto('2027-01-12 09:50') === '2027-01-13', 'a las 9:50 ya no alcanza: propone el día siguiente');
+
 echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
 exit($fallas ? 1 : 0);

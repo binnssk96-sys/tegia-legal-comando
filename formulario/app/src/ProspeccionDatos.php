@@ -629,6 +629,15 @@ final class ProspeccionDatos
             WHERE i.estado = 'activa' ORDER BY i.id LIMIT " . max(1, $limite))->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** Cuándo salió el primer correo de una inscripción (UTC), o null si todavía no sale ninguno. */
+    public function inicioInscripcion(int $id): ?string
+    {
+        $st = $this->db->prepare("SELECT MIN(ocurrido_en) FROM comunicaciones WHERE inscripcion_id = ? AND direccion = 'enviado' AND estado = 'enviado'");
+        $st->execute([$id]);
+        $v = $st->fetchColumn();
+        return $v ? (string) $v : null;
+    }
+
     public function moverInscripcion(int $id, int $pasoOrden, ?int $esperando, ?string $proximo, string $ahora): void
     {
         $this->db->prepare('UPDATE inscripciones SET paso_orden = ?, esperando_id = ?, proximo_en = ?, actualizado_en = ? WHERE id = ?')

@@ -521,12 +521,24 @@ $flujos->avanzar();
 ok($cuenta() === 0 && (int) $pd->inscripcion($iid)['paso_orden'] === 2, 'un correo con [VALOR] sin completar no se programa: la empresa espera en ese paso');
 ok(str_contains($get($sa, ['vista' => 'flujo', 'id' => (string) $fp])['html'], 'Falta completar: [DESCUENTO], [VALOR]') && str_contains($get($sa, ['vista' => 'crm'])['html'], 'datos por completar'),
     'la página del flujo y el resumen del CRM avisan qué falta completar');
-$pd->guardarPaso($fp, $p2, ['tipo' => 'correo', 'espera_dias' => 7, 'asunto' => 'Oferta con 20 %', 'cuerpo' => 'Vale $1.000.000.', 'tarea' => null], $ff);
+$pd->guardarPaso($fp, $p2, ['tipo' => 'correo', 'espera_dias' => 7, 'asunto' => 'Oferta con 20 % hasta el {{fecha_limite}}', 'cuerpo' => 'Vale $1.000.000 hasta el {{fecha_limite}}.', 'tarea' => null], $ff);
 $flujos->avanzar();
 ok($cuenta() === 0, 'al editarlo el flujo vuelve a borrador y no avanza hasta aprobarlo de nuevo');
 $pd->aprobarFlujo($fp, 1, $ff);
 $flujos->avanzar();
 ok($cuenta() === 1, 'completado y aprobado de nuevo, el correo se programa');
+$cp = $db->query("SELECT * FROM comunicaciones WHERE paso_id = {$p2}")->fetch(PDO::FETCH_ASSOC);
+ok(!str_contains($cp['asunto'] . $envioAuto->texto($cp), '{{fecha_limite}}') && preg_match('/hasta el (lunes|martes|miércoles|jueves|viernes) \d{1,2} de [a-z]+/u', $cp['asunto']) === 1
+    && str_contains($envioAuto->texto($cp), mb_substr($cp['asunto'], 26)), 'la fecha límite se escribe con día y mes, igual en el asunto y en el texto');
+$u0 = utc('2026-12-21 13:30');   // lunes 21/12, 8:30 a. m.
+ok(ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($u0, $u0->modify('+21 days'))) === 'jueves 21 de enero'
+    && ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($u0, $u0->modify('+28 days'))) === 'jueves 21 de enero', 'quien empieza el 21/12 tiene la oferta hasta el jueves 21 de enero, en el correo 4 y en el 5');
+$u1 = utc('2026-12-23 13:30');   // miércoles: el día 31 cae en sábado
+ok(ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($u1, $u1->modify('+28 days'))) === 'lunes 25 de enero', 'si el cierre cae en fin de semana pasa al siguiente día hábil');
+ok(ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($u0, $u0->modify('+30 days'))) === 'lunes 25 de enero', 'si el correo se retrasó, la fecha se corre: nunca quedan menos de 3 días');
+ok(ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite(utc('2027-01-05 13:30'), utc('2027-02-02 13:30'))) === 'viernes 5 de febrero', 'quien empieza el último día del calentamiento (5/1) cierra el viernes 5 de febrero');
+ok(ProspeccionEnvio::renderizar('Hasta el {{fecha_limite}}', []) === 'Hasta el {{fecha_limite}}' && str_contains($get($sa, ['vista' => 'flujo', 'id' => (string) $fp])['html'], 'Vale $1.000.000 hasta el '),
+    'sin fecha no se inventa una; la página del flujo muestra un ejemplo');
 
 echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
 exit($fallas ? 1 : 0);

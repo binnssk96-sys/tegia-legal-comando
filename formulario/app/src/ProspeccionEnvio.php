@@ -292,7 +292,35 @@ final class ProspeccionEnvio
             '{{empresa}}' => trim((string) ($p['empresa'] ?? '')),
             '{{contacto}}' => self::nombreSaludo((string) ($p['contacto'] ?? '')),
             '{{ciudad}}' => trim((string) ($p['ciudad'] ?? '')),
-        ]);
+        ] + (isset($p['fecha_limite']) ? ['{{fecha_limite}}' => (string) $p['fecha_limite']] : []));
+    }
+
+    /** Días entre el primer correo de una empresa y el cierre de la oferta (#1 día 0, #4 día 21, #5 día 28, cierre día 31). */
+    public const DIAS_OFERTA = 31;
+
+    /**
+     * Fecha de cierre de la oferta para una empresa: 31 días después de su primer correo y al menos 3 días después del correo que se está armando
+     * (si algo se retrasó, la fecha se corre y nunca queda en el pasado); si cae en fin de semana o festivo, pasa al siguiente día hábil.
+     */
+    public static function fechaLimite(?DateTimeImmutable $inicio, DateTimeImmutable $envio): DateTimeImmutable
+    {
+        $z = new DateTimeZone(self::ZONA);
+        $a = ($inicio ?? $envio)->setTimezone($z)->setTime(12, 0)->modify('+' . self::DIAS_OFERTA . ' days');
+        $b = $envio->setTimezone($z)->setTime(12, 0)->modify('+3 days');
+        $d = $a > $b ? $a : $b;
+        while (!self::diaDeEnvio($d)) {
+            $d = $d->modify('+1 day');
+        }
+        return $d;
+    }
+
+    /** "jueves 21 de enero" */
+    public static function fechaLarga(DateTimeImmutable $d): string
+    {
+        $l = $d->setTimezone(new DateTimeZone(self::ZONA));
+        $dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+        $meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+        return $dias[(int) $l->format('N') - 1] . ' ' . (int) $l->format('j') . ' de ' . $meses[(int) $l->format('n') - 1];
     }
 
     /** Firma y pie que van en todo correo de prospección (no editables desde las plantillas). */

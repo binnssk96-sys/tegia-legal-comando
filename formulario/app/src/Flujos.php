@@ -75,6 +75,8 @@ final class Flujos
             if ($paso['tipo'] === 'correo') {
                 $vence = new DateTimeImmutable((string) $i['proximo_en'], new DateTimeZone('UTC'));
                 $hora = self::horaDeEnvio($vence > $ahora ? $vence : $ahora);
+                $ini = $this->d->inicioInscripcion($id);
+                $i['fecha_limite'] = ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite($ini !== null ? new DateTimeImmutable($ini, new DateTimeZone('UTC')) : null, $hora));
                 $com = $this->d->registrar(['prospecto_id' => (int) $i['prospecto_id'], 'correo' => (string) $i['correo'], 'direccion' => 'enviado', 'tipo' => 'flujo', 'comercial' => 1,
                     'asunto' => mb_substr(ProspeccionEnvio::renderizar((string) $paso['asunto'], $i), 0, 250), 'estado' => 'programado', 'programado_en' => self::f($hora),
                     'texto_cifrado' => $this->cif->cifrar(ProspeccionEnvio::renderizar((string) $paso['cuerpo'], $i)), 'creado_en' => $f,
@@ -114,6 +116,7 @@ final class Flujos
                 $hora = $fin->modify('-' . random_int(60, 300) . ' seconds');
             }
             $ins = $this->d->inscribir((int) $flujo['id'], (int) $p['id'], $tanda, $usuario, $f);
+            $p['fecha_limite'] = ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite(null, $hora));
             $com = $this->d->registrar(['prospecto_id' => (int) $p['id'], 'correo' => (string) $p['correo'], 'direccion' => 'enviado', 'tipo' => 'flujo', 'comercial' => 1,
                 'asunto' => mb_substr(ProspeccionEnvio::renderizar((string) $paso['asunto'], $p), 0, 250), 'estado' => 'por_aprobar', 'tanda' => $tanda,
                 'programado_en' => $hora->setTimezone($utc)->format('Y-m-d H:i:s'), 'texto_cifrado' => $this->cif->cifrar(ProspeccionEnvio::renderizar((string) $paso['cuerpo'], $p)),

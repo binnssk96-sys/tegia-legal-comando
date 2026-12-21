@@ -470,7 +470,8 @@ final class Prospeccion
             . '<div class="cifras"><div><b>' . (int) $f['inscritas'] . '</b><span>Empresas inscritas</span></div><div><b>' . (int) $f['activas'] . '</b><span>En curso</span></div>'
             . '<div' . ((int) $f['respondieron'] ? ' class="verde"' : '') . '><b>' . (int) $f['respondieron'] . '</b><span>Respondieron o se convirtieron</span></div>'
             . '<div' . ((int) $f['por_aprobar'] ? ' class="rojo"' : '') . '><b>' . (int) $f['por_aprobar'] . '</b><span>Por aprobar</span></div></div>';
-        $ejemplo = ['empresa' => 'Ejemplo S.A.S.', 'contacto' => 'Ana Pérez', 'ciudad' => 'Envigado'];
+        $ejemplo = ['empresa' => 'Ejemplo S.A.S.', 'contacto' => 'Ana Pérez', 'ciudad' => 'Envigado',
+            'fecha_limite' => ProspeccionEnvio::fechaLarga(ProspeccionEnvio::fechaLimite(ProspeccionEnvio::siguienteVentana($this->ahora), ProspeccionEnvio::siguienteVentana($this->ahora)))];
         $dia = 0;
         $li = '';
         foreach ($pasos as $n => $p) {
@@ -489,7 +490,7 @@ final class Prospeccion
                 . '<form method="post" class="anular">' . $this->campoCsrf() . '<input type="hidden" name="accion" value="paso_borrar"><input type="hidden" name="flujo" value="' . $id . '"><input type="hidden" name="id" value="' . $pid . '">'
                 . '<button type="submit" class="secundario">Borrar este paso</button></form></details></div></li>';
         }
-        $izq = '<h2>Pasos</h2><p class="sub">Se puede usar <code>{{empresa}}</code>, <code>{{contacto}}</code> y <code>{{ciudad}}</code>. La firma y la línea del origen del dato van siempre al final. '
+        $izq = '<h2>Pasos</h2><p class="sub">Se puede usar <code>{{empresa}}</code>, <code>{{contacto}}</code>, <code>{{ciudad}}</code> y <code>{{fecha_limite}}</code> (cierre de la oferta de cada empresa: 31 días después de su primer correo, en día hábil; en el ejemplo, la de una empresa que empieza en el próximo envío). La firma y la línea del origen del dato van siempre al final. '
             . 'Entre dos correos a la misma empresa pasan mínimo 7 días (Ley 2300): si pones menos, el sistema espera igual.</p>'
             . ($li === '' ? '<p class="vacio">Este flujo no tiene pasos todavía.</p>' : '<ol class="pasos-flujo">' . $li . '</ol>')
             . '<details class="desplegable"><summary>Agregar un paso</summary>' . $this->formPaso($id, null, !$pasos) . '</details>'

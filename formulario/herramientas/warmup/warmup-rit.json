@@ -28,19 +28,19 @@
     },
     {
       "n": 4,
-      "cuando": "7 días después del #3 (agregado al flujo el 21/12 a pedido del usuario; no sale mientras tenga [VALOR]/[DESCUENTO])",
+      "cuando": "7 días después del #3. Oferta hasta {{fecha_limite}} (31 días después del primer correo de esa empresa). No sale mientras tenga [VALOR]/[DESCUENTO].",
       "en_flujo": true,
       "espera_dias": 7,
-      "asunto": "Empieza 2027 con tu Reglamento al día ([DESCUENTO] hasta el 18 de diciembre)",
-      "cuerpo": "[[Vista previa: Cupos limitados para entregar antes de enero.]]\n\nHola, {{contacto}}:\n\nEnero es el mes de las evaluaciones, los cambios de personal y las terminaciones de contrato. Llega con tu Reglamento Interno actualizado.\n\nHasta el viernes 18 de diciembre, las empresas que contraten la actualización de su RIT y Manual de Convivencia con Tegia Legal reciben [DESCUENTO] sobre el valor regular de [VALOR].\n\n📌 Cupos limitados: tomamos un número reducido de empresas para entregar a tiempo.\n\n[[Separar mi cupo|https://wa.me/573046830354?text=Hola%2C%20quiero%20actualizar%20el%20Reglamento%20Interno%20de%20Trabajo%20de%20mi%20empresa]]\n\nSaludos,"
+      "asunto": "Empieza 2027 con tu Reglamento al día ([DESCUENTO] hasta el {{fecha_limite}})",
+      "cuerpo": "[[Vista previa: Cupos limitados para entregar a tiempo.]]\n\nHola, {{contacto}}:\n\nEnero es el mes de las evaluaciones, los cambios de personal y las terminaciones de contrato. Llega con tu Reglamento Interno actualizado.\n\nHasta el {{fecha_limite}}, las empresas que contraten la actualización de su RIT y Manual de Convivencia con Tegia Legal reciben [DESCUENTO] sobre el valor regular de [VALOR].\n\n📌 Cupos limitados: tomamos un número reducido de empresas para entregar a tiempo.\n\n[[Separar mi cupo|https://wa.me/573046830354?text=Hola%2C%20quiero%20actualizar%20el%20Reglamento%20Interno%20de%20Trabajo%20de%20mi%20empresa]]\n\nSaludos,"
     },
     {
       "n": 5,
-      "cuando": "7 días después del #4 (igual que el #4)",
+      "cuando": "7 días después del #4; misma {{fecha_limite}}. No sale mientras tenga [DESCUENTO].",
       "en_flujo": true,
       "espera_dias": 7,
-      "asunto": "⏰ Quedan 3 días: tu RIT actualizado con [DESCUENTO]",
-      "cuerpo": "[[Vista previa: El viernes 18 de diciembre cerramos la oferta.]]\n\nHola, {{contacto}}:\n\nTe lo recuerdo de forma breve:\n• El plazo legal para actualizar el RIT venció el 25 de junio de 2026.\n• Sin un RIT actualizado, tus despidos con justa causa pueden no ser válidos.\n• La oferta de cierre de año termina el viernes 18 de diciembre.\n\nEscríbenos hoy y empezamos de inmediato.\n\n[[Hablar con Tegia Legal|https://wa.me/573046830354?text=Hola%2C%20quiero%20actualizar%20el%20Reglamento%20Interno%20de%20Trabajo%20de%20mi%20empresa]]\n\nSaludos,"
+      "asunto": "⏰ Últimos días: tu RIT actualizado con [DESCUENTO]",
+      "cuerpo": "[[Vista previa: El {{fecha_limite}} cerramos la oferta.]]\n\nHola, {{contacto}}:\n\nTe lo recuerdo de forma breve:\n• El plazo legal para actualizar el RIT venció el 25 de junio de 2026.\n• Sin un RIT actualizado, tus despidos con justa causa pueden no ser válidos.\n• La oferta termina el {{fecha_limite}}.\n\nEscríbenos hoy y empezamos de inmediato.\n\n[[Hablar con Tegia Legal|https://wa.me/573046830354?text=Hola%2C%20quiero%20actualizar%20el%20Reglamento%20Interno%20de%20Trabajo%20de%20mi%20empresa]]\n\nSaludos,"
     },
     {
       "n": 6,
@@ -48,7 +48,7 @@
       "en_flujo": true,
       "espera_dias": 7,
       "asunto": "{{contacto}}, ¿te ayudo con el reglamento de {{empresa}}?",
-      "cuerpo": "Hola, {{contacto}}:\n\nVi que revisaste nuestra información sobre la actualización del Reglamento Interno de Trabajo.\n\nSi te sirve, puedo revisar el reglamento actual de {{empresa}} y decirte en una llamada de 15 minutos qué le falta frente a la Ley 2466 de 2025. Sin costo y sin compromiso.\n\n¿Te queda bien esta semana o prefieres después del 8 de enero?\n\nAgéndate aquí: (link de calendario)\n\nSaludos,"
+      "cuerpo": "Hola, {{contacto}}:\n\nVi que revisaste nuestra información sobre la actualización del Reglamento Interno de Trabajo.\n\nSi te sirve, puedo revisar el reglamento actual de {{empresa}} y decirte en una llamada de 15 minutos qué le falta frente a la Ley 2466 de 2025. Sin costo y sin compromiso.\n\n¿Te queda bien esta semana o prefieres la próxima?\n\nAgéndate aquí: (link de calendario)\n\nSaludos,"
     }
   ]
 }

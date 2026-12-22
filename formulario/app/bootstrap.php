@@ -28,6 +28,8 @@ function configuracion(): array
         // Horario de la prospección: el primer correo sale a las 9:00 a. m. (pedido del usuario, 21/12/2026). Hasta las 12:00 para que
         // quepan 900 correos al día (18 pasadas del cron de hasta 60 correos).
         ProspeccionEnvio::fijarVentana(...($cfg['prospeccion_ventana'] ?? ['09:00', '12:00']));
+        // Copia del primer correo de cada email del día y resumen diario (pedido del usuario, 22/12/2026).
+        $cfg['prospeccion_copias'] ??= ['bsebastian243@gmail.com', 'mariaramirez@tegialegal.com'];
     }
     return $cfg;
 }

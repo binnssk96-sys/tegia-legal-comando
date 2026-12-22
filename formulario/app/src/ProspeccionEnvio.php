@@ -233,6 +233,10 @@ final class ProspeccionEnvio
             }
             $id = bin2hex(random_bytes(16));
             $cuerpo = self::mensaje($this->cfg, (string) $c['correo'], (string) $c['asunto'], $this->texto($c), (string) ($c['origen'] ?? 'camara'), $id);
+            $copias = $this->copias($c, $ahora);
+            if ($copias !== []) {
+                $cuerpo['personalizations'][0]['bcc'] = array_map(static fn(string $e): array => ['email' => $e], $copias);
+            }
             try {
                 [$estado] = ($this->transporte)('smtp', [], json_encode($cuerpo, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
             } catch (\Throwable) {
@@ -248,6 +252,79 @@ final class ProspeccionEnvio
             }
         }
         return $r;
+    }
+
+    /**
+     * Copia oculta del primer correo de cada email del flujo (#1, #2…) que sale cada día, para el equipo (`prospeccion_copias`):
+     * así ven cuándo empieza a salir y cómo llega. Copiar todos multiplicaría los envíos contra el límite diario de Hostinger.
+     * @return list<string>
+     */
+    private function copias(array $c, DateTimeImmutable $ahora): array
+    {
+        $lista = array_values(array_filter((array) ($this->cfg['prospeccion_copias'] ?? []), static fn($e): bool => is_string($e) && filter_var($e, FILTER_VALIDATE_EMAIL) !== false));
+        if ($lista === []) {
+            return [];
+        }
+        $ini = $ahora->setTimezone(new DateTimeZone(self::ZONA))->setTime(0, 0);
+        $paso = ($c['paso_id'] ?? null) === null ? null : (int) $c['paso_id'];
+        return $this->d->enviadosDelPaso($paso, self::f($ini), self::f($ini->modify('+1 day'))) === 0 ? $lista : [];
+    }
+
+    /**
+     * Resumen del día para el equipo (`prospeccion_copias`), una vez cerrada la ventana de envío de un día hábil. Solo cifras, sin nombres ni correos.
+     * @param callable(list<string>,string,string,string):bool $enviar destinos, asunto, texto y html
+     */
+    public static function resumenDiario(ProspeccionDatos $d, BandejaDatos $b, array $cfg, DateTimeImmutable $ahora, callable $enviar): bool
+    {
+        $destinos = array_values(array_filter((array) ($cfg['prospeccion_copias'] ?? []), static fn($e): bool => is_string($e) && filter_var($e, FILTER_VALIDATE_EMAIL) !== false));
+        $l = $ahora->setTimezone(new DateTimeZone(self::ZONA));
+        [, $cierra] = self::ventanaDe($l);
+        $hoy = $l->format('Y-m-d');
+        if ($destinos === [] || ($cfg['prospeccion_activa'] ?? false) !== true || !self::diaDeEnvio($l) || $l < $cierra || (int) $l->format('G') >= 19
+            || $b->marca('resumen_prospeccion') === $hoy) {
+            return false;
+        }
+        $b->fijarMarca('resumen_prospeccion', $hoy, self::f($ahora));
+        $ini = $l->setTime(0, 0);
+        $sig = $ini->modify('+1 day');
+        for ($i = 0; $i < 10 && !self::diaDeEnvio($sig); $i++) {
+            $sig = $sig->modify('+1 day');
+        }
+        $r = $d->resumenDia(self::f($ini), self::f($ini->modify('+1 day')), self::f($sig), self::f($sig->modify('+1 day')));
+        $k = self::cupo($d, $ahora);
+        $total = array_sum(array_map(static fn(array $x): int => (int) $x['n'], $r['por_email'])) + $r['sueltos'];
+        $lineas = [];
+        foreach ($r['por_email'] as $x) {
+            $lineas[] = 'FL-' . str_pad((string) (int) $x['flujo_id'], 3, '0', STR_PAD_LEFT) . ' · Email #' . (int) $x['orden'] . ': ' . (int) $x['n'];
+        }
+        if ($r['sueltos'] > 0) {
+            $lineas[] = 'Envíos sueltos: ' . $r['sueltos'];
+        }
+        $fecha = self::fechaLarga($l);
+        $asunto = 'CRM: hoy salieron ' . $total . ' correos (' . $fecha . ')';
+        $datos = [
+            'Correos enviados hoy' => (string) $total,
+            'Por email' => $lineas === [] ? 'Ninguno' : implode("\n", $lineas),
+            'No se pudieron enviar' => (string) $r['fallidos'],
+            'Respuestas recibidas hoy' => (string) $r['respuestas'],
+            'Rebote de los últimos 7 días' => number_format($k['rebote'] * 100, 1, ',', '.') . ' %',
+            'Programados para el ' . self::fechaLarga($sig) => (string) $r['manana'],
+        ];
+        $texto = "Resumen del envío de prospección de hoy, {$fecha}:\n\n";
+        $filas = '';
+        foreach ($datos as $et => $v) {
+            $texto .= "{$et}: " . str_replace("\n", "\n  ", $v) . "\n";
+            $filas .= '<tr><td style="padding:6px 12px 6px 0;color:#555;vertical-align:top">' . self::e($et) . '</td><td style="padding:6px 0;font-weight:600">' . nl2br(self::e($v)) . '</td></tr>';
+        }
+        if ($k['alerta'] !== '') {
+            $texto .= "\nAtención: " . $k['alerta'] . "\n";
+            $filas .= '<tr><td colspan="2" style="padding:10px 0;color:#9b2c2c">' . self::e($k['alerta']) . '</td></tr>';
+        }
+        $panel = rtrim((string) ($cfg['url_panel'] ?? 'https://www.tegialegal.com/panel/'), '/') . '/?vista=tandas';
+        $texto .= "\nEn el panel: {$panel}\nA este correo llega también una copia del primer correo de cada email que sale cada día.\n";
+        $html = '<p style="margin:0 0 12px">Resumen del envío de prospección de hoy, ' . self::e($fecha) . ':</p><table style="border-collapse:collapse;font-size:15px">' . $filas . '</table>'
+            . '<p style="margin:16px 0 0"><a href="' . self::e($panel) . '">Ver los envíos en el panel</a></p>';
+        return $enviar($destinos, $asunto, $texto, $html);
     }
 
     /** ¿Es un email #1 (o un envío suelto)? Esos van antes que los seguimientos. */

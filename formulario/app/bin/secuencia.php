@@ -11,7 +11,7 @@ if (PHP_SAPI !== 'cli') {
 require __DIR__ . '/../bootstrap.php';
 
 use function Tegia\Formulario\{configuracion, correo, flujos, pdo, prospeccionEnvio, registrar, secuencia};
-use Tegia\Formulario\{Bandeja, BandejaDatos};
+use Tegia\Formulario\{Bandeja, BandejaDatos, ProspeccionDatos, ProspeccionEnvio};
 
 try {
     $r = secuencia()->procesar(null, 100);
@@ -29,6 +29,15 @@ try {
         registrar('prospeccion', $p);
     }
     echo gmdate('c'), ' prospeccion ', json_encode($p), PHP_EOL;
+    // Resumen del día de la prospección, una vez cerrada la ventana de envío.
+    try {
+        if (ProspeccionEnvio::resumenDiario(new ProspeccionDatos(pdo()), new BandejaDatos(pdo()), configuracion(), new DateTimeImmutable('now', new DateTimeZone('UTC')),
+            static fn(array $a, string $s, string $t, string $h): bool => correo()->resumenProspeccion($a, $s, $t, $h))) {
+            registrar('resumen_prospeccion');
+        }
+    } catch (\Throwable $e) {
+        registrar('resumen_prospeccion_error', ['clase' => $e::class]);
+    }
     // Aprobaciones: un aviso al día a la administradora si hay borradores de los agentes por revisar.
     try {
         if (Bandeja::avisoDiario(new BandejaDatos(pdo()), correo(), configuracion(), new DateTimeImmutable('now', new DateTimeZone('UTC')))) {

@@ -138,5 +138,14 @@ $llamado = false;
 $c = new Correo(cfg(), (new Smtp(cfg(), static function () use (&$llamado): array { $llamado = true; throw new \RuntimeException('x'); }))->transporte());
 ok($c->confirmacion(['nombre' => 'Laura', 'correo' => "laura@ejemplo.com>\r\nRCPT TO:<otro@ejemplo.com", 'token' => 't']) === false && !$llamado, 'una dirección inválida no llega a conectarse');
 
+echo "Copias ocultas\n";
+$cb = ['personalizations' => [['to' => [['email' => 'laura@ejemplo.com']], 'bcc' => [['email' => 'equipo@tegialegal.com'], ['email' => 'no-es-correo'], ['email' => 'laura@ejemplo.com']]]],
+    'from' => ['email' => 'info@tegia-legal.com', 'name' => 'María Camila'], 'subject' => 'Hola', 'content' => [['type' => 'text/plain', 'value' => 'x'], ['type' => 'text/html', 'value' => '<p>x</p>']]];
+$mb = Smtp::mensaje($cb);
+ok($mb['copias'] === ['equipo@tegialegal.com'] && !str_contains($mb['datos'], 'equipo@tegialegal.com') && !str_contains($mb['datos'], 'Bcc'), 'la copia oculta va solo en el sobre, nunca en los encabezados');
+$charla = [];
+$rb = (new Smtp(cfg(), servidor($charla)))->transporte()('smtp', [], json_encode($cb));
+ok($rb[0] === 202 && in_array("RCPT TO:<laura@ejemplo.com>\r\n", $charla, true) && in_array("RCPT TO:<equipo@tegialegal.com>\r\n", $charla, true), 'el servidor recibe la persona y la copia');
+
 echo "\n" . ($total - $fallas) . " de {$total} pruebas pasaron.\n";
 exit($fallas > 0 ? 1 : 0);

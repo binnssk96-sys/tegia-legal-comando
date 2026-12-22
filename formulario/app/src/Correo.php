@@ -170,6 +170,17 @@ final class Correo
         return $this->enviar($para, $nombre, $que . ' — Tegia Legal', $texto, $html, $this->cfg['responder_a'], 'panel-bandeja');
     }
 
+    /** Resumen diario de la prospección para el equipo. Solo cifras. No es comercial. @param list<string> $destinos */
+    public function resumenProspeccion(array $destinos, string $asunto, string $texto, string $htmlCuerpo): bool
+    {
+        $html = $this->html($htmlCuerpo, 'Correo interno de Tegia Legal. No es comercial.', null, 'CRM', $asunto);
+        $ok = true;
+        foreach ($destinos as $para) {
+            $ok = $this->enviar($para, '', $asunto . ' — Tegia Legal', $texto . "\n" . $this->pieTexto('Correo interno de Tegia Legal. No es comercial.'), $html, $this->cfg['responder_a'], 'crm-resumen') && $ok;
+        }
+        return $ok;
+    }
+
     // ---------- Portal de clientes (correos de servicio, no comerciales) ----------
 
     private const MOTIVO_PORTAL = 'Correo de servicio para clientes de Tegia Legal. No es comercial.';

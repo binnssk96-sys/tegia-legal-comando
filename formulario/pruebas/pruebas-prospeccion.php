@@ -688,6 +688,27 @@ $reloj['t'] = col('2027-01-25 09:50');
 $envioAuto->procesar();
 ok($antes === 'programado' && $db->query('SELECT estado FROM comunicaciones WHERE id = ' . (int) $tarde)->fetchColumn() === 'enviado',
     'un correo programado para los últimos minutos de la ventana sale en la última pasada y no se pasa al día siguiente');
+echo "Copias y resumen para el equipo\n";
+$envioCopia = new ProspeccionEnvio($pd, $cif, $cfgAuto + ['prospeccion_copias' => ['equipo@tegialegal.com', 'otra@tegialegal.com']], $transporte, $reloj_f);
+foreach ([1, 2] as $i) {
+    $pd->registrar(['correo' => "copia{$i}@x.co", 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1, 'estado' => 'programado', 'asunto' => 'Hola',
+        'programado_en' => col('2027-01-26 08:55')->format('Y-m-d H:i:s'), 'creado_en' => '2027-01-25']);
+}
+$n0 = count($salidos);
+$reloj['t'] = col('2027-01-26 09:00');
+$envioCopia->procesar();
+$nuevos = array_slice($salidos->getArrayCopy(), $n0);
+ok(count($nuevos) === 2 && array_column($nuevos[0]['personalizations'][0]['bcc'] ?? [], 'email') === ['equipo@tegialegal.com', 'otra@tegialegal.com'] && !isset($nuevos[1]['personalizations'][0]['bcc']),
+    'el primer correo de cada email del día lleva copia oculta al equipo; los demás no');
+$bd = new BandejaDatos($db);
+$res = [];
+$enviarRes = function (array $a, string $s, string $t, string $h) use (&$res): bool { $res[] = [$a, $s, $t, $h]; return true; };
+$cfgRes = $cfgAuto + ['prospeccion_copias' => ['equipo@tegialegal.com']];
+$antesCierre = ProspeccionEnvio::resumenDiario($pd, $bd, $cfgRes, col('2027-01-26 09:30'), $enviarRes);
+$hecho = ProspeccionEnvio::resumenDiario($pd, $bd, $cfgRes, col('2027-01-26 10:10'), $enviarRes);
+$otraVez = ProspeccionEnvio::resumenDiario($pd, $bd, $cfgRes, col('2027-01-26 11:00'), $enviarRes);
+ok(!$antesCierre && $hecho && !$otraVez && count($res) === 1 && $res[0][0] === ['equipo@tegialegal.com'], 'el resumen sale una sola vez al día, cuando cierra la ventana');
+ok(str_contains($res[0][1], 'hoy salieron') && str_contains($res[0][2], 'Correos enviados hoy') && !str_contains($res[0][2] . $res[0][3], 'x.co'), 'el resumen trae cifras y ningún correo de las empresas');
 ProspeccionEnvio::fijarVentana('09:00', '12:00');
 $hor = ProspeccionEnvio::horario();
 ProspeccionEnvio::fijarVentana('08:00', '10:00');

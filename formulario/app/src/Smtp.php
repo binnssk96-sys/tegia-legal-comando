@@ -39,14 +39,14 @@ final class Smtp
             $c = json_decode($cuerpo, true, 512, JSON_THROW_ON_ERROR);
             // 'message_id' es propio (no de SendGrid): la prospección guarda el Message-ID para cruzar respuestas.
             $m = self::mensaje($c, null, isset($c['message_id']) && preg_match('/^[a-f0-9]{16,64}$/', (string) $c['message_id']) === 1 ? (string) $c['message_id'] : null);
-            return $this->entregar($m['de'], $m['para'], $m['datos']);
+            return $this->entregar($m['de'], $m['para'], $m['datos'], $m['copias']);
         };
     }
 
     /**
      * Convierte el cuerpo con forma de SendGrid en un mensaje MIME listo para DATA.
      * @param array<string,mixed> $c
-     * @return array{de:string,para:string,datos:string}
+     * @return array{de:string,para:string,datos:string,copias:list<string>}
      */
     public static function mensaje(array $c, ?string $ahora = null, ?string $id = null): array
     {
@@ -91,11 +91,19 @@ final class Smtp
                 . rtrim(chunk_split(base64_encode($valor), 76, "\r\n")) . "\r\n";
         }
         $datos .= "--{$limite}--\r\n";
-        return ['de' => $de['email'], 'para' => $para['email'], 'datos' => $datos];
+        // Copias ocultas (personalizations[0].bcc): van en RCPT TO, nunca en los encabezados.
+        $copias = [];
+        foreach ($c['personalizations'][0]['bcc'] ?? [] as $b) {
+            $e = (string) ($b['email'] ?? '');
+            if (filter_var($e, FILTER_VALIDATE_EMAIL) !== false && strcasecmp($e, (string) $para['email']) !== 0) {
+                $copias[] = $e;
+            }
+        }
+        return ['de' => $de['email'], 'para' => $para['email'], 'datos' => $datos, 'copias' => array_values(array_unique($copias))];
     }
 
     /** @return array{0:int,1:string} */
-    private function entregar(string $de, string $para, string $datos): array
+    private function entregar(string $de, string $para, string $datos, array $copias = []): array
     {
         foreach ([$de, $para] as $d) {
             if (filter_var($d, FILTER_VALIDATE_EMAIL) === false) {
@@ -125,6 +133,11 @@ final class Smtp
             $paso(base64_encode($this->cfg['smtp_clave']), 235);
             $paso("MAIL FROM:<{$de}>", 250);
             $paso("RCPT TO:<{$para}>", 250);
+            foreach ($copias as $copia) {
+                // Si el servidor rechaza una copia, el correo principal sale igual.
+                $escribir("RCPT TO:<{$copia}>\r\n");
+                self::respuesta($leer);
+            }
             $paso('DATA', 354);
             // Relleno de puntos (RFC 5321 §4.5.2): una línea que empieza con "." lleva otro ".".
             $escribir(preg_replace('/^\./m', '..', $datos) . ".\r\n");

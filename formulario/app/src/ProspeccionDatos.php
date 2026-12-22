@@ -334,6 +334,39 @@ final class ProspeccionDatos
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** Correos de prospección enviados entre $desde y $hasta (UTC) de ese paso del flujo (null = envíos sueltos). */
+    public function enviadosDelPaso(?int $pasoId, string $desde, string $hasta): int
+    {
+        $st = $this->db->prepare("SELECT COUNT(*) FROM comunicaciones WHERE direccion = 'enviado' AND estado = 'enviado' AND ocurrido_en >= ? AND ocurrido_en < ?
+            AND " . ($pasoId === null ? 'paso_id IS NULL AND comercial = 1' : 'paso_id = ' . $pasoId));
+        $st->execute([$desde, $hasta]);
+        return (int) $st->fetchColumn();
+    }
+
+    /**
+     * Cifras del día para el resumen (sin nombres ni correos).
+     * @return array{por_email:list<array<string,mixed>>,sueltos:int,fallidos:int,respuestas:int,manana:int}
+     */
+    public function resumenDia(string $desde, string $hasta, string $mananaDesde, string $mananaHasta): array
+    {
+        $st = $this->db->prepare("SELECT fp.flujo_id, fp.orden, COUNT(*) AS n FROM comunicaciones c JOIN flujo_pasos fp ON fp.id = c.paso_id
+            WHERE c.direccion = 'enviado' AND c.estado = 'enviado' AND c.ocurrido_en >= ? AND c.ocurrido_en < ? GROUP BY fp.flujo_id, fp.orden ORDER BY fp.flujo_id, fp.orden");
+        $st->execute([$desde, $hasta]);
+        $por = $st->fetchAll(PDO::FETCH_ASSOC);
+        $n = function (string $sql, array $p): int {
+            $st = $this->db->prepare($sql);
+            $st->execute($p);
+            return (int) $st->fetchColumn();
+        };
+        return [
+            'por_email' => $por,
+            'sueltos' => $n("SELECT COUNT(*) FROM comunicaciones WHERE direccion = 'enviado' AND estado = 'enviado' AND paso_id IS NULL AND comercial = 1 AND ocurrido_en >= ? AND ocurrido_en < ?", [$desde, $hasta]),
+            'fallidos' => $n("SELECT COUNT(*) FROM comunicaciones WHERE direccion = 'enviado' AND estado = 'fallido' AND programado_en >= ? AND programado_en < ?", [$desde, $hasta]),
+            'respuestas' => $n("SELECT COUNT(*) FROM comunicaciones WHERE direccion = 'recibido' AND COALESCE(ocurrido_en, creado_en) >= ? AND COALESCE(ocurrido_en, creado_en) < ?", [$desde, $hasta]),
+            'manana' => $n("SELECT COUNT(*) FROM comunicaciones WHERE direccion = 'enviado' AND estado = 'programado' AND programado_en >= ? AND programado_en < ?", [$mananaDesde, $mananaHasta]),
+        ];
+    }
+
     /** Emails #1 (y envíos sueltos) listos para salir y programados hasta $hasta (UTC): el cupo que se les guarda antes de mandar seguimientos. */
     public function primerosPorEnviar(string $hasta): int
     {

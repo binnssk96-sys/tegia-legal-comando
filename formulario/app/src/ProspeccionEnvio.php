@@ -205,7 +205,13 @@ final class ProspeccionEnvio
         // Cupo guardado para los #1 que faltan hoy: los seguimientos solo usan lo que sobra.
         $finDeHoy = $ahora->setTimezone(new DateTimeZone(self::ZONA))->modify('+1 day')->setTime(0, 0);
         $reserva = $this->d->primerosPorEnviar(self::f($finDeHoy));
-        foreach ($this->d->porEnviar(self::f($ahora), $limite + 20) as $c) {
+        // En la última pasada de la ventana también salen los programados para los minutos que quedan (si no, pasarían al día siguiente).
+        $hasta = $ahora;
+        [, $cierra] = self::ventanaDe($ahora);
+        if ($ahora < $cierra && $ahora->modify('+' . self::MINUTOS_PASADA . ' minutes') >= $cierra) {
+            $hasta = $cierra->modify('-1 second');
+        }
+        foreach ($this->d->porEnviar(self::f($hasta), $limite + 20) as $c) {
             if ($r['enviados'] >= $limite) {
                 break;
             }

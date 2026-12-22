@@ -679,6 +679,15 @@ ok($sim['A'][1] === ['2027-02-01', '2027-02-01'] && $sim['A'][2] === ['2027-02-0
     'la simulación pone primero el #1 del grupo nuevo y corre un día el #2 del grupo anterior');
 $sim = Flujos::simular([['g' => 'A', 'orden' => 1, 'n' => 10, 'dia' => '2027-02-01']], $pp, '2027-02-01', fn(string $d): int => 6);
 ok($sim['A'][1] === ['2027-02-01', '2027-02-02'] && $sim['A'][2] === ['2027-02-08', '2027-02-09'], 'si el cupo no alcanza, el grupo sale en varios días y cada empresa recibe el #2 una semana después del #1');
+$tarde = $pd->registrar(['correo' => 'ultimo-minuto@x.co', 'direccion' => 'enviado', 'tipo' => 'primer_contacto', 'comercial' => 1, 'estado' => 'programado',
+    'programado_en' => col('2027-01-25 09:57')->format('Y-m-d H:i:s'), 'creado_en' => '2027-01-24']);
+$reloj['t'] = col('2027-01-25 09:40');
+$envioAuto->procesar();
+$antes = $db->query('SELECT estado FROM comunicaciones WHERE id = ' . (int) $tarde)->fetchColumn();
+$reloj['t'] = col('2027-01-25 09:50');
+$envioAuto->procesar();
+ok($antes === 'programado' && $db->query('SELECT estado FROM comunicaciones WHERE id = ' . (int) $tarde)->fetchColumn() === 'enviado',
+    'un correo programado para los últimos minutos de la ventana sale en la última pasada y no se pasa al día siguiente');
 ProspeccionEnvio::fijarVentana('09:00', '12:00');
 $hor = ProspeccionEnvio::horario();
 ProspeccionEnvio::fijarVentana('08:00', '10:00');
